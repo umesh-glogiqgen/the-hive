@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
+// Force dynamic rendering (skip during build)
+export const dynamic = 'force-dynamic';
+
 // GET: Serve the HTML for a deployed site by slug
 export async function GET(
   request: NextRequest,
