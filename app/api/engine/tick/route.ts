@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { processQueuedTasks } from "@/lib/services/engine";
 
+// Force dynamic rendering (skip during build)
+export const dynamic = 'force-dynamic';
+
 export async function POST() {
   try {
     const result = await processQueuedTasks(3);
