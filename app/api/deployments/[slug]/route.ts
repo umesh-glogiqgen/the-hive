@@ -28,7 +28,7 @@ export async function GET(
     }
 
     // Return the HTML content
-    return new NextResponse(data.html_content, {
+    return new NextResponse((data as any).html_content, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, max-age=3600",
