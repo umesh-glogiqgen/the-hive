@@ -1,0 +1,21 @@
+PLACEHOLDER FOR ICONS
+
+You need to create 3 icon files:
+- icon16.png (16x16 pixels)
+- icon48.png (48x48 pixels)
+- icon128.png (128x128 pixels)
+
+Suggested design:
+- Background: Purple gradient (#a78bfa to #9378e6)
+- Symbol: 🎯 target emoji OR "PF" letters in white
+- Style: Modern, rounded, clean
+
+Quick way to create:
+1. Use Canva.com (free)
+2. Create 128x128 design first
+3. Export at different sizes
+4. Or use online icon generator
+
+For testing, you can use any PNG files (even a solid purple square will work).
+
+The extension will still work without icons, just won't look as good.

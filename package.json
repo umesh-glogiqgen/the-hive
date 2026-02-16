@@ -9,16 +9,20 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@decartai/sdk": "^0.0.47",
     "@google/genai": "^1.41.0",
     "@supabase/supabase-js": "^2.95.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dotenv": "^17.3.1",
+    "framer-motion": "^12.34.0",
     "groq-sdk": "^0.37.0",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "radix-ui": "^1.4.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "stripe": "^20.3.1",
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
