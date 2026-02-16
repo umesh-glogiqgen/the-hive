@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+export const dynamic = 'force-dynamic';
 import { getDeployments } from "@/lib/services/deploy-service";
 
 // GET: Fetch all deployments

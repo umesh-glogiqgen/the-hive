@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createTask, getRecentTasks } from "@/lib/services/task-service";
+
+// Force dynamic rendering (skip during build)
+export const dynamic = 'force-dynamic';
 import { routeTask } from "@/lib/services/ai-service";
 import { createSignal } from "@/lib/services/signal-service";
 import { processQueuedTasks } from "@/lib/services/engine";

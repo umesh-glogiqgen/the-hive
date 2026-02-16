@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+export const dynamic = 'force-dynamic';
 import { getRevenueStats, getRecentRevenue, recordRevenue } from "@/lib/services/revenue-service";
 import { getCompanyPerformance } from "@/lib/services/feedback-service";
 import { getDeploymentStats } from "@/lib/services/deploy-service";
