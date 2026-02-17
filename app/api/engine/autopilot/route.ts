@@ -45,12 +45,32 @@ interface PipelineStep {
 }
 
 // ── CONTENT PIPELINE ────────────────────────────────────────────────
-function buildContentPipeline(topic: string, angle: string, keywords: string): PipelineStep[] {
+function buildContentPipeline(topic: string, angle: string, keywords: string, isHivePost = false): PipelineStep[] {
+  // Building-in-public prompts for posts about The Hive itself
+  const buzzTwitter = isHivePost
+    ? `You are Buzz, social media agent for The Hive. Write a 5-tweet building-in-public thread about: "${topic}".
+Context: ${angle}
+This is from a solo founder documenting their journey running an autonomous AI company with 21 agents.
+Style: Raw, honest, first-person. Show real facts/numbers. Stop-the-scroll hook in tweet 1.
+Each tweet: under 280 chars. End with a follow CTA. Include hashtags: ${keywords}.
+Format: Tweet 1: [hook]\nTweet 2: [fact]\nTweet 3: [insight]\nTweet 4: [what's coming]\nTweet 5: [CTA]`
+    : `Write a 5-tweet Twitter/X thread about "${topic}". ${angle}. Each tweet under 280 chars. Hook in tweet 1, value in 2-4, CTA in 5. Include hashtags. Make it shareable and insightful.`;
+
+  const buzzLinkedIn = isHivePost
+    ? `You are Buzz, social media agent for The Hive. Write a LinkedIn post (200 words) about: "${topic}".
+Context: ${angle}
+This is from a solo founder building an autonomous AI company with 21 agents in public.
+Style: Professional but personal. Show the business angle. Include specific numbers if possible.
+End with a question to drive comments. Include hashtags: ${keywords}.`
+    : `Write a LinkedIn post (200 words) about "${topic}". ${angle}. Include a personal insight angle, data points, 5 professional hashtags, and end with a question for engagement.`;
+
   return [
     {
       agentId: "quill",
       title: `Blog: ${topic}`,
-      description: `Write a 300-word blog post about: ${topic}. Angle: ${angle}. Use keywords: ${keywords}. Make it current, insightful, and engaging. Include real-world examples. Write like a tech journalist covering breaking news.`,
+      description: isHivePost
+        ? `Write a 300-word building-in-public blog post about: "${topic}". ${angle}. First-person perspective from a solo founder running The Hive (21 AI agents, 5 teams, near-zero cost). Include real details about how the agents work. Keywords: ${keywords}.`
+        : `Write a 300-word blog post about: ${topic}. Angle: ${angle}. Use keywords: ${keywords}. Make it current, insightful, and engaging. Include real-world examples. Write like a tech journalist covering breaking news.`,
     },
     {
       agentId: "canvas",
@@ -65,17 +85,19 @@ function buildContentPipeline(topic: string, angle: string, keywords: string): P
     {
       agentId: "buzz",
       title: `Twitter thread: ${topic}`,
-      description: `Write a 5-tweet Twitter/X thread about "${topic}". ${angle}. Each tweet under 280 chars. Hook in tweet 1, value in 2-4, CTA in 5. Include hashtags. Make it shareable and insightful.`,
+      description: buzzTwitter,
     },
     {
       agentId: "buzz",
-      title: `Instagram post: ${topic}`,
-      description: `Write an Instagram caption (max 150 words) about "${topic}". ${angle}. Include 15 relevant hashtags, emoji, and a question to drive comments. Make it visual and punchy.`,
+      title: `Bluesky post: ${topic}`,
+      description: isHivePost
+        ? `Write a punchy Bluesky post (max 250 chars) about: "${topic}". ${angle}. First-person, raw, building-in-public style. Include 3 hashtags from: ${keywords}.`
+        : `Write a Bluesky post (max 250 chars) about "${topic}". ${angle}. Punchy, engaging, include 3-5 hashtags.`,
     },
     {
       agentId: "buzz",
       title: `LinkedIn post: ${topic}`,
-      description: `Write a LinkedIn post (200 words) about "${topic}". ${angle}. Include a personal insight angle, data points, 5 professional hashtags, and end with a question for engagement.`,
+      description: buzzLinkedIn,
     },
     {
       agentId: "pixel",
@@ -1106,52 +1128,27 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const team: string = body.team || "dev"; // DEFAULT TO DEV ONLY
 
-    // ── ONLY DEV TEAM ACTIVE ────────────────────────────────────────
-    if (team !== "dev") {
-      return NextResponse.json({
-        error: `Team "${team}" is temporarily disabled. Only Dev team is active.`,
-        message: "Only Dev team (Spark, Minion, Lint, Probe, Showcase) is working right now."
-      }, { status: 403 });
-    }
-
     const state = teamState[team];
     if (!state) {
       return NextResponse.json({ error: `Unknown team: ${team}` }, { status: 400 });
     }
 
-    // ── START NEW CYCLE (DEV ONLY) ─────────────────────────────────
+    // ── START NEW CYCLE ─────────────────────────────────────────────
     if (state.step === 0 || state.step >= state.pipeline.length) {
       state.step = 0;
 
-      // 1. Create run artifacts (Ship Faster methodology)
+      // 1. Create run artifacts
       const artifacts = await createRun(team);
       state.artifacts = artifacts;
-
       await logEvent(artifacts, "info", `Starting new ${team} pipeline run`);
 
-      // 2. Discover problem
-      await createSignal("spark", "started", "Spark is finding a world-class problem to solve...");
-      const problemResult = await discoverProblem();
-      await createSignal("spark", "completed", `Spark found: "${problemResult.problem}" → Solution: "${problemResult.solution}"`);
+      // 2. Discover topic/problem based on team, then build the right pipeline
+      if (team === "dev") {
+        await createSignal("spark", "started", "Spark is finding a world-class problem to solve...");
+        const problemResult = await discoverProblem();
+        await createSignal("spark", "completed", `Spark found: "${problemResult.problem}" → Solution: "${problemResult.solution}"`);
 
-      // 3. Write proposal.md (stable context)
-      await writeProposal(artifacts, {
-        problem: problemResult.problem,
-        solution: problemResult.solution,
-        reasoning: problemResult.reasoning,
-        targetAudience: problemResult.targetAudience,
-        impact: problemResult.impact,
-        designStyle: problemResult.designStyle,
-        features: problemResult.features,
-        category: problemResult.category,
-      });
-
-      // 4. Create context.json
-      const context: RunContext = {
-        runId: artifacts.runDir.split("/").pop() || "",
-        team,
-        scope: "full",
-        problemDoc: {
+        await writeProposal(artifacts, {
           problem: problemResult.problem,
           solution: problemResult.solution,
           reasoning: problemResult.reasoning,
@@ -1160,14 +1157,63 @@ export async function POST(request: NextRequest) {
           designStyle: problemResult.designStyle,
           features: problemResult.features,
           category: problemResult.category,
-        },
-        needDeploy: true,
-      };
-      state.context = context;
-      await writeContext(artifacts, context);
+        });
 
-      // 5. Build pipeline and write tasks.md
-      state.pipeline = buildDevPipeline(problemResult);
+        const context: RunContext = {
+          runId: artifacts.runDir.split("/").pop() || "",
+          team,
+          scope: "full",
+          problemDoc: {
+            problem: problemResult.problem,
+            solution: problemResult.solution,
+            reasoning: problemResult.reasoning,
+            targetAudience: problemResult.targetAudience,
+            impact: problemResult.impact,
+            designStyle: problemResult.designStyle,
+            features: problemResult.features,
+            category: problemResult.category,
+          },
+          needDeploy: true,
+        };
+        state.context = context;
+        await writeContext(artifacts, context);
+        state.pipeline = buildDevPipeline(problemResult);
+
+      } else if (team === "content") {
+        await createSignal("scout", "started", "Scout is finding a trending topic to write about...");
+        const trendResult = await discoverTrendingTopics();
+        const topic = trendResult.topic || "AI Automation in 2026";
+        const angle = trendResult.angle || "How AI agents are reshaping work";
+        const keywords = trendResult.keywords || "AI, automation, agents, productivity";
+        const isHivePost = trendResult.isHivePost ?? false;
+        await createSignal("scout", "completed", `Scout found trending topic: "${topic}"`);
+        state.pipeline = buildContentPipeline(topic, angle, keywords, isHivePost);
+
+      } else if (team === "research") {
+        await createSignal("sage", "started", "Sage is identifying a market opportunity...");
+        const marketResult = await discoverMarketOpportunity();
+        const opportunity = marketResult.opportunity || "AI-powered automation tools";
+        const market = marketResult.market || "SMB automation market, $50B by 2026";
+        const insight = marketResult.insight || "Most SMBs still rely on manual processes";
+        await createSignal("sage", "completed", `Sage identified opportunity: "${opportunity}"`);
+        state.pipeline = buildResearchPipeline(opportunity, market, insight);
+
+      } else if (team === "business") {
+        await createSignal("hunter", "started", "Hunter is scanning for freelance opportunities...");
+        const jobResults = await huntForJobs();
+        const jobs = jobResults.listings || [];
+        const category = jobResults.category || "AI development";
+        await createSignal("hunter", "completed", `Hunter found ${jobs.length} opportunities in "${category}"`);
+        state.pipeline = buildBusinessPipeline(jobs, category);
+
+      } else if (team === "ops") {
+        await createSignal("hivemind", "started", "Hivemind is running operations check...");
+        state.pipeline = buildOpsPipeline();
+
+      } else {
+        return NextResponse.json({ error: `No pipeline defined for team: ${team}` }, { status: 400 });
+      }
+
       await writeTasks(
         artifacts,
         state.pipeline.map((s) => ({
@@ -1175,12 +1221,12 @@ export async function POST(request: NextRequest) {
           title: s.title,
           status: "pending",
         })),
-        undefined // No approvals yet
+        undefined
       );
 
       await logEvent(artifacts, "info", "Pipeline initialized", {
         steps: state.pipeline.length,
-        problem: problemResult.problem,
+        team,
       });
     }
 
