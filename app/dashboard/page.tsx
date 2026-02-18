@@ -156,8 +156,8 @@ export default function DashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {signals.map(signal => {
-                    const agent = agents.find(a => a.id === signal.agent_id)
-                    const config = agentAvatars[signal.agent_id] || agentAvatars['quill']
+                    const agent = agents.find(a => a.id === signal.agentId)
+                    const config = agentAvatars[signal.agentId] || agentAvatars['quill']
 
                     return (
                       <div key={signal.id} className={`border-l-4 border-${config.color}-400 pl-4 py-3 ${config.bgColor} animate-fadeIn`}>
@@ -172,7 +172,7 @@ export default function DashboardPage() {
                         </div>
                         <div className="text-sm opacity-70 leading-relaxed">{signal.message}</div>
                         <div className="text-xs opacity-40 mt-2">
-                          {new Date(signal.created_at).toLocaleTimeString()}
+                          {new Date(signal.createdAt).toLocaleTimeString()}
                         </div>
                       </div>
                     )
