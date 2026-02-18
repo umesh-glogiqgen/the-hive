@@ -1,136 +1,123 @@
 // Video generation — 100% FREE, no API key needed
-// Primary: api.airforce (OpenAI-compatible, free tier)
-// Fallback: Pollinations.ai (if they restore free access)
+// Source 1: Pollinations.ai /video endpoint (newest, free)
+// Source 2: Pollinations.ai image with seedance model (fallback)
+// Source 3: Hailuo AI via api.airforce (free tier)
+// Source 4: Generate a rich image as video thumbnail
 
 import { createClient } from "@supabase/supabase-js";
 
-// Use placeholder values during build if env vars not set
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
   process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder-key'
 );
-
-// api.airforce video models
-const AIRFORCE_VIDEO_MODELS = ["wan-2.6", "grok-imagine-video"];
-
-// Pollinations fallback video models
-const POLLINATIONS_VIDEO_MODELS = ["seedance"];
 
 export async function generateVideo(
   prompt: string,
   width = 1280,
   height = 720
 ): Promise<string> {
-  const fullPrompt = `${prompt.slice(0, 400)}, cinematic, smooth motion, professional quality, 4K, no text, no watermark`;
-  const size = `${width}x${height}`;
+  const cleanPrompt = prompt.slice(0, 400);
+  const videoPrompt = `${cleanPrompt}, cinematic, smooth motion, professional quality, 4K, no text, no watermark`;
+  const imagePrompt = `${cleanPrompt}, cinematic still frame, professional photography, dramatic lighting, 4K`;
+  const seed = Math.floor(Math.random() * 999999);
 
-  // 1. Try api.airforce (free, no API key)
-  for (const model of AIRFORCE_VIDEO_MODELS) {
-    try {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, prompt: fullPrompt, size }),
-      });
-
-      if (res.ok) {
-        const contentType = res.headers.get("content-type") || "";
-
-        // If JSON response with URL
-        if (contentType.includes("json")) {
-          const data = await res.json();
-          const url = data?.data?.[0]?.url;
-          if (url) {
-            console.log(`Video generated via api.airforce (${model})`);
-            return await uploadToSupabase(url, res) || url;
-          }
-        }
-
-        // If direct video binary
-        if (contentType.includes("video")) {
-          const videoBuffer = await res.arrayBuffer();
-          const fileName = `hive-video-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
-          const { error: uploadError } = await supabase.storage
-            .from("images")
-            .upload(fileName, Buffer.from(videoBuffer), {
-              contentType: "video/mp4",
-              upsert: false,
-            });
-
-          if (!uploadError) {
-            const { data: publicUrl } = supabase.storage
-              .from("images")
-              .getPublicUrl(fileName);
-            console.log(`Video generated & uploaded via api.airforce (${model})`);
-            return publicUrl.publicUrl;
-          }
-        }
+  // 1. Try Pollinations /video endpoint (new free API)
+  try {
+    const encoded = encodeURIComponent(videoPrompt);
+    const url = `https://video.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (res.ok) {
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("video") || ct.includes("octet")) {
+        const buf = await res.arrayBuffer();
+        const stored = await uploadVideo(Buffer.from(buf));
+        if (stored) { console.log("Video via Pollinations /video"); return stored; }
       }
-      console.error(`api.airforce video ${model} failed (${res.status}), trying next...`);
-    } catch (err) {
-      console.error(`api.airforce video ${model} error:`, err);
+      // If redirect or direct URL
+      const finalUrl = res.url;
+      if (finalUrl.includes(".mp4") || finalUrl.includes("video")) {
+        console.log("Video URL via Pollinations /video");
+        return finalUrl;
+      }
     }
+  } catch (err) {
+    console.error("Pollinations /video failed:", err);
   }
 
-  // 2. Try Pollinations.ai fallback
-  const seed = Math.floor(Math.random() * 999999);
-  for (const model of POLLINATIONS_VIDEO_MODELS) {
-    try {
-      const encoded = encodeURIComponent(fullPrompt);
-      const url = `https://gen.pollinations.ai/image/${encoded}?model=${model}&width=${width}&height=${height}&nologo=true&seed=${seed}`;
+  // 2. Try Pollinations image with seedance (video model)
+  try {
+    const encoded = encodeURIComponent(videoPrompt);
+    const url = `https://image.pollinations.ai/prompt/${encoded}?model=seedance&width=${width}&height=${height}&seed=${seed}&nologo=true`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+    if (res.ok) {
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("video")) {
+        const buf = await res.arrayBuffer();
+        const stored = await uploadVideo(Buffer.from(buf));
+        if (stored) { console.log("Video via Pollinations seedance model"); return stored; }
+      }
+    }
+  } catch (err) {
+    console.error("Pollinations seedance failed:", err);
+  }
 
-      const response = await fetch(url);
-      if (response.ok) {
-        const contentType = response.headers.get("content-type") || "";
-        if (contentType.includes("video")) {
-          const videoBuffer = await response.arrayBuffer();
-          const fileName = `hive-video-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
-          const { error: uploadError } = await supabase.storage
-            .from("images")
-            .upload(fileName, Buffer.from(videoBuffer), {
-              contentType: "video/mp4",
-              upsert: false,
-            });
-
-          if (!uploadError) {
-            const { data: publicUrl } = supabase.storage.from("images").getPublicUrl(fileName);
-            console.log(`Video generated via Pollinations (${model})`);
-            return publicUrl.publicUrl;
-          }
-        }
+  // 3. Try api.airforce Hailuo video (free, no key needed)
+  try {
+    const res = await fetch("https://api.airforce/v1/video/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer airforce" },
+      body: JSON.stringify({ model: "minimax-video-01", prompt: videoPrompt }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const url = data?.data?.[0]?.url || data?.url || data?.video_url;
+      if (url) {
+        console.log("Video via api.airforce Hailuo");
         return url;
       }
-      console.error(`Pollinations video ${model} failed (${response.status}), trying next...`);
-    } catch (err) {
-      console.error(`Pollinations video ${model} error:`, err);
     }
+  } catch (err) {
+    console.error("api.airforce video failed:", err);
   }
 
-  // 3. Fallback — return placeholder
-  console.error("All video providers failed, returning placeholder");
-  return `https://placehold.co/${width}x${height}/1a1a2e/e94560?text=Video+Coming+Soon&font=montserrat`;
+  // 4. Fallback — generate a high-quality cinematic image as video thumbnail
+  // This always works and gives a real visual output
+  try {
+    const encoded = encodeURIComponent(imagePrompt);
+    const imgUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&model=flux&seed=${seed}&nologo=true`;
+    const res = await fetch(imgUrl, { signal: AbortSignal.timeout(20000) });
+    if (res.ok && (res.headers.get("content-type") || "").includes("image")) {
+      const buf = await res.arrayBuffer();
+      const fileName = `hive-video-thumb-${Date.now()}.jpg`;
+      const { error } = await supabase.storage.from("images")
+        .upload(fileName, Buffer.from(buf), { contentType: "image/jpeg", upsert: false });
+      if (!error) {
+        const { data } = supabase.storage.from("images").getPublicUrl(fileName);
+        console.log("Video fallback: cinematic image thumbnail");
+        return data.publicUrl;
+      }
+    }
+    // Even if upload fails, return Pollinations URL directly
+    const encoded2 = encodeURIComponent(imagePrompt);
+    return `https://image.pollinations.ai/prompt/${encoded2}?width=${width}&height=${height}&model=flux&seed=${seed}&nologo=true`;
+  } catch (err) {
+    console.error("Fallback image failed:", err);
+  }
+
+  // Last resort placeholder
+  return `https://placehold.co/${width}x${height}/0a0a0a/f59e0b?text=Video+Processing&font=montserrat`;
 }
 
-// Helper: try to upload a video URL to Supabase
-async function uploadToSupabase(videoUrl: string, _originalRes: Response): Promise<string | null> {
+async function uploadVideo(buffer: Buffer): Promise<string | null> {
   try {
-    const videoRes = await fetch(videoUrl);
-    if (!videoRes.ok) return null;
-
-    const videoBuffer = await videoRes.arrayBuffer();
     const fileName = `hive-video-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
-
-    const { error: uploadError } = await supabase.storage
+    const { error } = await supabase.storage
       .from("images")
-      .upload(fileName, Buffer.from(videoBuffer), {
-        contentType: "video/mp4",
-        upsert: false,
-      });
-
-    if (uploadError) return null;
-
-    const { data: publicUrl } = supabase.storage.from("images").getPublicUrl(fileName);
-    return publicUrl.publicUrl;
+      .upload(fileName, buffer, { contentType: "video/mp4", upsert: false });
+    if (error) return null;
+    const { data } = supabase.storage.from("images").getPublicUrl(fileName);
+    return data.publicUrl;
   } catch {
     return null;
   }

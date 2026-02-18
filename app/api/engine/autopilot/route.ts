@@ -1124,9 +1124,12 @@ const teamState: Record<
 };
 
 export async function POST(request: NextRequest) {
+  // Capture team OUTSIDE try so catch block can access it for loop prevention
+  let currentTeam = "dev";
   try {
     const body = await request.json().catch(() => ({}));
     const team: string = body.team || "dev"; // DEFAULT TO DEV ONLY
+    currentTeam = team;
 
     const state = teamState[team];
     if (!state) {
@@ -1500,8 +1503,13 @@ export async function POST(request: NextRequest) {
         : undefined,
     });
   } catch (error) {
+    // ── LOOP FIX: advance step even on error so same step doesn't retry forever ──
+    if (currentTeam && teamState[currentTeam] && teamState[currentTeam].pipeline.length > 0) {
+      teamState[currentTeam].step++;
+      console.error(`[autopilot:${currentTeam}] Step failed — advancing to step ${teamState[currentTeam].step} to prevent loop`);
+    }
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Pipeline step failed" },
+      { error: error instanceof Error ? error.message : "Pipeline step failed", advanced: true },
       { status: 500 }
     );
   }
