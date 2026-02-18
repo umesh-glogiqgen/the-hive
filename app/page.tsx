@@ -82,6 +82,7 @@ export default function HomePage() {
             <Link href="/content" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Content</Link>
             <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
             <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
+            <Link href="/settings" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Settings</Link>
             <Link href="/pipeline" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-black hover:bg-yellow-400 transition-colors">
               WATCH LIVE →
             </Link>
