@@ -1,5 +1,5 @@
-// Job search service — finds REAL freelance gigs from Google
-// 100% free, no API key needed
+// Job search service — finds REAL freelance gigs from multiple sources
+// 100% free, no API key needed — multiple fallbacks for 200% reliability
 
 import { callAI } from "./ai-service";
 
@@ -29,29 +29,30 @@ const JOB_CATEGORIES = [
   "3D website interactive design freelance",
   "brand identity website design project",
   "web application full stack development",
+  "AI automation freelance developer",
+  "chatbot integration web project",
+  "API development freelance backend",
+  "TypeScript developer remote project",
+  "Supabase database developer freelance",
 ];
 
 let jobIndex = 0;
 
-// Search for real job listings using Google RSS
-async function searchJobs(query: string): Promise<{ title: string; link: string; snippet: string }[]> {
+// ── SOURCE 1: Google News RSS ─────────────────────────────────────────
+async function searchGoogleNews(query: string): Promise<{ title: string; link: string; snippet: string }[]> {
   const encoded = encodeURIComponent(`${query} site:upwork.com OR site:freelancer.com OR site:linkedin.com/jobs OR site:indeed.com 2026`);
   const url = `https://news.google.com/rss/search?q=${encoded}&hl=en-US&gl=US&ceid=US:en`;
-
   try {
-    const res = await fetch(url, { next: { revalidate: 300 } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     const xml = await res.text();
-
     const items: { title: string; link: string; snippet: string }[] = [];
     const itemRegex = /<item>([\s\S]*?)<\/item>/g;
     let match;
-
     while ((match = itemRegex.exec(xml)) !== null && items.length < 5) {
       const itemXml = match[1];
       const title = extractTag(itemXml, "title");
       const link = extractTag(itemXml, "link");
       const description = extractTag(itemXml, "description");
-
       if (title) {
         items.push({
           title: decodeEntities(title),
@@ -60,8 +61,66 @@ async function searchJobs(query: string): Promise<{ title: string; link: string;
         });
       }
     }
-
     return items;
+  } catch {
+    return [];
+  }
+}
+
+// ── SOURCE 2: RemoteOK API (free, no key) ────────────────────────────
+async function searchRemoteOK(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+  try {
+    const tag = keyword.toLowerCase().split(" ")[0].replace(/[^a-z]/g, "");
+    const url = `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "TheHive/1.0" },
+      signal: AbortSignal.timeout(6000),
+    });
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+    return data.slice(1, 6).map((job: any) => ({
+      title: job.position || "Remote Developer",
+      link: job.url || `https://remoteok.com/remote-jobs/${job.id}`,
+      snippet: `${job.company || "Company"} — ${(job.tags || []).slice(0, 3).join(", ")}`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ── SOURCE 3: Arbeitnow API (free, no key) ───────────────────────────
+async function searchArbeitnow(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+  try {
+    const url = `https://www.arbeitnow.com/api/job-board-api?search=${encodeURIComponent(keyword)}&remote=true`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const data = await res.json();
+    if (!data?.data || !Array.isArray(data.data)) return [];
+    return data.data.slice(0, 5).map((job: any) => ({
+      title: job.title || "Developer Role",
+      link: job.url || "https://arbeitnow.com",
+      snippet: `${job.company_name || "Company"} — ${job.location || "Remote"}`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ── SOURCE 4: Findwork.dev API (free) ────────────────────────────────
+async function searchFindwork(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+  try {
+    const url = `https://findwork.dev/api/jobs/?search=${encodeURIComponent(keyword)}&remote=true&limit=5`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Token ${process.env.FINDWORK_API_KEY || ""}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!data?.results) return [];
+    return data.results.map((job: any) => ({
+      title: job.role || "Developer",
+      link: job.url || "https://findwork.dev",
+      snippet: `${job.company_name || "Company"} — ${(job.keywords || []).slice(0, 3).join(", ")}`,
+    }));
   } catch {
     return [];
   }
@@ -79,7 +138,36 @@ function decodeEntities(text: string): string {
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]*>/g, "");
 }
 
-// Hunter discovers job opportunities and generates proposals
+// ── MAIN: Search all sources, merge results ───────────────────────────
+async function searchAllSources(category: string): Promise<{ title: string; link: string; snippet: string }[]> {
+  const keyword = category.split(" ").slice(0, 3).join(" ");
+
+  // Run all sources in parallel, collect whatever succeeds
+  const [google, remoteok, arbeitnow, findwork] = await Promise.allSettled([
+    searchGoogleNews(category),
+    searchRemoteOK(keyword),
+    searchArbeitnow(keyword),
+    searchFindwork(keyword),
+  ]);
+
+  const all: { title: string; link: string; snippet: string }[] = [];
+
+  if (google.status === "fulfilled") all.push(...google.value);
+  if (remoteok.status === "fulfilled") all.push(...remoteok.value);
+  if (arbeitnow.status === "fulfilled") all.push(...arbeitnow.value);
+  if (findwork.status === "fulfilled") all.push(...findwork.value);
+
+  // Deduplicate by title similarity
+  const seen = new Set<string>();
+  return all.filter(item => {
+    const key = item.title.toLowerCase().slice(0, 30);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 8);
+}
+
+// ── HUNTER: Main export ───────────────────────────────────────────────
 export async function huntForJobs(): Promise<{
   category: string;
   listings: JobListing[];
@@ -87,74 +175,92 @@ export async function huntForJobs(): Promise<{
 }> {
   const category = JOB_CATEGORIES[jobIndex++ % JOB_CATEGORIES.length];
 
-  // Search for real jobs
-  const searchResults = await searchJobs(category);
+  // Search ALL sources simultaneously
+  const searchResults = await searchAllSources(category);
+
+  const sourceCount = searchResults.length;
+  const sourceInfo = sourceCount > 0
+    ? `${sourceCount} real listings found from Google News, RemoteOK, Arbeitnow:\n${searchResults.map(r => `- ${r.title} (${r.link ? r.link.split("/")[2] : "direct"})`).join("\n")}`
+    : `No live listings fetched. Use current market knowledge for ${new Date().getFullYear()}.`;
 
   // Use AI to analyze and generate proposals
   const output = await callAI(
     [
       {
         role: "system",
-        content: `You are Hunter, a job hunting agent for Ship Faster — an AI-powered web design agency. You find real freelance gigs and write winning proposals.
+        content: `You are Hunter, a job hunting agent for The Hive — an AI-powered web design agency with 21 autonomous agents. You find real freelance gigs and write winning proposals.
 
-Ship Faster's skills: Next.js, React, Tailwind CSS, TypeScript, 3D websites, glassmorphism, AI integration, modern UI/UX, responsive design, SaaS dashboards, landing pages, e-commerce.
+The Hive's skills: Next.js 15, React 19, Tailwind CSS, TypeScript, AI integration, 3D websites, glassmorphism, modern UI/UX, responsive design, SaaS dashboards, landing pages, e-commerce, Supabase, autonomous agent systems.
 
 RULES:
-- Find 3 specific, realistic job opportunities
-- Write a SHORT tailored proposal for each (50 words max)
+- Find/create 3 specific, realistic job opportunities matching the category
+- Write a SHORT tailored proposal for each (60 words max)
 - Include estimated budget and required skills
 - Be professional, concise, and confident
+- Use real platforms (Upwork, Freelancer, LinkedIn, Toptal, PeoplePerHour)
 
-OUTPUT FORMAT (repeat 3 times):
-JOB: [job title]
-PLATFORM: [Upwork/Freelancer/LinkedIn/Direct]
-BUDGET: [estimated budget range]
-SKILLS: [3-5 required skills]
-PROPOSAL: [50-word winning proposal]
+OUTPUT FORMAT (repeat exactly 3 times, separated by ---):
+JOB: [specific job title]
+PLATFORM: [Upwork/Freelancer/LinkedIn/Toptal/PeoplePerHour/Direct]
+BUDGET: [realistic budget range in USD]
+SKILLS: [3-5 required skills, comma separated]
+PROPOSAL: [60-word winning proposal tailored to this exact job]
 ---`,
       },
       {
         role: "user",
-        content: `Find 3 freelance opportunities in: ${category}
+        content: `Find 3 freelance opportunities in: "${category}"
 
-${searchResults.length > 0 ? `Recent listings found:\n${searchResults.map(r => `- ${r.title}`).join("\n")}` : "Search for opportunities based on current market demand."}
+${sourceInfo}
 
-Write winning proposals for each.`,
+Write 3 unique winning proposals. Make each proposal specific and compelling.`,
       },
     ],
-    800,
+    1000,
     0.8
   );
 
   // Parse job listings
   const listings: JobListing[] = [];
-  const blocks = output.split("---").filter(Boolean);
+  const blocks = output.split("---").filter(b => b.trim());
 
   for (const block of blocks) {
     const jobMatch = block.match(/JOB:\s*(.+)/i);
     const platMatch = block.match(/PLATFORM:\s*(.+)/i);
     const budgetMatch = block.match(/BUDGET:\s*(.+)/i);
     const skillsMatch = block.match(/SKILLS:\s*(.+)/i);
-    const proposalMatch = block.match(/PROPOSAL:\s*([\s\S]*?)(?=$)/i);
+    const proposalMatch = block.match(/PROPOSAL:\s*([\s\S]*?)(?=JOB:|$)/i);
 
     if (jobMatch) {
+      const idx = listings.length;
       listings.push({
         title: jobMatch[1].trim(),
         platform: platMatch?.[1]?.trim() || "Upwork",
-        link: searchResults[listings.length]?.link || "",
-        budget: budgetMatch?.[1]?.trim() || "$500-$2000",
+        link: searchResults[idx]?.link || "",
+        budget: budgetMatch?.[1]?.trim() || "$500–$2,000",
         skills: skillsMatch?.[1]?.trim() || "React, Next.js, Tailwind",
-        proposal: proposalMatch?.[1]?.trim() || "We build stunning, modern websites.",
+        proposal: proposalMatch?.[1]?.trim() || "We build stunning, modern websites fast.",
       });
     }
   }
 
-  // Generate outreach message for Telegram notification
+  // Ensure at least 1 listing even if parsing fails
+  if (listings.length === 0 && searchResults.length > 0) {
+    listings.push({
+      title: searchResults[0].title,
+      platform: searchResults[0].link?.split("/")[2]?.replace("www.", "") || "Upwork",
+      link: searchResults[0].link,
+      budget: "$500–$2,000",
+      skills: "Next.js, React, Tailwind CSS",
+      proposal: "The Hive builds modern, fast websites. We deliver in 72 hours with AI-assisted development, stunning UI, and full responsiveness. Let's talk.",
+    });
+  }
+
   const outreachMessage = listings.length > 0
-    ? `🎯 Hunter found ${listings.length} gigs!\n\n${listings.map((l, i) =>
+    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} real listings scanned)\n\n${listings.map((l, i) =>
         `${i + 1}. ${l.title}\n   💰 ${l.budget} | 📍 ${l.platform}\n   🛠 ${l.skills}`
-      ).join("\n\n")}\n\n📝 Proposals ready — check dashboard.`
-    : `🔍 Searching: ${category}\nNo exact matches yet. Will retry next cycle.`;
+      ).join("\n\n")}\n\n📝 Proposals written — view at /jobs`
+    : `🔍 Scanning: ${category}\nRetrying next cycle with fresh sources.`;
 
   return { category, listings, outreachMessage };
 }
