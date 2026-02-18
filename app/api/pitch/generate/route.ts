@@ -1,4 +1,3 @@
-export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 import { generateProposal } from "@/lib/services/proposal-service";
 import { validateToken, consumeToken } from "@/lib/credits/pitch-credits";
