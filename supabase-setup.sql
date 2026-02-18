@@ -90,3 +90,45 @@ insert into agents (id, name, role, team, description, status, tasks_completed, 
   ('sentinel', 'Sentinel', 'System Monitor', 'ops', 'Health checks, error tracking, uptime, alerts', 'idle', 42, '#6366f1', 'Eye'),
   ('tempo', 'Tempo', 'Scheduler', 'ops', 'Content calendar, auto-posting schedule, triggers timed tasks', 'idle', 34, '#38bdf8', 'Clock')
 on conflict (id) do nothing;
+
+-- 7. Agent memories table (persistent knowledge between runs)
+create table if not exists memories (
+  id uuid primary key default gen_random_uuid(),
+  agent_id text references agents(id) on delete cascade,
+  category text not null,
+  content text not null,
+  importance int not null default 5 check (importance between 1 and 10),
+  metadata jsonb default '{}',
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists memories_agent_id_idx on memories(agent_id);
+create index if not exists memories_category_idx on memories(category);
+create index if not exists memories_importance_idx on memories(importance desc);
+
+-- 8. Deployments table (websites built and deployed by Dev team)
+create table if not exists deployments (
+  id uuid primary key default gen_random_uuid(),
+  project_name text not null,
+  platform text not null,          -- 'vercel' | 'cloudflare' | 'netlify' | 'surge' | 'local'
+  url text not null,
+  status text not null default 'live', -- 'deploying' | 'live' | 'failed'
+  task_id text,
+  agent_id text references agents(id),
+  html_content text,               -- full HTML of the deployed site
+  metadata jsonb default '{}',
+  -- Problem documentation
+  problem text,
+  solution text,
+  reasoning text,
+  target_audience text,
+  impact text,
+  design_style text,
+  features text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists deployments_agent_id_idx on deployments(agent_id);
+create index if not exists deployments_status_idx on deployments(status);
+create index if not exists deployments_created_at_idx on deployments(created_at desc);
