@@ -1,3 +1,4 @@
+export const runtime = 'edge';
 import { NextResponse } from "next/server";
 export const dynamic = 'force-dynamic';
 import { getRecentSignals } from "@/lib/services/signal-service";

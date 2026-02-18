@@ -1,3 +1,4 @@
+export const runtime = 'edge';
 import { NextRequest, NextResponse } from "next/server";
 export const dynamic = 'force-dynamic';
 import { getRevenueStats, getRecentRevenue, recordRevenue } from "@/lib/services/revenue-service";

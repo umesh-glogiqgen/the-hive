@@ -1,3 +1,4 @@
+export const runtime = 'edge';
 // Approval API — Handle approval requests during pipeline execution
 export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from "next/server";
