@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 // Dev pipeline: Spark → Flux → Minion → Canvas → Lint → Probe → Showcase
 export async function GET() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
     // Run one step of the dev pipeline
     const response = await fetch(`${baseUrl}/api/engine/autopilot`, {

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // Triggers business pipeline: Hunter finds gigs → Forge writes proposals → Ledger tracks revenue
 export async function GET() {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
     const response = await fetch(`${baseUrl}/api/engine/autopilot`, {
       method: "POST",

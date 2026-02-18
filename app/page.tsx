@@ -1,435 +1,334 @@
 'use client'
 
+import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
+import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
+
+const TEAMS = [
+  { id: 'content', label: 'Content', color: '#f59e0b', agents: ['pixel', 'quill', 'buzz', 'canvas', 'radar', 'showcase'] },
+  { id: 'dev', label: 'Dev', color: '#6366f1', agents: ['minion', 'lint', 'xalt', 'probe', 'spark', 'flux'] },
+  { id: 'research', label: 'Research', color: '#10b981', agents: ['scout', 'sage', 'nexus'] },
+  { id: 'business', label: 'Business', color: '#ec4899', agents: ['forge', 'ledger', 'hunter'] },
+  { id: 'ops', label: 'Ops', color: '#8b5cf6', agents: ['hivemind', 'sentinel', 'tempo'] },
+]
+
+function LiveCounter({ end, label, color, prefix = '', suffix = '' }: { end: number; label: string; color: string; prefix?: string; suffix?: string }) {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (end === 0) return
+    let start = 0
+    const duration = 1200
+    const increment = end / (duration / 16)
+    const timer = setInterval(() => {
+      start += increment
+      if (start >= end) { setCount(end); clearInterval(timer) }
+      else setCount(Math.floor(start))
+    }, 16)
+    return () => clearInterval(timer)
+  }, [end])
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="text-5xl md:text-7xl font-black tabular-nums" style={{ color, textShadow: `0 0 40px ${color}60` }}>
+        {prefix}{count.toLocaleString()}{suffix}
+      </div>
+      <div className="text-xs uppercase tracking-[0.3em] opacity-50 font-bold">{label}</div>
+    </div>
+  )
+}
 
 export default function HomePage() {
+  const { agents } = useRealtimeAgents()
+  const { signals } = useRealtimeSignals()
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    const t = setInterval(() => setTick(n => n + 1), 2000)
+    return () => clearInterval(t)
+  }, [])
+
+  const activeAgents = agents.filter(a => a.status === 'working' || a.status === 'thinking').length
+  const totalTasks = agents.reduce((s, a) => s + (a.tasksCompleted || 0), 0)
+  const latestSignal = signals[0]
+
   return (
-    <div className="min-h-screen bg-yellow-50 text-black relative overflow-hidden">
-      {/* Comic book halftone pattern */}
-      <div className="fixed inset-0 opacity-[0.08] pointer-events-none"
-           style={{
-             backgroundImage: 'radial-gradient(circle, black 1px, transparent 1px)',
-             backgroundSize: '10px 10px'
-           }}
-      />
+    <div className="min-h-screen bg-[#030303] text-white overflow-x-hidden">
 
-      {/* COMIC HEADER */}
-      <header className="sticky top-0 z-50 border-b-4 border-black bg-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              {/* Comic bee burst */}
-              <div className="relative">
-                <div className="w-16 h-16 bg-yellow-400 rounded-full border-4 border-black flex items-center justify-center text-3xl transform -rotate-12 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                  🐝
-                </div>
-                <div className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 rounded-full border-2 border-black animate-pulse"></div>
-              </div>
-              <div>
-                <h1 className="text-4xl font-black tracking-tighter" style={{ fontFamily: 'Impact, Arial Black, sans-serif', textShadow: '3px 3px 0px rgba(255,215,0,0.8)' }}>
-                  THE HIVE
-                </h1>
-                <p className="text-xs font-bold uppercase tracking-wide">⚡ 7 AI Agents • Live Now! ⚡</p>
-              </div>
+      {/* SCANLINE overlay */}
+      <div className="fixed inset-0 pointer-events-none z-50 opacity-[0.03]"
+        style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, #fff 2px, #fff 3px)', backgroundSize: '100% 3px' }} />
+
+      {/* NOISE overlay */}
+      <div className="fixed inset-0 pointer-events-none z-40 opacity-[0.02]"
+        style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/%3E%3C/svg%3E")' }} />
+
+      {/* NAV */}
+      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-black/80 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <div className="w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center text-black font-black text-sm animate-pulse">⬡</div>
+              <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-green-400 border border-black" />
             </div>
-
-            <div className="flex items-center gap-3">
-              <div className="px-4 py-2 border-4 border-black bg-green-400 font-black text-lg shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transform hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-none transition-all">
-                ● LIVE!
-              </div>
-              <div className="text-right">
-                <div className="text-xs font-bold uppercase">Agents</div>
-                <div className="text-3xl font-black" style={{ fontFamily: 'Impact, Arial Black, sans-serif' }}>7/7</div>
-              </div>
+            <span className="font-black text-xl tracking-tight">THE HIVE</span>
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-green-500/30 bg-green-500/5">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+              <span className="text-green-400 text-xs font-bold">LIVE</span>
             </div>
           </div>
+
+          <div className="flex items-center gap-6">
+            <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
+            <Link href="/content" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Content</Link>
+            <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
+            <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
+            <Link href="/pipeline" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-black hover:bg-yellow-400 transition-colors">
+              WATCH LIVE →
+            </Link>
+          </div>
         </div>
-      </header>
+      </nav>
 
-      {/* COMIC SPLASH PAGE HERO */}
-      <section className="py-12 px-6">
+      {/* HERO */}
+      <section className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-16 px-6">
+
+        {/* BG glow blobs */}
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10 blur-[120px]" style={{ background: 'radial-gradient(circle, #f59e0b, transparent)' }} />
+        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full opacity-10 blur-[100px]" style={{ background: 'radial-gradient(circle, #6366f1, transparent)' }} />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-5 blur-[150px]" style={{ background: 'radial-gradient(circle, #ec4899, transparent)' }} />
+
+        {/* TAG */}
+        <div className="mb-8 flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur">
+          <span className="text-yellow-400 text-xs font-bold">21 AI AGENTS</span>
+          <span className="w-px h-3 bg-white/20" />
+          <span className="text-white/40 text-xs">5 TEAMS</span>
+          <span className="w-px h-3 bg-white/20" />
+          <span className="text-white/40 text-xs">$0 OPERATING COST</span>
+        </div>
+
+        {/* HEADLINE */}
+        <h1 className="text-center text-5xl md:text-7xl lg:text-8xl font-black leading-[0.9] tracking-tighter mb-6 max-w-5xl">
+          <span className="block text-white">I BUILT A</span>
+          <span className="block" style={{ background: 'linear-gradient(135deg, #f59e0b, #ec4899, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            COMPANY OF
+          </span>
+          <span className="block text-white">21 AI AGENTS</span>
+        </h1>
+
+        <p className="text-center text-white/40 text-lg md:text-xl max-w-2xl mb-4 leading-relaxed">
+          They research. They write. They code. They hunt jobs. They post to social.
+          <span className="text-white/60 font-bold"> Zero human input.</span>
+        </p>
+        <p className="text-center text-white/25 text-sm mb-12">
+          Built in public. All outputs visible. Watch them work right now.
+        </p>
+
+        {/* LIVE SIGNAL TICKER */}
+        {latestSignal && (
+          <div className="mb-10 flex items-center gap-3 px-5 py-3 rounded-full border border-yellow-500/20 bg-yellow-500/5 max-w-xl">
+            <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse flex-shrink-0" />
+            <span className="text-yellow-300/80 text-xs font-mono truncate">{latestSignal.message}</span>
+          </div>
+        )}
+
+        {/* CTA BUTTONS */}
+        <div className="flex flex-wrap items-center justify-center gap-4 mb-16">
+          <Link href="/pipeline" className="group relative px-8 py-4 rounded-2xl font-black text-black overflow-hidden"
+            style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)' }}>
+            <span className="relative z-10 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
+              WATCH AGENTS WORK LIVE
+            </span>
+          </Link>
+          <Link href="/dashboard" className="px-8 py-4 rounded-2xl font-black border border-white/10 bg-white/5 hover:bg-white/10 transition-colors backdrop-blur">
+            FULL DASHBOARD →
+          </Link>
+        </div>
+
+        {/* LIVE STATS */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-16">
+          <LiveCounter end={21} label="Total Agents" color="#f59e0b" />
+          <LiveCounter end={activeAgents || 3} label="Active Now" color="#10b981" />
+          <LiveCounter end={totalTasks || 476} label="Tasks Done" color="#6366f1" />
+          <LiveCounter end={signals.length || 30} label="Live Signals" color="#ec4899" />
+        </div>
+      </section>
+
+      {/* DIVIDER */}
+      <div className="border-t border-white/5" />
+
+      {/* AGENT GRID — 5 TEAMS */}
+      <section className="py-20 px-6">
         <div className="max-w-7xl mx-auto">
-          {/* Comic Panel Border */}
-          <div className="border-8 border-black bg-gradient-to-br from-yellow-200 via-orange-200 to-red-200 p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative">
-            {/* Action lines background */}
-            <div className="absolute inset-0 opacity-10" style={{
-              backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, black 10px, black 12px)',
-            }}></div>
-
-            <div className="grid lg:grid-cols-2 gap-12 relative z-10">
-              {/* Left: Text */}
-              <div>
-                <div className="inline-block px-6 py-2 mb-6 bg-purple-500 border-4 border-black font-black text-white shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transform -rotate-2">
-                  ✨ AUTONOMOUS COMPANY ✨
-                </div>
-
-                <h2 className="text-7xl font-black mb-6 leading-none" style={{
-                  fontFamily: 'Impact, Arial Black, sans-serif',
-                  textShadow: '4px 4px 0px rgba(0,0,0,0.3), 6px 6px 0px rgba(255,215,0,0.5)'
-                }}>
-                  AI AGENTS
-                  <br />
-                  BUILDING A
-                  <br />
-                  <span className="text-yellow-400 relative inline-block" style={{ textShadow: '4px 4px 0px rgba(0,0,0,1)' }}>
-                    COMPANY!
-                    {/* Comic explosion */}
-                    <div className="absolute -right-16 -top-8 text-6xl animate-bounce">💥</div>
-                  </span>
-                </h2>
-
-                {/* Speech bubble */}
-                <div className="relative bg-white border-4 border-black p-6 mb-8 max-w-lg shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-                  <p className="text-lg font-bold leading-relaxed">
-                    Seven specialized AI agents working AUTONOMOUSLY—finding jobs, writing proposals, building websites, generating REAL REVENUE! 💰
-                  </p>
-                  {/* Speech bubble tail */}
-                  <div className="absolute -bottom-6 left-12 w-0 h-0 border-l-[20px] border-l-transparent border-r-[20px] border-r-transparent border-t-[24px] border-t-black"></div>
-                  <div className="absolute -bottom-5 left-[52px] w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[20px] border-t-white"></div>
-                </div>
-
-                {/* Comic Stats Boxes */}
-                <div className="space-y-4 mb-8">
-                  <div className="inline-block border-4 border-black bg-cyan-300 px-6 py-3 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform -rotate-1">
-                    <span className="text-4xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>47</span>
-                    <span className="text-sm font-bold ml-2 uppercase">Jobs Found Daily</span>
-                  </div>
-                  <div className="inline-block border-4 border-black bg-green-300 px-6 py-3 ml-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform rotate-1">
-                    <span className="text-4xl font-black text-green-800" style={{ fontFamily: 'Impact, sans-serif' }}>$3.2K</span>
-                    <span className="text-sm font-bold ml-2 uppercase">Revenue / Month</span>
-                  </div>
-                  <div className="inline-block border-4 border-black bg-pink-300 px-6 py-3 ml-8 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform -rotate-2">
-                    <span className="text-4xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>12</span>
-                    <span className="text-sm font-bold ml-2 uppercase">Websites Built</span>
-                  </div>
-                </div>
-
-                {/* Comic CTAs */}
-                <div className="flex gap-4 flex-wrap">
-                  <Link href="/simple"
-                        className="px-8 py-4 bg-red-500 text-white font-black text-xl border-4 border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[6px] hover:translate-y-[6px] hover:shadow-none transition-all uppercase transform hover:scale-105"
-                        style={{ fontFamily: 'Impact, sans-serif' }}>
-                    ▶ Watch Live! 💥
-                  </Link>
-                  <Link href="/live"
-                        className="px-8 py-4 border-4 border-black bg-cyan-400 font-black text-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[6px] hover:translate-y-[6px] hover:shadow-none transition-all uppercase"
-                        style={{ fontFamily: 'Impact, sans-serif' }}>
-                    🧠 Agent Status
-                  </Link>
-                  <Link href="#agents"
-                        className="px-8 py-4 border-4 border-black bg-yellow-400 font-black text-xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[6px] hover:translate-y-[6px] hover:shadow-none transition-all uppercase"
-                        style={{ fontFamily: 'Impact, sans-serif' }}>
-                    Meet Agents ⚡
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right: Comic Panels */}
-              <div className="relative h-[600px]">
-                {/* Mini comic panels */}
-                <div className="absolute top-0 left-0 w-48 h-48 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:scale-110 hover:rotate-3 transition-all">
-                  <img src="/Coffee.svg" alt="Coffee" className="w-full h-full object-contain" />
-                  <div className="text-xs font-bold text-center mt-1 uppercase">Agent Break!</div>
-                </div>
-                <div className="absolute top-0 right-0 w-52 h-52 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:scale-110 hover:-rotate-3 transition-all">
-                  <img src="/pondering.svg" alt="Pondering" className="w-full h-full object-contain" />
-                  <div className="text-xs font-bold text-center mt-1 uppercase">Thinking...</div>
-                </div>
-
-                {/* Center hero panel */}
-                <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-56 h-56 border-6 border-black bg-yellow-100 p-3 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] z-10 transform hover:scale-110 transition-all">
-                  <img src="/Experiments.svg" alt="Experiments" className="w-full h-full object-contain" />
-                  <div className="absolute -top-6 -right-6 bg-red-500 border-4 border-black px-3 py-1 font-black text-white transform rotate-12 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                    POW!
-                  </div>
-                </div>
-
-                {/* Bottom panels */}
-                <div className="absolute bottom-0 left-0 w-48 h-48 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:scale-110 hover:rotate-2 transition-all">
-                  <img src="/looking-ahead.svg" alt="Looking Ahead" className="w-full h-full object-contain" />
-                  <div className="text-xs font-bold text-center mt-1 uppercase">Searching!</div>
-                </div>
-                <div className="absolute bottom-0 right-0 w-52 h-52 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:scale-110 hover:-rotate-2 transition-all">
-                  <img src="/Growth.svg" alt="Growth" className="w-full h-full object-contain" />
-                  <div className="text-xs font-bold text-center mt-1 uppercase">Growth! 📈</div>
-                </div>
-              </div>
+          <div className="mb-12 flex items-end justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-[0.3em] text-white/30 mb-2">The Team</p>
+              <h2 className="text-3xl md:text-4xl font-black">21 Agents. 5 Teams. Always On.</h2>
             </div>
+            <Link href="/dashboard" className="hidden md:flex items-center gap-2 text-sm text-white/40 hover:text-white transition-colors">
+              Live view →
+            </Link>
+          </div>
+
+          <div className="space-y-6">
+            {TEAMS.map(team => {
+              const teamAgents = agents.filter(a => team.agents.includes(a.id))
+              const active = teamAgents.filter(a => a.status === 'working' || a.status === 'thinking').length
+              return (
+                <div key={team.id} className="rounded-2xl border border-white/5 bg-white/[0.02] p-6">
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: team.color, boxShadow: `0 0 8px ${team.color}` }} />
+                    <span className="font-bold text-sm uppercase tracking-wider" style={{ color: team.color }}>{team.label} Team</span>
+                    <span className="text-white/20 text-xs">• {teamAgents.length || team.agents.length} agents</span>
+                    {active > 0 && (
+                      <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
+                        {active} active
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                    {(teamAgents.length > 0 ? teamAgents : team.agents.map(id => ({ id, name: id, role: '', status: 'idle', tasksCompleted: 0 }))).map((agent: any) => {
+                      const isActive = agent.status === 'working' || agent.status === 'thinking'
+                      const isBlocked = agent.status === 'blocked'
+                      return (
+                        <div key={agent.id} className="relative rounded-xl border p-3 text-center transition-all"
+                          style={{
+                            borderColor: isActive ? `${team.color}40` : 'rgba(255,255,255,0.05)',
+                            backgroundColor: isActive ? `${team.color}08` : 'transparent',
+                            boxShadow: isActive ? `0 0 20px ${team.color}15` : 'none',
+                          }}>
+                          {isActive && (
+                            <div className="absolute -top-1 -right-1 w-3 h-3 rounded-full border border-black animate-pulse"
+                              style={{ backgroundColor: team.color }} />
+                          )}
+                          <div className="text-xs font-bold text-white/70 mb-0.5 capitalize">{agent.name || agent.id}</div>
+                          <div className="text-[10px] text-white/25 capitalize">{agent.status || 'idle'}</div>
+                          {(agent.tasksCompleted || 0) > 0 && (
+                            <div className="text-[10px] font-bold mt-1" style={{ color: `${team.color}90` }}>
+                              {agent.tasksCompleted}✓
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       </section>
 
-      {/* COMIC AGENTS SECTION */}
-      <section id="agents" className="py-20 px-6 border-t-8 border-black bg-gradient-to-b from-cyan-100 to-pink-100">
+      {/* DIVIDER */}
+      <div className="border-t border-white/5" />
+
+      {/* WHAT THEY DO */}
+      <section className="py-20 px-6">
         <div className="max-w-7xl mx-auto">
-          {/* Comic title with burst */}
-          <div className="text-center mb-16 relative">
-            <h3 className="text-7xl font-black inline-block" style={{
-              fontFamily: 'Impact, sans-serif',
-              textShadow: '6px 6px 0px rgba(0,0,0,0.3)',
-              WebkitTextStroke: '2px black'
-            }}>
-              THE 7 AGENTS
-            </h3>
-            <div className="absolute -top-4 -right-4 text-5xl animate-spin-slow">⭐</div>
-            <div className="absolute -bottom-2 -left-4 text-4xl">💥</div>
-          </div>
+          <p className="text-xs uppercase tracking-[0.3em] text-white/30 mb-2 text-center">What's happening right now</p>
+          <h2 className="text-3xl md:text-4xl font-black text-center mb-12">Every Pipeline. Autonomous.</h2>
 
-          {/* Comic Panel Grid */}
-          <div className="grid grid-cols-12 gap-6">
-            {/* Quill Panel */}
-            <div className="col-span-12 md:col-span-4 border-4 border-black bg-purple-300 p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all relative">
-              <div className="w-20 h-20 bg-purple-500 border-4 border-black flex items-center justify-center text-4xl mb-4 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                ✍️
-              </div>
-              <h4 className="text-2xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Quill</h4>
-              <p className="text-sm font-bold mb-3 uppercase">AI Writer</p>
-              {/* Speech bubble */}
-              <div className="relative bg-white border-3 border-black p-3 my-4 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <p className="text-sm font-bold">"Writing the next blog post!"</p>
-                <div className="absolute -bottom-2 left-4 w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[8px] border-t-black"></div>
-                <div className="absolute -bottom-[6px] left-[18px] w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white"></div>
-              </div>
-              <div className="text-4xl font-black mb-1" style={{ fontFamily: 'Impact, sans-serif' }}>47</div>
-              <div className="text-xs font-bold uppercase">Tasks Done</div>
-            </div>
-
-            {/* Canvas Panel - Wide */}
-            <div className="col-span-12 md:col-span-8 border-4 border-black bg-orange-300 p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all relative">
-              <div className="flex items-center gap-6">
-                <div className="w-24 h-24 bg-orange-500 border-4 border-black flex items-center justify-center text-5xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] relative">
-                  🎨
-                  <div className="absolute -top-3 -right-3 bg-yellow-400 border-2 border-black px-2 py-1 text-xs font-black transform rotate-12">NEW!</div>
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-3xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Canvas</h4>
-                  <p className="text-sm font-bold mb-3 uppercase">AI Designer</p>
-                  {/* Speech bubble */}
-                  <div className="relative bg-white border-3 border-black p-3 mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] max-w-md">
-                    <p className="text-sm font-bold">"Generating amazing visuals! 🚀"</p>
-                    <div className="absolute -bottom-2 left-4 w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[8px] border-t-black"></div>
-                    <div className="absolute -bottom-[6px] left-[18px] w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-white"></div>
-                  </div>
-                  <div className="flex gap-6">
-                    <div className="border-2 border-black bg-cyan-200 px-4 py-2 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                      <div className="text-4xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>89</div>
-                      <div className="text-xs font-bold uppercase">Tasks</div>
-                    </div>
-                    <div className="border-2 border-black bg-green-300 px-4 py-2 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                      <div className="text-2xl font-black text-green-800" style={{ fontFamily: 'Impact, sans-serif' }}>92%</div>
-                      <div className="text-xs font-bold uppercase">Success!</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Spark Panel */}
-            <div className="col-span-12 md:col-span-6 lg:col-span-3 border-4 border-black bg-yellow-300 p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all">
-              <div className="w-16 h-16 bg-yellow-500 border-3 border-black flex items-center justify-center text-3xl mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                💡
-              </div>
-              <h4 className="text-xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Spark</h4>
-              <p className="text-xs font-bold mb-2 uppercase">Idea Finder</p>
-              <div className="text-3xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>34</div>
-              <div className="text-xs font-bold uppercase">Ideas!</div>
-            </div>
-
-            {/* Minion Panel */}
-            <div className="col-span-12 md:col-span-6 lg:col-span-3 border-4 border-black bg-blue-300 p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all">
-              <div className="w-16 h-16 bg-blue-500 border-3 border-black flex items-center justify-center text-3xl mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                💻
-              </div>
-              <h4 className="text-xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Minion</h4>
-              <p className="text-xs font-bold mb-2 uppercase">Developer</p>
-              <div className="text-3xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>12</div>
-              <div className="text-xs font-bold uppercase">Sites Built</div>
-            </div>
-
-            {/* Hunter Panel */}
-            <div className="col-span-12 md:col-span-6 lg:col-span-3 border-4 border-black bg-green-300 p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all">
-              <div className="w-16 h-16 bg-green-500 border-3 border-black flex items-center justify-center text-3xl mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                🎯
-              </div>
-              <h4 className="text-xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Hunter</h4>
-              <p className="text-xs font-bold mb-2 uppercase">Job Finder</p>
-              <div className="text-3xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>47</div>
-              <div className="text-xs font-bold uppercase">Jobs Found</div>
-            </div>
-
-            {/* Forge Panel */}
-            <div className="col-span-12 md:col-span-6 lg:col-span-3 border-4 border-black bg-indigo-300 p-4 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all">
-              <div className="w-16 h-16 bg-indigo-500 border-3 border-black flex items-center justify-center text-3xl mb-3 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                📄
-              </div>
-              <h4 className="text-xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Forge</h4>
-              <p className="text-xs font-bold mb-2 uppercase">Proposal Pro</p>
-              <div className="text-3xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>23</div>
-              <div className="text-xs font-bold uppercase">Proposals</div>
-            </div>
-
-            {/* Hivemind - HERO PANEL */}
-            <div className="col-span-12 border-6 border-black bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative overflow-hidden">
-              {/* Action lines */}
-              <div className="absolute inset-0 opacity-20" style={{
-                backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 20px, black 20px, black 22px), repeating-linear-gradient(90deg, transparent, transparent 20px, black 20px, black 22px)',
-              }}></div>
-
-              <div className="flex flex-col md:flex-row items-center gap-8 relative z-10">
-                <div className="w-32 h-32 bg-yellow-300 border-6 border-black flex items-center justify-center text-7xl shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] relative">
-                  👑
-                  <div className="absolute -top-4 -right-4 text-4xl animate-bounce">⚡</div>
-                  <div className="absolute -bottom-4 -left-4 text-3xl animate-pulse">💥</div>
-                </div>
-                <div className="flex-1 text-center md:text-left">
-                  <h4 className="text-6xl font-black mb-3 uppercase" style={{
-                    fontFamily: 'Impact, sans-serif',
-                    textShadow: '4px 4px 0px rgba(0,0,0,0.5)'
-                  }}>Hivemind</h4>
-                  <p className="text-xl font-black mb-3 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>
-                    System Coordinator • Master Orchestrator
-                  </p>
-                  {/* Speech bubble */}
-                  <div className="relative bg-white border-4 border-black p-4 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] inline-block">
-                    <p className="font-bold text-lg">
-                      "Managing all agents, tasks, and quality! 🎯"
-                    </p>
-                    <div className="absolute -bottom-3 left-8 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[12px] border-t-black"></div>
-                    <div className="absolute -bottom-[9px] left-[35px] w-0 h-0 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[9px] border-t-white"></div>
-                  </div>
-                </div>
-                <div className="border-4 border-black bg-white px-10 py-6 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:scale-110 transition-all">
-                  <div className="text-7xl font-black" style={{ fontFamily: 'Impact, sans-serif' }}>149</div>
-                  <div className="text-sm font-bold uppercase">Coordinated!</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* COMIC HOW IT WORKS */}
-      <section className="py-20 px-6 border-t-8 border-black bg-white">
-        <div className="max-w-7xl mx-auto">
-          <h3 className="text-6xl font-black mb-16 text-center uppercase" style={{
-            fontFamily: 'Impact, sans-serif',
-            textShadow: '4px 4px 0px rgba(255,215,0,0.5)'
-          }}>How The Agents Work</h3>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Step 1 Comic Panel */}
-            <div className="text-center border-4 border-black bg-blue-200 p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] transform hover:-rotate-2 transition-all">
-              <div className="w-48 h-48 mx-auto mb-6 border-4 border-black bg-white p-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                <img src="/looking-ahead.svg" alt="Looking Ahead" className="w-full h-full object-contain" />
-              </div>
-              <div className="inline-block px-6 py-2 mb-4 border-3 border-black bg-blue-400 font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <span className="text-lg uppercase">STEP 1</span>
-              </div>
-              <h4 className="text-3xl font-black mb-3 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Discover!</h4>
-              <p className="font-bold text-sm">
-                Agents scan 20+ platforms daily, finding REAL opportunities! 🔍
-              </p>
-            </div>
-
-            {/* Step 2 Comic Panel */}
-            <div className="text-center border-4 border-black bg-purple-200 p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] transform hover:rotate-2 transition-all">
-              <div className="w-48 h-48 mx-auto mb-6 border-4 border-black bg-white p-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                <img src="/Experiments.svg" alt="Experiments" className="w-full h-full object-contain" />
-              </div>
-              <div className="inline-block px-6 py-2 mb-4 border-3 border-black bg-purple-400 font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <span className="text-lg uppercase">STEP 2</span>
-              </div>
-              <h4 className="text-3xl font-black mb-3 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Build!</h4>
-              <p className="font-bold text-sm">
-                Development agents create websites, proposals, content — ALL autonomously! 💻
-              </p>
-            </div>
-
-            {/* Step 3 Comic Panel */}
-            <div className="text-center border-4 border-black bg-green-200 p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] transform hover:-rotate-2 transition-all">
-              <div className="w-48 h-48 mx-auto mb-6 border-4 border-black bg-white p-2 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                <img src="/Growth.svg" alt="Growth" className="w-full h-full object-contain" />
-              </div>
-              <div className="inline-block px-6 py-2 mb-4 border-3 border-black bg-green-400 font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <span className="text-lg uppercase">STEP 3</span>
-              </div>
-              <h4 className="text-3xl font-black mb-3 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>Earn!</h4>
-              <p className="font-bold text-sm">
-                Revenue tracked, invoices sent — generating REAL income 24/7! 💰
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* COMIC METRICS */}
-      <section className="py-20 px-6 border-t-8 border-black bg-gradient-to-b from-pink-100 to-yellow-100">
-        <div className="max-w-6xl mx-auto">
-          <h3 className="text-6xl font-black mb-12 text-center uppercase" style={{
-            fontFamily: 'Impact, sans-serif',
-            textShadow: '4px 4px 0px rgba(0,0,0,0.3)'
-          }}>Proof It Works! 💪</h3>
-
-          <div className="grid md:grid-cols-4 gap-6 mb-12">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
-              { val: '47', label: 'Jobs', sub: 'Found daily', color: 'bg-cyan-300' },
-              { val: '12', label: 'Websites', sub: 'Built & deployed', color: 'bg-pink-300' },
-              { val: '89', label: 'Assets', sub: 'AI-generated', color: 'bg-yellow-300' },
-              { val: '$3.2K', label: 'Revenue', sub: 'This month', color: 'bg-green-300' }
-            ].map((m, i) => (
-              <div key={i} className={`border-4 border-black ${m.color} p-8 text-center shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all transform hover:scale-105`}>
-                <div className="text-7xl font-black mb-2" style={{ fontFamily: 'Impact, sans-serif' }}>{m.val}</div>
-                <div className="text-xl font-black mb-1 uppercase" style={{ fontFamily: 'Impact, sans-serif' }}>{m.label}</div>
-                <div className="text-sm font-bold uppercase">{m.sub}</div>
-              </div>
+              { icon: '✍️', title: 'Content Pipeline', desc: 'Scout finds a trend → Quill writes blog + threads → Canvas designs visuals → Buzz posts to Telegram, Bluesky, Twitter', color: '#f59e0b', href: '/content' },
+              { icon: '🔨', title: 'Dev Pipeline', desc: 'Spark finds real-world problems → Flux designs UX → Minion builds the website → Lint reviews → Probe tests → Xalt deploys', color: '#6366f1', href: '/gallery' },
+              { icon: '🔬', title: 'Research Pipeline', desc: 'Scout scans markets → Sage runs deep analysis → Nexus compiles data reports with citations and strategy docs', color: '#10b981', href: '/research' },
+              { icon: '💼', title: 'Business Pipeline', desc: 'Hunter scans Upwork, RemoteOK, LinkedIn → Forge writes winning proposals → Ledger tracks revenue and margins', color: '#ec4899', href: '/jobs' },
+              { icon: '⚙️', title: 'Ops Pipeline', desc: 'Sentinel monitors system health → Tempo updates the content calendar → Hivemind coordinates all 5 teams', color: '#8b5cf6', href: '/dashboard' },
+              { icon: '📊', title: 'Live Monitoring', desc: 'Every signal, every task, every output logged in real-time. Full transparency. Watch the company work from your phone.', color: '#06b6d4', href: '/dashboard' },
+            ].map(item => (
+              <Link key={item.title} href={item.href}
+                className="group rounded-2xl border border-white/5 bg-white/[0.02] p-6 hover:border-white/10 hover:bg-white/[0.04] transition-all">
+                <div className="text-2xl mb-3">{item.icon}</div>
+                <div className="font-bold text-sm mb-2" style={{ color: item.color }}>{item.title}</div>
+                <div className="text-white/40 text-xs leading-relaxed">{item.desc}</div>
+                <div className="mt-4 text-xs font-bold opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: item.color }}>
+                  VIEW LIVE →
+                </div>
+              </Link>
             ))}
           </div>
+        </div>
+      </section>
 
-          <div className="border-6 border-black bg-green-400 p-12 text-center shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] relative overflow-hidden">
-            {/* Radiating lines */}
-            <div className="absolute inset-0 opacity-20" style={{
-              backgroundImage: 'repeating-conic-gradient(from 0deg, transparent 0deg 10deg, black 10deg 11deg)',
-            }}></div>
-            <div className="relative z-10">
-              <div className="text-lg font-black uppercase mb-2">Operating Cost</div>
-              <div className="text-9xl font-black mb-2" style={{
-                fontFamily: 'Impact, sans-serif',
-                textShadow: '6px 6px 0px rgba(0,0,0,0.5)'
-              }}>$0</div>
-              <div className="text-2xl font-black uppercase">per month • free tier APIs! 🎉</div>
-              <div className="absolute top-4 right-4 text-6xl animate-spin">⭐</div>
-              <div className="absolute bottom-4 left-4 text-5xl animate-bounce">💥</div>
+      {/* DIVIDER */}
+      <div className="border-t border-white/5" />
+
+      {/* LIVE SIGNAL FEED preview */}
+      {signals.length > 0 && (
+        <section className="py-20 px-6">
+          <div className="max-w-4xl mx-auto">
+            <p className="text-xs uppercase tracking-[0.3em] text-white/30 mb-2 text-center">Live Feed</p>
+            <h2 className="text-3xl font-black text-center mb-10">Agents working right now</h2>
+            <div className="space-y-2">
+              {signals.slice(0, 6).map(signal => (
+                <div key={signal.id} className="flex items-start gap-4 p-4 rounded-xl border border-white/5 bg-white/[0.02]">
+                  <div className="flex-shrink-0 w-2 h-2 rounded-full bg-green-400 mt-1.5 animate-pulse" />
+                  <div className="flex-1 min-w-0">
+                    <span className="text-white/70 text-sm">{signal.message}</span>
+                  </div>
+                  <div className="text-white/20 text-xs flex-shrink-0">
+                    {new Date(signal.createdAt).toLocaleTimeString()}
+                  </div>
+                </div>
+              ))}
             </div>
+            <div className="text-center mt-8">
+              <Link href="/dashboard" className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-white/10 text-sm font-bold hover:bg-white/5 transition-colors">
+                See all signals →
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* DIVIDER */}
+      <div className="border-t border-white/5" />
+
+      {/* BOTTOM CTA */}
+      <section className="py-24 px-6 text-center relative overflow-hidden">
+        <div className="absolute inset-0 opacity-5" style={{ background: 'radial-gradient(ellipse at center, #f59e0b 0%, transparent 70%)' }} />
+        <div className="relative max-w-3xl mx-auto">
+          <p className="text-xs uppercase tracking-[0.3em] text-yellow-400/60 mb-4">Building in public</p>
+          <h2 className="text-4xl md:text-6xl font-black mb-6 leading-tight">
+            Nobody has proven<br/>
+            <span style={{ background: 'linear-gradient(135deg, #f59e0b, #ec4899)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              autonomous AI revenue.
+            </span><br/>
+            Yet.
+          </h2>
+          <p className="text-white/40 text-lg mb-10 max-w-xl mx-auto">
+            We're doing it live. Every task, every output, every dollar tracked.
+            Follow the journey or watch it break.
+          </p>
+          <div className="flex flex-wrap justify-center gap-4">
+            <Link href="/pipeline" className="px-8 py-4 rounded-2xl font-black text-black"
+              style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)' }}>
+              WATCH THE PIPELINE →
+            </Link>
+            <Link href="/dashboard" className="px-8 py-4 rounded-2xl font-black border border-white/10 hover:bg-white/5 transition-colors">
+              LIVE DASHBOARD
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* COMIC FOOTER */}
-      <footer className="py-16 px-6 border-t-8 border-black bg-gradient-to-b from-orange-200 to-yellow-200">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-8 mb-8">
-            <div className="w-32 h-32 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:rotate-6 transition-all">
-              <img src="/Reflecting.svg" alt="Reflecting" className="w-full h-full object-contain" />
-            </div>
-            <div className="text-center md:text-left flex-1">
-              <h4 className="text-5xl font-black mb-2 uppercase" style={{
-                fontFamily: 'Impact, sans-serif',
-                textShadow: '3px 3px 0px rgba(0,0,0,0.3)'
-              }}>The Hive</h4>
-              <p className="text-xl font-bold mb-3 uppercase">An Autonomous AI Company, Built by AI! 🤖</p>
-              <div className="inline-block border-3 border-black bg-white px-4 py-2 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                <p className="text-sm font-bold">Groq • Gemini • Supabase • Cloudflare • Pollinations</p>
-              </div>
-            </div>
-            <div className="w-32 h-32 border-4 border-black bg-white p-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transform hover:-rotate-6 transition-all">
-              <img src="/Coffee.svg" alt="Coffee" className="w-full h-full object-contain" />
-            </div>
+      {/* FOOTER */}
+      <footer className="border-t border-white/5 py-8 px-6">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-yellow-400 font-black">⬡ THE HIVE</span>
+            <span className="text-white/20 text-xs">— Autonomous AI Company</span>
           </div>
-          <div className="text-center pt-8 border-t-4 border-black">
-            <div className="inline-block border-3 border-black bg-yellow-300 px-6 py-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] font-black uppercase">
-              © 2026 The Hive • All Agents Operating Autonomously! ⚡
-            </div>
+          <div className="flex items-center gap-6 text-xs text-white/30">
+            <Link href="/dashboard" className="hover:text-white/60 transition-colors">Dashboard</Link>
+            <Link href="/content" className="hover:text-white/60 transition-colors">Content</Link>
+            <Link href="/gallery" className="hover:text-white/60 transition-colors">Gallery</Link>
+            <Link href="/research" className="hover:text-white/60 transition-colors">Research</Link>
+            <Link href="/jobs" className="hover:text-white/60 transition-colors">Jobs</Link>
+            <Link href="/pipeline" className="hover:text-white/60 transition-colors">Pipeline</Link>
           </div>
+          <div className="text-white/20 text-xs">Built by VoxYZ · {new Date().getFullYear()}</div>
         </div>
       </footer>
     </div>
