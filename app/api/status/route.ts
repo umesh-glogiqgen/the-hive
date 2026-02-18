@@ -28,6 +28,9 @@ export async function GET() {
       linkedin: !!env.LINKEDIN_ACCESS_TOKEN,
       mastodon: !!(env.MASTODON_INSTANCE && env.MASTODON_ACCESS_TOKEN),
       reddit: !!(env.REDDIT_CLIENT_ID && env.REDDIT_CLIENT_SECRET),
+      devto: !!env.DEVTO_API_KEY,
+      medium: !!env.MEDIUM_INTEGRATION_TOKEN,
+      hashnode: !!(env.HASHNODE_TOKEN && env.HASHNODE_PUBLICATION_ID),
     },
     design: {
       figma: !!env.FIGMA_API_TOKEN,

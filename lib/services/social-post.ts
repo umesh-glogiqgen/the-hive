@@ -212,17 +212,116 @@ export async function postToReddit(text: string, title?: string): Promise<PostRe
   }
 }
 
+// ── Dev.to ────────────────────────────────────────────────────────────
+
+export async function postToDevTo(title: string, content: string, tags: string[] = ["ai", "automation", "webdev"]): Promise<PostResult> {
+  const apiKey = process.env.DEVTO_API_KEY;
+  if (!apiKey) return { platform: "devto", success: false, draft: true, error: "Dev.to not configured" };
+
+  try {
+    const res = await fetch("https://dev.to/api/articles", {
+      method: "POST",
+      headers: { "api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        article: {
+          title: title.slice(0, 128),
+          body_markdown: content,
+          published: true,
+          tags: tags.slice(0, 4),
+        },
+      }),
+    });
+    if (!res.ok) return { platform: "devto", success: false, error: await res.text() };
+    const data = await res.json();
+    return { platform: "devto", success: true, postUrl: data.url };
+  } catch (err) {
+    return { platform: "devto", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Medium ────────────────────────────────────────────────────────────
+
+export async function postToMedium(title: string, content: string, tags: string[] = ["ai", "automation"]): Promise<PostResult> {
+  const token = process.env.MEDIUM_INTEGRATION_TOKEN;
+  if (!token) return { platform: "medium", success: false, draft: true, error: "Medium not configured" };
+
+  try {
+    // Get user ID first
+    const userRes = await fetch("https://api.medium.com/v1/me", {
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    });
+    if (!userRes.ok) return { platform: "medium", success: false, error: "Medium auth failed" };
+    const { data: user } = await userRes.json();
+
+    const res = await fetch(`https://api.medium.com/v1/users/${user.id}/posts`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: title.slice(0, 100),
+        contentFormat: "markdown",
+        content,
+        tags: tags.slice(0, 5),
+        publishStatus: "public",
+      }),
+    });
+    if (!res.ok) return { platform: "medium", success: false, error: await res.text() };
+    const { data } = await res.json();
+    return { platform: "medium", success: true, postUrl: data.url };
+  } catch (err) {
+    return { platform: "medium", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Hashnode ──────────────────────────────────────────────────────────
+
+export async function postToHashnode(title: string, content: string, tags: string[] = ["ai", "automation"]): Promise<PostResult> {
+  const token = process.env.HASHNODE_TOKEN;
+  const publicationId = process.env.HASHNODE_PUBLICATION_ID;
+  if (!token || !publicationId) return { platform: "hashnode", success: false, draft: true, error: "Hashnode not configured" };
+
+  try {
+    const res = await fetch("https://gql.hashnode.com/", {
+      method: "POST",
+      headers: { Authorization: token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: `mutation PublishPost($input: PublishPostInput!) { publishPost(input: $input) { post { url } } }`,
+        variables: {
+          input: {
+            title: title.slice(0, 250),
+            contentMarkdown: content,
+            publicationId,
+            tags: tags.slice(0, 5).map(t => ({ name: t, slug: t.toLowerCase().replace(/\s+/g, "-") })),
+          },
+        },
+      }),
+    });
+    if (!res.ok) return { platform: "hashnode", success: false, error: await res.text() };
+    const data = await res.json();
+    if (data.errors) return { platform: "hashnode", success: false, error: data.errors[0]?.message };
+    return { platform: "hashnode", success: true, postUrl: data.data?.publishPost?.post?.url };
+  } catch (err) {
+    return { platform: "hashnode", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
 // ── Post to all configured platforms ─────────────────────────────────
 
-export async function postToAllConfigured(text: string, imageUrl?: string): Promise<PostResult[]> {
+export async function postToAllConfigured(text: string, imageUrl?: string, articleTitle?: string): Promise<PostResult[]> {
+  const isLongForm = text.length > 500;
+  const title = articleTitle || text.slice(0, 80);
+
   const checks = await Promise.allSettled([
     postToTelegram(text, imageUrl),
-    postToBluesky(text, imageUrl),
-    postToTwitter(text),
+    postToBluesky(text.slice(0, 300), imageUrl),
+    postToTwitter(text.slice(0, 280)),
     postToDiscord(text, imageUrl),
     postToLinkedIn(text, imageUrl),
-    postToMastodon(text, imageUrl),
-    postToReddit(text),
+    postToMastodon(text.slice(0, 500), imageUrl),
+    postToReddit(text, title),
+    // Article platforms — always post full content
+    postToDevTo(title, text, ["ai", "automation", "buildinpublic"]),
+    postToMedium(title, text, ["ai", "automation", "startup"]),
+    postToHashnode(title, text, ["ai", "automation"]),
   ]);
 
   const results: PostResult[] = [];
@@ -235,6 +334,7 @@ export async function postToAllConfigured(text: string, imageUrl?: string): Prom
 }
 
 export async function postToSocial(platform: string, text: string, imageUrl?: string): Promise<PostResult> {
+  const title = text.slice(0, 80);
   switch (platform) {
     case "telegram":  return postToTelegram(text, imageUrl);
     case "bluesky":   return postToBluesky(text, imageUrl);
@@ -242,7 +342,10 @@ export async function postToSocial(platform: string, text: string, imageUrl?: st
     case "discord":   return postToDiscord(text, imageUrl);
     case "linkedin":  return postToLinkedIn(text, imageUrl);
     case "mastodon":  return postToMastodon(text, imageUrl);
-    case "reddit":    return postToReddit(text);
+    case "reddit":    return postToReddit(text, title);
+    case "devto":     return postToDevTo(title, text);
+    case "medium":    return postToMedium(title, text);
+    case "hashnode":  return postToHashnode(title, text);
     default: return { platform, success: false, draft: true, error: `${platform} not supported` };
   }
 }
@@ -256,5 +359,8 @@ export function detectPlatform(title: string): string | null {
   if (lower.includes("linkedin")) return "linkedin";
   if (lower.includes("mastodon")) return "mastodon";
   if (lower.includes("reddit")) return "reddit";
+  if (lower.includes("dev.to") || lower.includes("devto")) return "devto";
+  if (lower.includes("medium")) return "medium";
+  if (lower.includes("hashnode")) return "hashnode";
   return null;
 }

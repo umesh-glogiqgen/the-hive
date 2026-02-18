@@ -184,22 +184,20 @@ export async function callAI(
     }
   }
 
-  // 7. Ollama (local, unlimited — last resort, uses CPU)
-  if (process.env.OLLAMA_HOST || process.env.OLLAMA_ENABLED) {
-    try {
-      const host = process.env.OLLAMA_HOST || "http://localhost:11434";
-      const model = process.env.OLLAMA_MODEL || "llama3.1:8b";
-      return await callOpenAICompatible(
-        `${host}/v1`,
-        "ollama",
-        model,
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
-    }
+  // 7. Ollama local (LFM2 1.2B — unlimited, runs on your laptop)
+  try {
+    const host = process.env.OLLAMA_HOST || "http://localhost:11434";
+    const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
+    return await callOpenAICompatible(
+      `${host}/v1`,
+      "ollama",
+      model,
+      messages,
+      maxTokens,
+      temperature
+    );
+  } catch (e) {
+    errors.push(`Ollama LFM2: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   throw new Error(`All AI providers failed: ${errors.join("; ")}`);
@@ -278,7 +276,7 @@ export async function askAgent(
   if (agentId === "minion" && (process.env.OLLAMA_ENABLED || process.env.OLLAMA_HOST)) {
     try {
       const host = process.env.OLLAMA_HOST || "http://localhost:11434";
-      const model = process.env.OLLAMA_MODEL || "qwen2.5-coder:7b";
+      const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
 
       const result = await callOpenAICompatible(
         `${host}/v1`,

@@ -2,23 +2,23 @@
   "crons": [
     {
       "path": "/api/cron/content",
-      "schedule": "0 * * * *"
+      "schedule": "0 8 * * *"
     },
     {
       "path": "/api/cron/dev",
-      "schedule": "0 */2 * * *"
+      "schedule": "0 10 * * *"
     },
     {
       "path": "/api/cron/business",
-      "schedule": "0 */3 * * *"
+      "schedule": "0 12 * * *"
     },
     {
       "path": "/api/cron/research",
-      "schedule": "0 */4 * * *"
+      "schedule": "0 14 * * *"
     },
     {
       "path": "/api/cron/ops",
-      "schedule": "30 * * * *"
+      "schedule": "0 16 * * *"
     }
   ]
 }
