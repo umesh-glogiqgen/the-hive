@@ -41,7 +41,7 @@ export async function POST() {
     const forgeResult = await runForge()
     results.push(forgeResult)
 
-    console.log('✅ All 7 agents completed!')
+    console.log('✅ All 21 agents completed!')
 
     return NextResponse.json({
       success: true,

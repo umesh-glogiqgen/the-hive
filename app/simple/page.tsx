@@ -136,7 +136,7 @@ export default function SimpleLive() {
         {loading && (
           <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-12 text-center mb-8">
             <div className="text-6xl mb-4 animate-bounce">🤖</div>
-            <div className="text-xl font-bold text-blue-800">Running 7 agents...</div>
+            <div className="text-xl font-bold text-blue-800">Running 21 agents...</div>
             <div className="text-blue-600 mt-2">This takes ~10 seconds</div>
           </div>
         )}

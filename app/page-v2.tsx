@@ -28,7 +28,7 @@ export default function HomeV2() {
             </div>
             <div>
               <h1 className="text-2xl font-black">THE HIVE</h1>
-              <p className="text-sm text-blue-300">7 AI Agents. One Company.</p>
+              <p className="text-sm text-blue-300">21 AI Agents. 5 Teams. One Company.</p>
             </div>
           </div>
 
@@ -83,7 +83,7 @@ export default function HomeV2() {
             </h2>
 
             <p className="text-xl md:text-2xl text-blue-200 max-w-3xl mx-auto mb-12">
-              7 AI agents working 24/7. Building websites. Writing articles. Finding jobs. Generating revenue.
+              21 AI agents across 5 teams, working 24/7. Building websites. Writing articles. Finding jobs. Generating revenue.
             </p>
 
             {/* CTA Buttons */}
