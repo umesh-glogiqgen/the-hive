@@ -22,7 +22,7 @@ export default function DashboardPage() {
 
   // Calculate metrics
   const activeAgents = agents.filter(a => a.status === 'working').length
-  const totalTasks = agents.reduce((sum, a) => sum + (a.tasks_completed || 0), 0)
+  const totalTasks = agents.reduce((sum, a) => sum + (a.tasksCompleted || 0), 0)
 
   return (
     <div className="min-h-screen bg-[#fefdf8] text-[#2d2d2d]">
@@ -113,7 +113,7 @@ export default function DashboardPage() {
 
                       {/* Tasks completed */}
                       <div className="mt-2 px-3 py-1 border border-[#2d2d2d] bg-white rounded text-xs font-bold">
-                        {agent.tasks_completed || 0} tasks
+                        {agent.tasksCompleted || 0} tasks
                       </div>
                     </div>
                   )
@@ -134,7 +134,7 @@ export default function DashboardPage() {
                       <div className="font-bold text-sm">{agent.name}</div>
                     </div>
                     <div className="text-xs opacity-60 mb-1">{agent.role}</div>
-                    <div className="text-2xl font-black">{agent.tasks_completed || 0}</div>
+                    <div className="text-2xl font-black">{agent.tasksCompleted || 0}</div>
                     <div className="text-xs opacity-60">completed</div>
                   </div>
                 )
