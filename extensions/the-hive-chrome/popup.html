@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>The Hive</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 340px;
+      background: #0a0a14;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1a1a2e, #0f0f1f);
+      padding: 16px;
+      border-bottom: 1px solid #f59e0b33;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-icon { font-size: 28px; }
+    .header-title { font-size: 16px; font-weight: 700; color: #f59e0b; }
+    .header-sub { font-size: 11px; color: #6b7280; margin-top: 1px; }
+
+    .section { padding: 14px 16px; border-bottom: 1px solid #1f2937; }
+    .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #6b7280; margin-bottom: 8px; }
+
+    input, textarea, select {
+      width: 100%;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      color: #e5e7eb;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, textarea:focus, select:focus { border-color: #f59e0b; }
+    textarea { resize: vertical; min-height: 70px; }
+    select { cursor: pointer; }
+
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #f59e0b;
+      color: #000;
+    }
+    .btn-primary:hover { background: #fbbf24; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { background: #374151; color: #6b7280; cursor: not-allowed; transform: none; }
+
+    .status {
+      padding: 8px 16px;
+      font-size: 12px;
+      text-align: center;
+      border-radius: 0;
+      display: none;
+    }
+    .status.success { background: #064e3b; color: #34d399; display: block; }
+    .status.error   { background: #450a0a; color: #f87171; display: block; }
+
+    .footer {
+      padding: 10px 16px;
+      text-align: center;
+    }
+    .footer a { color: #f59e0b; font-size: 11px; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .agent-badge {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+      font-size: 10px;
+      color: #9ca3af;
+    }
+
+    .tabs { display: flex; border-bottom: 1px solid #1f2937; }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 11px;
+      color: #6b7280;
+      border: none;
+      background: none;
+      transition: color 0.2s;
+    }
+    .tab.active { color: #f59e0b; border-bottom: 2px solid #f59e0b; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-icon">🐝</div>
+    <div>
+      <div class="header-title">The Hive</div>
+      <div class="header-sub">33 AI agents — submit tasks anywhere</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('task')">Submit Task</button>
+    <button class="tab" onclick="showTab('settings')">Settings</button>
+  </div>
+
+  <div id="tab-task" class="tab-content active">
+    <div class="section">
+      <div class="section-label">Task Title</div>
+      <input id="task-title" type="text" placeholder="e.g. Write a blog post about AI agents" maxlength="120">
+    </div>
+    <div class="section">
+      <div class="section-label">Description (optional)</div>
+      <textarea id="task-desc" placeholder="More details, context, requirements..."></textarea>
+    </div>
+    <div class="section">
+      <div class="section-label">Send To</div>
+      <select id="task-team">
+        <option value="auto">🤖 Auto-route (Hivemind decides)</option>
+        <option value="content">✍️  Content Team</option>
+        <option value="dev">💻 Dev Team</option>
+        <option value="research">🔍 Research Team</option>
+        <option value="business">💼 Business Team</option>
+      </select>
+    </div>
+    <div class="section">
+      <button class="btn btn-primary" id="submit-btn" onclick="submitTask()">
+        Send to The Hive 🐝
+      </button>
+    </div>
+    <div id="status-msg" class="status"></div>
+  </div>
+
+  <div id="tab-settings" class="tab-content">
+    <div class="section">
+      <div class="section-label">Hive URL</div>
+      <input id="hive-url" type="url" placeholder="https://the-hive-iota.vercel.app">
+      <div style="margin-top:4px;font-size:11px;color:#6b7280">Your deployed Hive app URL</div>
+    </div>
+    <div class="section">
+      <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+    </div>
+    <div class="section">
+      <div class="section-label">Active Agents (33)</div>
+      <div class="agents-grid">
+        <div class="agent-badge">🟡 Minion</div>
+        <div class="agent-badge">🟣 Sage</div>
+        <div class="agent-badge">🟢 Scout</div>
+        <div class="agent-badge">🔵 Quill</div>
+        <div class="agent-badge">🔴 Buzz</div>
+        <div class="agent-badge">🟠 Canvas</div>
+        <div class="agent-badge">⚪ Flux</div>
+        <div class="agent-badge">🟤 Forge</div>
+        <div class="agent-badge">💛 Hunter</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <a id="open-dashboard" href="#" onclick="openDashboard()">Open Dashboard →</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

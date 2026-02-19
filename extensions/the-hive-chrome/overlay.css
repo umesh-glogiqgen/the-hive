@@ -1,0 +1,65 @@
+/* The Hive Chrome Extension — Toast Overlay */
+
+#hive-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #1a1a2e;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  padding: 14px 18px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(245,158,11,0.2);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  min-width: 260px;
+  max-width: 360px;
+  animation: hive-slide-in 0.3s ease-out;
+}
+
+@keyframes hive-slide-in {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+.hive-toast-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.hive-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.hive-toast-title {
+  color: #f59e0b;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hive-toast-sub {
+  color: #9ca3af;
+  font-size: 11px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hive-toast-close {
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.hive-toast-close:hover { color: #f59e0b; }

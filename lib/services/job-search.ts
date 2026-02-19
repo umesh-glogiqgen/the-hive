@@ -4,6 +4,7 @@
 
 import { callAI } from "./ai-service";
 import { isCamofoxRunning, upworkSearch, googleSearch, browseWebsite } from "./camofox-search";
+import { rankJobs } from "./job-matcher"; // PitchForge skill-matching
 
 export interface JobListing {
   title: string;
@@ -342,11 +343,17 @@ Write 3 unique winning proposals. Make each proposal specific and compelling.`,
     });
   }
 
-  const outreachMessage = listings.length > 0
-    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} listings${camofoxUsed ? " via camofox 🦊" : " via APIs"})\n\n${listings.map((l, i) =>
-        `${i + 1}. ${l.title}\n   💰 ${l.budget} | 📍 ${l.platform}\n   🛠 ${l.skills}`
+  // PitchForge skill-matching: rank + filter jobs by match score
+  // Only pass jobs scoring 40+ to Forge for proposals (saves AI tokens, better win rate)
+  const rankedListings = rankJobs(listings);
+  const qualifiedListings = rankedListings.filter((l) => l.shouldApply);
+  const finalListings = qualifiedListings.length > 0 ? qualifiedListings : rankedListings.slice(0, 3);
+
+  const outreachMessage = finalListings.length > 0
+    ? `🎯 Hunter found ${finalListings.length} qualified gigs! (${sourceCount} scanned, top ${finalListings.length} matched${camofoxUsed ? " via camofox 🦊" : ""})\n\n${finalListings.map((l, i) =>
+        `${i + 1}. ${l.title}\n   💰 ${l.budget} | 📍 ${l.platform} | 🎯 ${l.matchLabel} (${l.matchScore}%)\n   🛠 ${l.skills}`
       ).join("\n\n")}\n\n📝 Proposals written — view at /jobs`
     : `🔍 Scanning: ${category}\nRetrying next cycle with fresh sources.`;
 
-  return { category, listings, outreachMessage };
+  return { category, listings: finalListings, outreachMessage };
 }
