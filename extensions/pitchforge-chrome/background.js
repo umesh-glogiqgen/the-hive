@@ -1,7 +1,7 @@
 // Background service worker for PitchForge extension
 
 // API endpoint (change to production URL when deployed)
-const API_BASE = "http://localhost:3001";
+const API_BASE = "http://localhost:3000";
 
 // Create context menu on installation
 chrome.runtime.onInstalled.addListener(() => {

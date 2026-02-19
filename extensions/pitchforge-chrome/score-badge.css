@@ -1,0 +1,298 @@
+/* PitchForge - Match Score Badge & Panel */
+
+/* ── Floating Badge ────────────────────────────────── */
+#pf-score-badge {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 99999;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.2s ease;
+}
+
+#pf-score-badge:hover {
+  transform: scale(1.05);
+}
+
+.pf-badge-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1a1a1f;
+  border: 1px solid #23232a;
+  border-radius: 50px;
+  padding: 10px 16px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: pf-badge-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pf-badge-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.8); }
+  to   { opacity: 1; transform: translateY(0)   scale(1);   }
+}
+
+.pf-badge-ring {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.pf-badge-ring svg {
+  transform: rotate(-90deg);
+}
+
+.pf-badge-ring circle {
+  transition: stroke-dashoffset 0.8s ease;
+}
+
+.pf-badge-percent {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: #e4e4e7;
+}
+
+.pf-badge-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-badge-label {
+  font-size: 11px;
+  color: #71717a;
+  font-weight: 500;
+  line-height: 1;
+  margin-bottom: 3px;
+}
+
+.pf-badge-status {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pf-badge-logo {
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+/* ── Score Panel (expanded view) ───────────────────── */
+#pf-score-panel {
+  position: fixed;
+  bottom: 90px;
+  right: 24px;
+  z-index: 99999;
+  width: 320px;
+  background: #1a1a1f;
+  border: 1px solid #23232a;
+  border-radius: 16px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #e4e4e7;
+  overflow: hidden;
+  animation: pf-panel-in 0.3s ease-out;
+  display: none;
+}
+
+@keyframes pf-panel-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+
+.pf-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #23232a;
+}
+
+.pf-panel-title {
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-panel-close {
+  background: none;
+  border: none;
+  color: #71717a;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.pf-panel-close:hover {
+  background: #23232a;
+  color: #e4e4e7;
+}
+
+/* Big score circle */
+.pf-panel-score-section {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid #23232a;
+}
+
+.pf-big-ring {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+}
+
+.pf-big-ring svg {
+  transform: rotate(-90deg);
+}
+
+.pf-big-percent {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
+  font-weight: 800;
+  color: #e4e4e7;
+}
+
+.pf-score-details {
+  flex: 1;
+}
+
+.pf-score-verdict {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.pf-score-subtitle {
+  font-size: 12px;
+  color: #71717a;
+  line-height: 1.5;
+}
+
+/* Skills breakdown */
+.pf-panel-skills {
+  padding: 16px 20px;
+}
+
+.pf-skills-group {
+  margin-bottom: 14px;
+}
+
+.pf-skills-group:last-child {
+  margin-bottom: 0;
+}
+
+.pf-skills-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #71717a;
+  margin-bottom: 8px;
+}
+
+.pf-skills-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-skill-tag {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.pf-skill-matched {
+  background: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+.pf-skill-missing {
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.pf-no-skills {
+  font-size: 12px;
+  color: #52525b;
+  font-style: italic;
+}
+
+/* Action buttons */
+.pf-panel-actions {
+  padding: 14px 20px;
+  border-top: 1px solid #23232a;
+  display: flex;
+  gap: 8px;
+}
+
+.pf-btn {
+  flex: 1;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pf-btn-primary {
+  background: #a78bfa;
+  color: white;
+}
+
+.pf-btn-primary:hover {
+  background: #9378e6;
+}
+
+.pf-btn-secondary {
+  background: #23232a;
+  color: #e4e4e7;
+}
+
+.pf-btn-secondary:hover {
+  background: #2d2d35;
+}
+
+/* No profile state */
+.pf-no-profile {
+  padding: 20px;
+  text-align: center;
+}
+
+.pf-no-profile p {
+  font-size: 13px;
+  color: #71717a;
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+/* Profile not set message in badge */
+.pf-badge-setup {
+  font-size: 11px;
+  color: #71717a;
+}

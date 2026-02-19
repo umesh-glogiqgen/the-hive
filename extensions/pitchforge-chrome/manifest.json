@@ -1,18 +1,25 @@
 {
   "manifest_version": 3,
   "name": "PitchForge - AI Proposal Generator",
-  "version": "1.0.0",
-  "description": "Generate winning freelance proposals in seconds. Right-click any job description to create a tailored proposal.",
+  "version": "1.1.0",
+  "description": "Auto match score on every job page + generate winning proposals in seconds.",
   "permissions": [
     "storage",
     "contextMenus",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
-    "http://localhost:3001/*",
+    "http://localhost:3000/*",
     "https://*.upwork.com/*",
     "https://*.fiverr.com/*",
-    "https://*.freelancer.com/*"
+    "https://*.freelancer.com/*",
+    "https://*.indeed.com/*",
+    "https://*.linkedin.com/*",
+    "https://*.guru.com/*",
+    "https://*.peopleperhour.com/*",
+    "https://*.toptal.com/*",
+    "https://*.remoteok.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -22,10 +29,16 @@
       "matches": [
         "https://*.upwork.com/*",
         "https://*.fiverr.com/*",
-        "https://*.freelancer.com/*"
+        "https://*.freelancer.com/*",
+        "https://*.indeed.com/*",
+        "https://*.linkedin.com/*",
+        "https://*.guru.com/*",
+        "https://*.peopleperhour.com/*",
+        "https://*.toptal.com/*",
+        "https://*.remoteok.com/*"
       ],
-      "js": ["content.js"],
-      "css": ["overlay.css"]
+      "js": ["matcher.js", "content.js"],
+      "css": ["overlay.css", "score-badge.css"]
     }
   ],
   "action": {

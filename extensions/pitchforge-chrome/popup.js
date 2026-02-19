@@ -1,14 +1,27 @@
-// Popup script for PitchForge extension
+// PitchForge - Popup Script
 
-// Load credits on popup open
 document.addEventListener("DOMContentLoaded", () => {
+  initTabs();
   loadCredits();
+  loadProfile();
 
-  // Sync button
   document.getElementById("sync-credits").addEventListener("click", syncCredits);
+  document.getElementById("save-profile").addEventListener("click", saveProfile);
 });
 
-// Load credits from storage
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function initTabs() {
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      tab.classList.add("active");
+      document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
+    });
+  });
+}
+
+// ── Credits ───────────────────────────────────────────────────────────────────
 function loadCredits() {
   chrome.storage.local.get(["pitch_credits"], (result) => {
     const tokens = result.pitch_credits || [];
@@ -16,39 +29,66 @@ function loadCredits() {
   });
 }
 
-// Sync credits from web app (localStorage)
 async function syncCredits() {
   try {
-    // Query active tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
-    if (!tab.url.includes("localhost:3001/pitch")) {
-      alert("Please open http://localhost:3001/pitch first to sync credits");
+    if (!tab.url.includes("localhost:3000/pitch")) {
+      alert("Please open http://localhost:3000/pitch first, then click sync.");
       return;
     }
 
-    // Execute script in active tab to get localStorage
-    chrome.scripting.executeScript({
+    const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: () => {
-        const credits = localStorage.getItem("pitch_credits");
-        return credits;
-      }
-    }, (results) => {
-      if (results && results[0]?.result) {
-        const credits = JSON.parse(results[0].result);
-
-        // Save to extension storage
-        chrome.storage.local.set({ pitch_credits: credits }, () => {
-          loadCredits();
-          alert(`Synced ${credits.length} credits from web app!`);
-        });
-      } else {
-        alert("No credits found. Purchase credits on the web app first.");
-      }
+      func: () => localStorage.getItem("pitch_credits"),
     });
-  } catch (error) {
-    console.error("Sync error:", error);
-    alert("Failed to sync credits. Make sure you're on the PitchForge web app.");
+
+    const raw = results?.[0]?.result;
+    if (!raw) {
+      alert("No credits found on the web app. Buy credits first.");
+      return;
+    }
+
+    const credits = JSON.parse(raw);
+    chrome.storage.local.set({ pitch_credits: credits }, () => {
+      loadCredits();
+      alert(`Synced ${credits.length} credits!`);
+    });
+  } catch (err) {
+    console.error(err);
+    alert("Sync failed. Open http://localhost:3000/pitch and try again.");
   }
+}
+
+// ── Profile ───────────────────────────────────────────────────────────────────
+function loadProfile() {
+  chrome.storage.local.get(["pitchforge_profile"], (result) => {
+    const p = result.pitchforge_profile;
+    if (!p) return;
+
+    if (p.title)           document.getElementById("p-title").value = p.title;
+    if (p.skills)          document.getElementById("p-skills").value = p.skills;
+    if (p.experienceLevel) document.getElementById("p-exp").value = p.experienceLevel;
+    if (p.bio)             document.getElementById("p-bio").value = p.bio;
+  });
+}
+
+function saveProfile() {
+  const profile = {
+    title:           document.getElementById("p-title").value.trim(),
+    skills:          document.getElementById("p-skills").value.trim(),
+    experienceLevel: document.getElementById("p-exp").value,
+    bio:             document.getElementById("p-bio").value.trim(),
+  };
+
+  if (!profile.skills) {
+    alert("Please enter at least a few skills so we can calculate your match score.");
+    return;
+  }
+
+  chrome.storage.local.set({ pitchforge_profile: profile }, () => {
+    const successEl = document.getElementById("save-success");
+    successEl.style.display = "block";
+    setTimeout(() => (successEl.style.display = "none"), 3000);
+  });
 }
