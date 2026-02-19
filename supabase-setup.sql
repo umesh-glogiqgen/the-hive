@@ -238,19 +238,19 @@ create index if not exists outreach_created_at_idx on outreach_campaigns(created
 
 do $$ begin alter publication supabase_realtime add table outreach_campaigns; exception when duplicate_object then null; end $$;
 
--- 13. FreelanceInbox — aggregated job feed from n8n workflow
--- Receives jobs from: Freelancer.com, Guru.com, PeoplePerHour, RemoteOK, Arbeitnow
+
+-- ── Table 13: freelance_jobs (from n8n FreelanceInbox workflow) ──────────────
 create table if not exists freelance_jobs (
-  id text primary key,                   -- platform-prefixed: fl_*, gu_*, pph_*, ro_*, an_*
-  platform text not null,               -- 'Freelancer.com' | 'Guru.com' | 'PeoplePerHour' | 'RemoteOK' | 'Arbeitnow'
+  id text primary key,
+  platform text not null,
   title text not null,
   description text default '',
   url text not null,
   budget text default '',
-  score int not null default 5,          -- AI relevance score 1-10 (from Groq)
-  score_reason text default '',          -- AI explanation
+  score int not null default 5,
+  score_reason text default '',
   posted_at timestamptz not null default now(),
-  saved boolean not null default false,  -- user bookmarked
+  saved boolean not null default false,
   applied boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -258,7 +258,5 @@ create table if not exists freelance_jobs (
 create index if not exists freelance_jobs_score_idx on freelance_jobs(score desc);
 create index if not exists freelance_jobs_platform_idx on freelance_jobs(platform);
 create index if not exists freelance_jobs_posted_at_idx on freelance_jobs(posted_at desc);
-create index if not exists freelance_jobs_saved_idx on freelance_jobs(saved) where saved = true;
 
--- Realtime so the /inbox page updates live when n8n posts new jobs
 do $$ begin alter publication supabase_realtime add table freelance_jobs; exception when duplicate_object then null; end $$;

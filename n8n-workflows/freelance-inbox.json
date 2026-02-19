@@ -1,0 +1,193 @@
+{
+  "name": "FreelanceInbox — Multi-Platform Job Aggregator",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 15 }] }
+      },
+      "id": "trigger-schedule",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://www.freelancer.com/jobs/rss",
+        "options": {}
+      },
+      "id": "rss-freelancer",
+      "name": "Freelancer.com RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "position": [480, 160]
+    },
+    {
+      "parameters": {
+        "url": "https://www.guru.com/rss/jobs/",
+        "options": {}
+      },
+      "id": "rss-guru",
+      "name": "Guru.com RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "position": [480, 280]
+    },
+    {
+      "parameters": {
+        "url": "http://www.peopleperhour.com/feed/jobs?term=developer",
+        "options": {}
+      },
+      "id": "rss-pph",
+      "name": "PeoplePerHour RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "url": "https://remoteok.com/api",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      },
+      "id": "api-remoteok",
+      "name": "RemoteOK API",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [480, 520]
+    },
+    {
+      "parameters": {
+        "url": "https://www.arbeitnow.com/api/job-board-api?remote=true",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      },
+      "id": "api-arbeitnow",
+      "name": "Arbeitnow API",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [480, 640]
+    },
+    {
+      "parameters": {
+        "mode": "combineBySql",
+        "query": "SELECT * FROM freelancer UNION ALL SELECT * FROM guru UNION ALL SELECT * FROM pph UNION ALL SELECT * FROM remoteok UNION ALL SELECT * FROM arbeitnow"
+      },
+      "id": "merge-all",
+      "name": "Merge All Sources",
+      "type": "n8n-nodes-base.merge",
+      "position": [720, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize all sources into unified schema\nconst items = [];\n\nfor (const item of $input.all()) {\n  const d = item.json;\n  \n  // Detect source platform\n  let platform = 'unknown';\n  let title = '';\n  let description = '';\n  let url = '';\n  let budget = '';\n  let id = '';\n\n  // Freelancer.com RSS items\n  if (d.link && d.link.includes('freelancer.com')) {\n    platform = 'Freelancer.com';\n    title = d.title || '';\n    description = d.contentSnippet || d.content || '';\n    url = d.link || '';\n    id = 'fl_' + (d.guid || d.link);\n  }\n  // Guru.com RSS\n  else if (d.link && d.link.includes('guru.com')) {\n    platform = 'Guru.com';\n    title = d.title || '';\n    description = d.contentSnippet || d.content || '';\n    url = d.link || '';\n    id = 'gu_' + (d.guid || d.link);\n  }\n  // PeoplePerHour RSS\n  else if (d.link && d.link.includes('peopleperhour.com')) {\n    platform = 'PeoplePerHour';\n    title = d.title || '';\n    description = d.contentSnippet || d.content || '';\n    url = d.link || '';\n    id = 'pph_' + (d.guid || d.link);\n  }\n  // RemoteOK API (first item is a notice, skip it)\n  else if (d.id && d.position) {\n    platform = 'RemoteOK';\n    title = d.position || '';\n    description = (d.description || '').replace(/<[^>]*>/g, '').substring(0, 500);\n    url = d.url || ('https://remoteok.com/remote-jobs/' + d.id);\n    budget = d.salary_min ? '$' + d.salary_min + '-' + d.salary_max + '/yr' : '';\n    id = 'ro_' + d.id;\n  }\n  // Arbeitnow API\n  else if (d.slug && d.job_types) {\n    platform = 'Arbeitnow';\n    title = d.title || '';\n    description = (d.description || '').replace(/<[^>]*>/g, '').substring(0, 500);\n    url = d.url || '';\n    budget = '';\n    id = 'an_' + d.slug;\n  }\n\n  if (!title || !url) continue;\n\n  items.push({\n    json: {\n      id,\n      platform,\n      title,\n      description: description.substring(0, 800),\n      url,\n      budget,\n      posted_at: d.pubDate || d.date || new Date().toISOString()\n    }\n  });\n}\n\nreturn items;"
+      },
+      "id": "normalize",
+      "name": "Normalize to Unified Schema",
+      "type": "n8n-nodes-base.code",
+      "position": [960, 400]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a job scoring assistant. Given a job title and description, score how relevant it is for a freelance developer/designer. Return ONLY valid JSON: {\"score\": 7, \"reason\": \"Good React project with clear scope\"}"
+            },
+            {
+              "role": "user",
+              "content": "=Job Title: {{ $json.title }}\n\nDescription: {{ $json.description }}\n\nScore this job 1-10 for a freelance developer. Return JSON only."
+            }
+          ]
+        },
+        "options": { "maxTokens": 100 }
+      },
+      "id": "ai-score",
+      "name": "AI Score Job",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "position": [1200, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI score response and attach to job\nconst items = [];\n\nfor (const item of $input.all()) {\n  try {\n    const aiResponse = item.json.choices?.[0]?.message?.content || '{\"score\":5,\"reason\":\"\"}';\n    const cleaned = aiResponse.replace(/```json|```/g, '').trim();\n    const parsed = JSON.parse(cleaned);\n    \n    items.push({\n      json: {\n        ...item.json,\n        score: parsed.score || 5,\n        score_reason: parsed.reason || ''\n      }\n    });\n  } catch(e) {\n    items.push({\n      json: { ...item.json, score: 5, score_reason: '' }\n    });\n  }\n}\n\nreturn items;"
+      },
+      "id": "parse-score",
+      "name": "Parse Score",
+      "type": "n8n-nodes-base.code",
+      "position": [1440, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [{ "value1": "={{ $json.score }}", "operation": "largerEqual", "value2": 6 }]
+        }
+      },
+      "id": "filter-score",
+      "name": "Score >= 6 Only",
+      "type": "n8n-nodes-base.if",
+      "position": [1680, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/freelance-jobs",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "id", "value": "={{ $json.id }}" },
+            { "name": "platform", "value": "={{ $json.platform }}" },
+            { "name": "title", "value": "={{ $json.title }}" },
+            { "name": "description", "value": "={{ $json.description }}" },
+            { "name": "url", "value": "={{ $json.url }}" },
+            { "name": "budget", "value": "={{ $json.budget }}" },
+            { "name": "score", "value": "={{ $json.score }}" },
+            { "name": "score_reason", "value": "={{ $json.score_reason }}" },
+            { "name": "posted_at", "value": "={{ $json.posted_at }}" }
+          ]
+        }
+      },
+      "id": "save-to-hive",
+      "name": "Save to The Hive",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1920, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🎯 New Job Match (Score: {{ $json.score }}/10)\n\n*{{ $json.title }}*\n📍 {{ $json.platform }}\n💰 {{ $json.budget || 'Budget not specified' }}\n\n{{ $json.score_reason }}\n\n🔗 {{ $json.url }}",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "telegram-notify",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "position": [1920, 500]
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": {
+      "main": [[
+        { "node": "Freelancer.com RSS", "type": "main", "index": 0 },
+        { "node": "Guru.com RSS", "type": "main", "index": 0 },
+        { "node": "PeoplePerHour RSS", "type": "main", "index": 0 },
+        { "node": "RemoteOK API", "type": "main", "index": 0 },
+        { "node": "Arbeitnow API", "type": "main", "index": 0 }
+      ]]
+    },
+    "Freelancer.com RSS":  { "main": [[{ "node": "Merge All Sources", "type": "main", "index": 0 }]] },
+    "Guru.com RSS":        { "main": [[{ "node": "Merge All Sources", "type": "main", "index": 1 }]] },
+    "PeoplePerHour RSS":   { "main": [[{ "node": "Merge All Sources", "type": "main", "index": 2 }]] },
+    "RemoteOK API":        { "main": [[{ "node": "Merge All Sources", "type": "main", "index": 3 }]] },
+    "Arbeitnow API":       { "main": [[{ "node": "Merge All Sources", "type": "main", "index": 4 }]] },
+    "Merge All Sources":                { "main": [[{ "node": "Normalize to Unified Schema", "type": "main", "index": 0 }]] },
+    "Normalize to Unified Schema":      { "main": [[{ "node": "AI Score Job", "type": "main", "index": 0 }]] },
+    "AI Score Job":                     { "main": [[{ "node": "Parse Score", "type": "main", "index": 0 }]] },
+    "Parse Score":                      { "main": [[{ "node": "Score >= 6 Only", "type": "main", "index": 0 }]] },
+    "Score >= 6 Only": {
+      "main": [
+        [{ "node": "Save to The Hive", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Save to The Hive": { "main": [[{ "node": "Telegram Alert", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "tags": ["freelance", "jobs", "automation"]
+}
