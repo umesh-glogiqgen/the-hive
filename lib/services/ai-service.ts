@@ -72,6 +72,36 @@ async function callGemini(
   return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
 }
 
+// ── Circuit Breaker (stolen from Auto-Company's error handling) ──────────────
+// Prevents hammering a provider that's down. Backs off for COOLDOWN_MS then retries.
+const CIRCUIT_BREAKER: Record<string, { failures: number; openUntil: number }> = {};
+const CB_THRESHOLD = 3;      // Open after 3 consecutive failures
+const CB_COOLDOWN  = 60_000; // Wait 60s before retrying a failed provider
+
+function cbIsOpen(provider: string): boolean {
+  const state = CIRCUIT_BREAKER[provider];
+  if (!state) return false;
+  if (state.openUntil > Date.now()) return true; // still in cooldown
+  if (state.openUntil && state.openUntil <= Date.now()) {
+    // Cooldown expired — reset to half-open (try again)
+    CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+  }
+  return false;
+}
+
+function cbRecordFailure(provider: string): void {
+  if (!CIRCUIT_BREAKER[provider]) CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+  CIRCUIT_BREAKER[provider].failures++;
+  if (CIRCUIT_BREAKER[provider].failures >= CB_THRESHOLD) {
+    CIRCUIT_BREAKER[provider].openUntil = Date.now() + CB_COOLDOWN;
+    console.warn(`[CircuitBreaker] ${provider} OPEN — cooling down ${CB_COOLDOWN / 1000}s`);
+  }
+}
+
+function cbRecordSuccess(provider: string): void {
+  CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+}
+
 // Universal AI call — tries providers in order until one works
 export async function callAI(
   messages: ChatMessage[],
@@ -80,124 +110,94 @@ export async function callAI(
 ): Promise<string> {
   const errors: string[] = [];
 
-  // 1. Gemini FIRST (free tier, BEST code generation quality)
-  if (process.env.GEMINI_API_KEY) {
+  // Helper: try a provider with circuit breaker protection
+  async function tryProvider(
+    name: string,
+    fn: () => Promise<string>
+  ): Promise<string | null> {
+    if (cbIsOpen(name)) {
+      errors.push(`${name}: circuit open (cooling down)`);
+      return null;
+    }
     try {
-      return await callGemini(messages, maxTokens, temperature);
+      const result = await fn();
+      cbRecordSuccess(name);
+      return result;
     } catch (e) {
-      errors.push(`Gemini: ${e instanceof Error ? e.message : "failed"}`);
+      const msg = e instanceof Error ? e.message : "failed";
+      errors.push(`${name}: ${msg}`);
+      cbRecordFailure(name);
+      return null;
     }
   }
 
-  // 2. Groq (fast fallback if Gemini fails)
+  // 1. Gemini FIRST (free tier, BEST code generation quality)
+  if (process.env.GEMINI_API_KEY) {
+    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+    if (r) return r;
+  }
+
+  // 2. Groq (fast fallback)
   if (groq) {
-    try {
-      const response = await groq.chat.completions.create({
+    const r = await tryProvider("groq", async () => {
+      const response = await groq!.chat.completions.create({
         model: "llama-3.3-70b-versatile",
         messages,
         max_tokens: maxTokens,
         temperature,
       });
       return response.choices[0]?.message?.content ?? "No output generated.";
-    } catch (e) {
-      errors.push(`Groq: ${e instanceof Error ? e.message : "failed"}`);
-    }
+    });
+    if (r) return r;
   }
 
-  // 2. Cerebras (1M tokens/day free, very fast)
+  // 3. Cerebras (1M tokens/day free, very fast)
   if (process.env.CEREBRAS_API_KEY) {
-    try {
-      return await callOpenAICompatible(
-        "https://api.cerebras.ai/v1",
-        process.env.CEREBRAS_API_KEY,
-        "llama-3.3-70b",
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`Cerebras: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-
-  // 3. DeepSeek (free credits on signup)
-  if (process.env.DEEPSEEK_API_KEY) {
-    try {
-      return await callOpenAICompatible(
-        "https://api.deepseek.com",
-        process.env.DEEPSEEK_API_KEY,
-        "deepseek-chat",
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`DeepSeek: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-
-  // 4. Kimi / Moonshot AI (free tier, 128K context)
-  if (process.env.KIMI_API_KEY) {
-    try {
-      return await callOpenAICompatible(
-        "https://api.moonshot.cn/v1",
-        process.env.KIMI_API_KEY,
-        "moonshot-v1-8k",
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`Kimi: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-
-  // 5. OpenRouter free models (cloud — zero laptop load)
-  if (process.env.OPENROUTER_API_KEY) {
-    try {
-      return await callOpenAICompatible(
-        "https://openrouter.ai/api/v1",
-        process.env.OPENROUTER_API_KEY,
-        "meta-llama/llama-3.3-70b-instruct:free",
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`OpenRouter: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-
-  // 6. HuggingFace Inference (cloud)
-  if (process.env.HF_API_KEY) {
-    try {
-      return await callOpenAICompatible(
-        "https://router.huggingface.co/v1",
-        process.env.HF_API_KEY,
-        "meta-llama/Llama-3.1-70B-Instruct",
-        messages,
-        maxTokens,
-        temperature
-      );
-    } catch (e) {
-      errors.push(`HuggingFace: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-
-  // 7. Ollama local (LFM2 1.2B — unlimited, runs on your laptop)
-  try {
-    const host = process.env.OLLAMA_HOST || "http://localhost:11434";
-    const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
-    return await callOpenAICompatible(
-      `${host}/v1`,
-      "ollama",
-      model,
-      messages,
-      maxTokens,
-      temperature
+    const r = await tryProvider("cerebras", () =>
+      callOpenAICompatible("https://api.cerebras.ai/v1", process.env.CEREBRAS_API_KEY!, "llama-3.3-70b", messages, maxTokens, temperature)
     );
+    if (r) return r;
+  }
+
+  // 4. DeepSeek (free credits on signup)
+  if (process.env.DEEPSEEK_API_KEY) {
+    const r = await tryProvider("deepseek", () =>
+      callOpenAICompatible("https://api.deepseek.com", process.env.DEEPSEEK_API_KEY!, "deepseek-chat", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 5. Kimi / Moonshot AI (128K context)
+  if (process.env.KIMI_API_KEY) {
+    const r = await tryProvider("kimi", () =>
+      callOpenAICompatible("https://api.moonshot.cn/v1", process.env.KIMI_API_KEY!, "moonshot-v1-8k", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 6. OpenRouter free models
+  if (process.env.OPENROUTER_API_KEY) {
+    const r = await tryProvider("openrouter", () =>
+      callOpenAICompatible("https://openrouter.ai/api/v1", process.env.OPENROUTER_API_KEY!, "meta-llama/llama-3.3-70b-instruct:free", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 7. HuggingFace Inference
+  if (process.env.HF_API_KEY) {
+    const r = await tryProvider("huggingface", () =>
+      callOpenAICompatible("https://router.huggingface.co/v1", process.env.HF_API_KEY!, "meta-llama/Llama-3.1-70B-Instruct", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 8. Ollama local (unlimited, runs on your laptop — never circuit-broken)
+  try {
+    const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
+    const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
+    return await callOpenAICompatible(`${host}/v1`, "ollama", model, messages, maxTokens, temperature);
   } catch (e) {
-    errors.push(`Ollama LFM2: ${e instanceof Error ? e.message : "failed"}`);
+    errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
   }
 
   throw new Error(`All AI providers failed: ${errors.join("; ")}`);

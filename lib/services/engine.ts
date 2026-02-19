@@ -13,6 +13,8 @@ import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/
 import { huntForJobs } from "@/lib/services/job-search";
 import { logProposals, parseForgeOutput } from "@/lib/services/proposal-service";
 import { updateConsensus } from "@/lib/services/consensus-service";
+import { sendProposalEmail, sendFounderAlert } from "@/lib/services/email-service";
+import { broadcastToTeam } from "@/lib/services/a2a-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // Rotating color palettes — each task gets a unique look
@@ -335,6 +337,26 @@ If it's an FAQ, provide a complete answer. If it's an escalation, draft the resp
     // 6b. Private Telegram alerts for important events
     try {
       if (agentId === "forge" || agentId === "hunter") {
+        // Send proposal email to client if their email is in task input
+        const clientEmail = (task.input as Record<string, unknown>)?.clientEmail as string | undefined;
+        const clientName  = ((task.input as Record<string, unknown>)?.clientName as string) || "there";
+        if (clientEmail) {
+          try {
+            await sendProposalEmail({
+              to: clientEmail,
+              clientName,
+              jobTitle: task.title,
+              platform: ((task.input as Record<string, unknown>)?.platform as string) || "Direct",
+              proposalText: output,
+              budget: ((task.input as Record<string, unknown>)?.budget as string) || "Custom",
+            });
+            await createSignal(agentId, "completed", `📧 Proposal emailed to ${clientEmail}`);
+          } catch { /* email failure never blocks proposal */ }
+        }
+        // Broadcast completion to the team via A2A
+        try {
+          await broadcastToTeam(agentId, `Proposal complete: ${task.title}`, output.slice(0, 300));
+        } catch { /* A2A failure is non-critical */ }
         await sendAlert(
           `🎯 <b>${agentName}</b> finished a proposal!\n\n` +
           `📋 <b>${task.title}</b>\n\n` +

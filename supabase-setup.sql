@@ -132,3 +132,25 @@ create table if not exists deployments (
 create index if not exists deployments_agent_id_idx on deployments(agent_id);
 create index if not exists deployments_status_idx on deployments(status);
 create index if not exists deployments_created_at_idx on deployments(created_at desc);
+
+-- 9. Leads table (inbound enquiries from websites built by The Hive)
+create table if not exists leads (
+  id uuid primary key default gen_random_uuid(),
+  site_id text not null default 'unknown',   -- which website submitted the form
+  name text not null,
+  email text not null,
+  message text not null,
+  phone text,
+  budget text,
+  source text default 'direct',
+  status text not null default 'new',        -- 'new' | 'contacted' | 'proposal_sent' | 'won' | 'lost'
+  task_id text,                              -- forge proposal task id (if auto-created)
+  metadata jsonb default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists leads_email_idx on leads(email);
+create index if not exists leads_site_id_idx on leads(site_id);
+create index if not exists leads_status_idx on leads(status);
+create index if not exists leads_created_at_idx on leads(created_at desc);

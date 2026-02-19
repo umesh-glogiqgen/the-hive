@@ -29,6 +29,7 @@ import {
   getPendingApprovals,
   type ApprovalRequest,
 } from "@/lib/services/approval-service";
+import { startConvergenceCycle } from "@/lib/services/a2a-service";
 
 // ── MULTI-TEAM PIPELINE ENGINE ──────────────────────────────────────
 // Each team has its own discovery → pipeline → execution cycle
@@ -1103,6 +1104,29 @@ function buildOpsPipeline(): PipelineStep[] {
       title: "Team coordination brief",
       description: `Write a coordination brief for all 5 teams. Summarize: what each team accomplished today, what's in the pipeline for tomorrow, any bottlenecks or dependencies between teams, resource allocation recommendations, and priority tasks. Think like a COO running a daily standup.`,
     },
+    {
+      agentId: "hivemind",
+      title: "3-cycle convergence: next company initiative",
+      description: `You are Hivemind, the company coordinator. Run the Auto-Company 3-cycle convergence protocol to decide and launch the next major company initiative.
+
+CYCLE 1 (Brainstorm): Pick the single highest-value initiative for The Hive to pursue this week. Options: launch new product, win client contract, grow social following, improve a broken pipeline, launch public dashboard showing revenue. State your choice and reasoning (3 sentences max).
+
+CYCLE 2 (Validate): Pre-mortem analysis. What could go wrong? What data do we have? GO or NO-GO decision with one sentence rationale.
+
+CYCLE 3 (Execute): Break down the initiative into 3 specific tasks. Assign each task to the most capable agent. State: Agent → Task → Expected output → Timeline.
+
+Format:
+## Cycle 1 — Brainstorm
+[Choice + reasoning]
+
+## Cycle 2 — Validate
+[Risk + GO/NO-GO]
+
+## Cycle 3 — Execute
+- [Agent]: [Task] → [Output] → [Timeline]
+- [Agent]: [Task] → [Output] → [Timeline]
+- [Agent]: [Task] → [Output] → [Timeline]`,
+    },
   ];
 }
 
@@ -1231,7 +1255,10 @@ export async function POST(request: NextRequest) {
         state.pipeline = buildBusinessPipeline(jobs, category);
 
       } else if (team === "ops") {
-        await createSignal("hivemind", "started", "Hivemind is running operations check...");
+        await createSignal("hivemind", "started", "Hivemind is running operations check + 3-cycle convergence...");
+        // Trigger A2A convergence cycle 1 asynchronously (non-blocking)
+        const todayTopic = `Company initiative — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+        startConvergenceCycle(todayTopic, 1).catch(() => { /* non-blocking */ });
         state.pipeline = buildOpsPipeline();
 
       } else {
