@@ -1,4 +1,5 @@
-// Web search — camofox (real browser, anti-detection) with RSS fallback
+// Web search — Firecrawl (full page content) → Camofox (real browser) → RSS fallback
+// Rowboat pattern: Firecrawl scrapes full article text for richer AI context
 import { isCamofoxRunning, googleSearch, redditSearch, twitterSearch } from "./camofox-search";
 
 interface SearchResult {
@@ -7,6 +8,83 @@ interface SearchResult {
   source: string;
   publishedAt: string;
   snippet: string;
+  fullContent?: string; // Firecrawl: full markdown content of the page
+}
+
+// ── FIRECRAWL — Full Page Scraping (Rowboat RAG pattern) ──────────────────────
+
+interface FirecrawlResult {
+  success: boolean;
+  data?: {
+    markdown?: string;
+    metadata?: { title?: string; description?: string; url?: string };
+  };
+  error?: string;
+}
+
+/**
+ * Scrape a URL with Firecrawl and return full markdown content.
+ * Rowboat uses this for RAG — same pattern here for richer Scout research.
+ * Free tier: 500 credits/month at firecrawl.dev
+ */
+export async function scrapeUrl(url: string): Promise<string | null> {
+  if (!process.env.FIRECRAWL_API_KEY) return null;
+
+  try {
+    const res = await fetch("https://api.firecrawl.dev/v1/scrape", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true }),
+    });
+
+    if (!res.ok) return null;
+    const data: FirecrawlResult = await res.json();
+    return data.data?.markdown?.slice(0, 3000) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Search + scrape: find articles via RSS then enrich the top ones with Firecrawl.
+ * Returns results with full article content for better AI analysis.
+ */
+export async function searchAndScrape(query: string, count = 5): Promise<SearchResult[]> {
+  const rssResults = await searchNews(query, count + 5);
+  const top = rssResults.slice(0, count);
+
+  if (!process.env.FIRECRAWL_API_KEY) return top;
+
+  // Enrich top results with full content (parallel, Rowboat batch pattern)
+  const enriched = await Promise.allSettled(
+    top.map(async (r) => {
+      if (!r.link) return r;
+      const content = await scrapeUrl(r.link);
+      return { ...r, fullContent: content ?? undefined };
+    })
+  );
+
+  return enriched.map((r, i) =>
+    r.status === "fulfilled" ? r.value : top[i]
+  );
+}
+
+/**
+ * Deep research a topic: scrape multiple sources and return combined content.
+ * Used by Scout and Sage for market research.
+ */
+export async function deepResearch(topic: string): Promise<string> {
+  const results = await searchAndScrape(topic, 4);
+  const parts: string[] = [];
+
+  for (const r of results) {
+    parts.push(`### ${r.title}\nSource: ${r.source}\n${r.fullContent ?? r.snippet}`);
+  }
+
+  return parts.join("\n\n---\n\n") || `No results found for: ${topic}`;
 }
 
 export async function searchNews(query: string, count = 10): Promise<SearchResult[]> {

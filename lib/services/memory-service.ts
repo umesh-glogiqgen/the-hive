@@ -155,6 +155,99 @@ export async function cleanExpiredMemories(): Promise<number> {
   return data?.length ?? 0;
 }
 
+// ── MEMORY DISTILLATION — OpenClaw SOUL.md pattern ───────────────────────────
+// Rowboat/OpenClaw insight: raw daily logs → distill to permanent wisdom
+// Daily logs are noisy. Long-term SOUL memories are curated, timeless.
+
+/**
+ * Distill recent daily memories into long-term "SOUL" memories.
+ * OpenClaw pattern: Review periodically → update MEMORY.md (long-term)
+ * Called by Hivemind in the ops pipeline.
+ */
+export async function distillMemories(agentId: AgentId): Promise<string> {
+  try {
+    // Get recent memories from last 7 days (daily logs)
+    const cutoff = new Date(Date.now() - 7 * 86400000).toISOString();
+    const { data: recentMemories } = await supabaseAdmin
+      .from("memories")
+      .select("content, category, importance, created_at")
+      .eq("agent_id", agentId)
+      .gte("created_at", cutoff)
+      .neq("category", "soul") // Don't distill already-distilled memories
+      .order("importance", { ascending: false })
+      .limit(30);
+
+    if (!recentMemories || recentMemories.length < 5) return ""; // Not enough to distill
+
+    // Build distillation prompt
+    const rawMemories = recentMemories
+      .map((m) => `[${m.category}] ${m.content}`)
+      .join("\n");
+
+    const { askAgent } = await import("@/lib/services/ai-service");
+    const distilled = await askAgent(
+      agentId,
+      "You are a memory distiller. Compress these raw operational memories into 3-5 timeless lessons. " +
+      "Focus on: what worked, what failed, patterns noticed, decisions made. Be specific and brief. " +
+      "Output as bullet points (- lesson). Only include wisdom worth keeping permanently.",
+      `Raw memories from last 7 days:\n${rawMemories}\n\nDistill to permanent lessons:`
+    );
+
+    if (!distilled || distilled.length < 20) return "";
+
+    // Store as SOUL-level memory (high importance, no expiry)
+    await supabaseAdmin.from("memories").insert({
+      agent_id: agentId,
+      category: "soul",
+      content: `[Distilled ${new Date().toLocaleDateString()}]\n${distilled}`,
+      importance: 9,
+      metadata: { distilledFrom: recentMemories.length, distilledAt: new Date().toISOString() },
+      expires_at: null, // Permanent
+    });
+
+    return distilled;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Load SOUL-level memories (permanent wisdom, not daily logs).
+ * These are injected into agents before important tasks.
+ * OpenClaw: "Load MEMORY.md only in main session — prevent info leakage"
+ */
+export async function loadSoulMemory(agentId: AgentId): Promise<string> {
+  try {
+    const { data } = await supabaseAdmin
+      .from("memories")
+      .select("content")
+      .eq("agent_id", agentId)
+      .eq("category", "soul")
+      .order("created_at", { ascending: false })
+      .limit(3); // Keep it concise — top 3 distilled wisdoms
+
+    if (!data || data.length === 0) return "";
+
+    return `\n\n--- ${agentId.toUpperCase()}'s PERMANENT WISDOM ---\n` +
+      data.map((d) => d.content).join("\n") +
+      `\n--- END WISDOM ---\n`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Build FULL context for an agent: soul memories + recent memories + team context.
+ * This is injected before EVERY task (OpenClaw: files provide continuity).
+ */
+export async function buildFullAgentContext(agentId: AgentId): Promise<string> {
+  const [soulMemory, recentMemory] = await Promise.all([
+    loadSoulMemory(agentId),
+    buildMemoryContext(agentId),
+  ]);
+  return soulMemory + recentMemory;
+}
+
 // Memory categories used throughout the system
 export const MEMORY_CATEGORIES = {
   TREND_DISCOVERED: "trend_discovered",

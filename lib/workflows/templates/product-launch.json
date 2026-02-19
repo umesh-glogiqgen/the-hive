@@ -1,0 +1,38 @@
+{
+  "id": "product-launch",
+  "name": "Full Product Launch",
+  "description": "Build a website + write launch content + post everywhere in one shot",
+  "category": "dev",
+  "team": "dev",
+  "variables": ["productName", "problem", "targetAudience"],
+  "tags": ["launch", "website", "marketing", "product"],
+  "estimatedMinutes": 25,
+  "outputTypes": ["website", "text", "social"],
+  "steps": [
+    {
+      "agentId": "spark",
+      "titleTemplate": "Concept: {productName}",
+      "descriptionTemplate": "Create a product spec for '{productName}'. Problem it solves: {problem}. Target audience: {targetAudience}.\n\nDeliver: product name, tagline, 3 core features, pricing model, and competitive differentiation."
+    },
+    {
+      "agentId": "flux",
+      "titleTemplate": "UI/UX: {productName}",
+      "descriptionTemplate": "Design the complete UI/UX for '{productName}'. Target: {targetAudience}. Create design tokens, component specs, layout system, and interaction guidelines."
+    },
+    {
+      "agentId": "minion",
+      "titleTemplate": "Build: {productName}",
+      "descriptionTemplate": "Build a complete landing page for '{productName}'. Problem: {problem}. Target: {targetAudience}. Use the Flux UI/UX specs above. Output complete HTML with Tailwind CSS, animations, real copy, contact form pointing to /api/form-submit?siteId={productName}."
+    },
+    {
+      "agentId": "quill",
+      "titleTemplate": "Launch copy: {productName}",
+      "descriptionTemplate": "Write launch content for '{productName}':\n1. Product Hunt tagline (60 chars)\n2. Twitter launch thread (5 tweets)\n3. LinkedIn announcement post\n4. Email newsletter announcement\n5. Press release headline + first paragraph\nAudience: {targetAudience}"
+    },
+    {
+      "agentId": "buzz",
+      "titleTemplate": "Launch posts: {productName}",
+      "descriptionTemplate": "Post the launch content for '{productName}' to all platforms. Use the copy from the previous step. Post to Twitter, LinkedIn, Bluesky, Telegram. Tag relevant hashtags for the audience: {targetAudience}."
+    }
+  ]
+}

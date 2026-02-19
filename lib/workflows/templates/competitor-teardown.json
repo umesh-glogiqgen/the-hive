@@ -1,0 +1,28 @@
+{
+  "id": "competitor-teardown",
+  "name": "Competitor Intelligence Report",
+  "description": "Deep analysis of a competitor — pricing, weaknesses, counter-strategy",
+  "category": "research",
+  "team": "intelligence",
+  "variables": ["competitor", "context"],
+  "tags": ["competitor", "intel", "strategy", "research"],
+  "estimatedMinutes": 12,
+  "outputTypes": ["report"],
+  "steps": [
+    {
+      "agentId": "rival",
+      "titleTemplate": "Analyze: {competitor}",
+      "descriptionTemplate": "Run a deep competitor analysis on '{competitor}'. Context: {context}.\n\nDeliver:\n1. What they do (product/service in 2 sentences)\n2. Their pricing model (exact tiers if known)\n3. Top 3 strengths (why customers choose them)\n4. Top 5 weaknesses/complaints (from reviews, Reddit, social)\n5. Recent moves (last 30 days: new features, price changes, layoffs)\n6. Their target customer (persona, company size, geography)\n7. Their Achilles heel (the one thing that could kill them)\n8. Opportunity gap: What do their customers WISH they had?"
+    },
+    {
+      "agentId": "sage",
+      "titleTemplate": "Strategy vs {competitor}",
+      "descriptionTemplate": "Based on the competitor analysis of '{competitor}', write a strategic battle plan for The Hive:\n\n1. How to win customers FROM them (not compete head-on)\n2. Three positioning angles that make us look better\n3. Which market segments we should target that they ignore\n4. Pricing strategy relative to theirs\n5. The 30-60-90 day plan to take market share\n6. One thing we should copy from them (their best idea)\n7. One thing we should NEVER do like them"
+    },
+    {
+      "agentId": "herald",
+      "titleTemplate": "PR brief vs {competitor}",
+      "descriptionTemplate": "Write a PR brief about our competitive advantage over '{competitor}'. NOT negative/attacking — position us positively.\n\nCreate:\n1. One-line positioning statement (why we're different)\n2. Three talking points for interviews/press\n3. A case study angle showing our approach works\n4. Social proof examples we could highlight\n5. A press release headline announcing our unique position\n\nTone: Confident, not arrogant. Professional, not corporate."
+    }
+  ]
+}

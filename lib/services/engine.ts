@@ -6,7 +6,7 @@ import { AGENT_MAP } from "@/lib/agents/definitions";
 import { generateImage } from "@/lib/services/image-gen";
 import { generateVideoWithType } from "@/lib/services/video-gen";
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
-import { buildMemoryContext, rememberContext, MEMORY_CATEGORIES } from "@/lib/services/memory-service";
+import { buildFullAgentContext, rememberContext, MEMORY_CATEGORIES } from "@/lib/services/memory-service";
 import { recordFeedback } from "@/lib/services/feedback-service";
 import { deployProject } from "@/lib/services/deploy-service";
 import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/flux-prompt-generator";
@@ -101,10 +101,11 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
     await updateAgentStatus(agentId, "working", task.id);
     await createSignal(agentId, "started", `${agentName} started: ${task.title}`);
 
-    // 2. Think + generate text content (with memory context)
+    // 2. Think + generate text content (with FULL context: soul wisdom + recent memories)
+    // OpenClaw pattern: load soul memory + daily logs before EVERY task for continuity
     await updateAgentStatus(agentId, "thinking", task.id);
     let memoryContext = "";
-    try { memoryContext = await buildMemoryContext(agentId); } catch { /* memories table may not exist yet */ }
+    try { memoryContext = await buildFullAgentContext(agentId); } catch { /* memories table may not exist yet */ }
     const descriptionWithMemory = task.description + memoryContext;
 
     let output = "";

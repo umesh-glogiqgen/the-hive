@@ -1,0 +1,28 @@
+{
+  "id": "viral-thread",
+  "name": "Viral Twitter Thread",
+  "description": "Research a topic and create a viral 10-tweet thread with images",
+  "category": "content",
+  "team": "content",
+  "variables": ["topic", "angle"],
+  "tags": ["twitter", "viral", "content", "social"],
+  "estimatedMinutes": 8,
+  "outputTypes": ["text", "social"],
+  "steps": [
+    {
+      "agentId": "scout",
+      "titleTemplate": "Research: {topic}",
+      "descriptionTemplate": "Research '{topic}' from the angle: {angle}. Find: 5 surprising facts, 3 counterintuitive insights, real data/statistics, and expert quotes. The goal is a viral Twitter thread. Focus on what would make people stop scrolling."
+    },
+    {
+      "agentId": "quill",
+      "titleTemplate": "Write thread: {topic}",
+      "descriptionTemplate": "Write a 10-tweet viral thread about '{topic}'. Angle: {angle}.\n\nRules:\n- Tweet 1: Shocking hook (make them stop scrolling)\n- Tweets 2-9: One insight per tweet, numbered, each adds value\n- Tweet 10: CTA + follow ask\n- Each tweet: max 280 chars\n- Use numbers/data where possible\n- End sentences with line breaks for readability\n- Include 3-5 hashtags at the end\n\nFormat:\n[1/10] ...\n[2/10] ...\netc."
+    },
+    {
+      "agentId": "buzz",
+      "titleTemplate": "Post thread: {topic}",
+      "descriptionTemplate": "You have a viral Twitter thread about '{topic}'. Post it now to all configured platforms. The thread content is in your memory from the previous step. Format it for each platform:\n- Twitter: Full thread format\n- LinkedIn: Single post summarizing key insights\n- Bluesky: First tweet only (250 chars)\nPost to all available platforms."
+    }
+  ]
+}
