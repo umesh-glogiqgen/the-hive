@@ -76,6 +76,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-6">
+            <Link href="/hq" className="text-xs font-black text-yellow-400 hover:text-yellow-300 transition-colors border border-yellow-400/30 px-2 py-1 rounded">HQ</Link>
             <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
             <Link href="/content" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Content</Link>
             <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
