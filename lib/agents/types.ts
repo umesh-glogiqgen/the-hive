@@ -4,9 +4,13 @@ export type AgentId =
   | "lint" | "probe" | "spark" | "flux"
   | "nexus"
   | "forge" | "ledger" | "hunter"
-  | "hivemind" | "sentinel" | "tempo";
+  | "hivemind" | "sentinel" | "tempo"
+  // Growth Team
+  | "pulse" | "orbit" | "vibe"
+  // Intelligence Team
+  | "phantom" | "echo";
 
-export type AgentTeam = "content" | "dev" | "research" | "business" | "ops";
+export type AgentTeam = "content" | "dev" | "research" | "business" | "ops" | "growth" | "intelligence";
 
 export type AgentStatus = "idle" | "working" | "thinking" | "blocked";
 
@@ -57,11 +61,15 @@ export interface Task {
 }
 
 export const TEAM_LABELS: Record<AgentTeam, string> = {
-  content: "Content Team",
-  dev: "Dev Team",
-  research: "Research Team",
-  business: "Business Team",
-  ops: "Operations",
+  content:      "Content Team",
+  dev:          "Dev Team",
+  research:     "Research Team",
+  business:     "Business Team",
+  ops:          "Operations",
+  growth:       "Growth Team",
+  intelligence: "Intelligence Team",
 };
 
-export const TEAM_ORDER: AgentTeam[] = ["content", "dev", "research", "business", "ops"];
+export const TEAM_ORDER: AgentTeam[] = [
+  "content", "dev", "research", "business", "ops", "growth", "intelligence"
+];
