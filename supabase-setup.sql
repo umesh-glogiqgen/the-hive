@@ -45,10 +45,10 @@ create table if not exists signals (
   created_at timestamptz not null default now()
 );
 
--- 4. Enable Realtime on all tables
-alter publication supabase_realtime add table agents;
-alter publication supabase_realtime add table tasks;
-alter publication supabase_realtime add table signals;
+-- 4. Enable Realtime on all tables (safe — skips if already added)
+do $$ begin alter publication supabase_realtime add table agents;    exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table tasks;     exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table signals;   exception when duplicate_object then null; end $$;
 
 -- 5. Helper function: increment tasks_completed
 create or replace function increment_tasks_completed(agent_id_input text)
@@ -181,8 +181,8 @@ create index if not exists job_applications_platform_idx on job_applications(pla
 create index if not exists job_applications_created_at_idx on job_applications(created_at desc);
 create index if not exists job_applications_match_score_idx on job_applications(match_score desc);
 
--- Enable realtime on job_applications
-alter publication supabase_realtime add table job_applications;
+-- Enable realtime on job_applications (safe)
+do $$ begin alter publication supabase_realtime add table job_applications; exception when duplicate_object then null; end $$;
 
 -- 11. Prospects table (businesses/startups found worldwide that need web dev)
 create table if not exists prospects (
@@ -213,7 +213,7 @@ create index if not exists prospects_score_idx on prospects(score desc);
 create index if not exists prospects_created_at_idx on prospects(created_at desc);
 create index if not exists prospects_email_idx on prospects(email);
 
-alter publication supabase_realtime add table prospects;
+do $$ begin alter publication supabase_realtime add table prospects; exception when duplicate_object then null; end $$;
 
 -- 12. Outreach campaigns (cold email sequences per prospect)
 create table if not exists outreach_campaigns (
@@ -236,4 +236,29 @@ create index if not exists outreach_prospect_idx on outreach_campaigns(prospect_
 create index if not exists outreach_status_idx on outreach_campaigns(status);
 create index if not exists outreach_created_at_idx on outreach_campaigns(created_at desc);
 
-alter publication supabase_realtime add table outreach_campaigns;
+do $$ begin alter publication supabase_realtime add table outreach_campaigns; exception when duplicate_object then null; end $$;
+
+-- 13. FreelanceInbox — aggregated job feed from n8n workflow
+-- Receives jobs from: Freelancer.com, Guru.com, PeoplePerHour, RemoteOK, Arbeitnow
+create table if not exists freelance_jobs (
+  id text primary key,                   -- platform-prefixed: fl_*, gu_*, pph_*, ro_*, an_*
+  platform text not null,               -- 'Freelancer.com' | 'Guru.com' | 'PeoplePerHour' | 'RemoteOK' | 'Arbeitnow'
+  title text not null,
+  description text default '',
+  url text not null,
+  budget text default '',
+  score int not null default 5,          -- AI relevance score 1-10 (from Groq)
+  score_reason text default '',          -- AI explanation
+  posted_at timestamptz not null default now(),
+  saved boolean not null default false,  -- user bookmarked
+  applied boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists freelance_jobs_score_idx on freelance_jobs(score desc);
+create index if not exists freelance_jobs_platform_idx on freelance_jobs(platform);
+create index if not exists freelance_jobs_posted_at_idx on freelance_jobs(posted_at desc);
+create index if not exists freelance_jobs_saved_idx on freelance_jobs(saved) where saved = true;
+
+-- Realtime so the /inbox page updates live when n8n posts new jobs
+do $$ begin alter publication supabase_realtime add table freelance_jobs; exception when duplicate_object then null; end $$;
