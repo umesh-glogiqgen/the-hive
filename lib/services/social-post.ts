@@ -232,6 +232,96 @@ export async function postToMastodon(text: string, imageUrl?: string): Promise<P
   return postWith("mastodon", new MastodonStrategy({ accessToken, host }), text.slice(0, 500), imageUrl);
 }
 
+// ── Instagram — Graph API (Business/Creator accounts only) ───────────
+// Requires: INSTAGRAM_BUSINESS_ACCOUNT_ID + INSTAGRAM_ACCESS_TOKEN
+// Get token: developers.facebook.com → your app → Instagram Graph API
+// Note: image_url must be publicly accessible (not localhost)
+
+export async function postToInstagram(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
+  const accountId  = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
+  const accessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+
+  if (!accountId || !accessToken) {
+    return { platform: "instagram", success: false, draft: true, error: "INSTAGRAM_BUSINESS_ACCOUNT_ID and INSTAGRAM_ACCESS_TOKEN required" };
+  }
+
+  if (!imageUrl && !videoUrl) {
+    return { platform: "instagram", success: false, draft: true, error: "Instagram requires an image or video URL" };
+  }
+
+  const base = "https://graph.facebook.com/v21.0";
+  const caption = text.slice(0, 2200);
+
+  try {
+    let creationId: string;
+
+    if (videoUrl) {
+      // ── Reel (video) ──────────────────────────────────────────────
+      const containerRes = await fetch(`${base}/${accountId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          media_type:  "REELS",
+          video_url:   videoUrl,
+          caption,
+          access_token: accessToken,
+        }),
+      });
+      if (!containerRes.ok) {
+        const err = await containerRes.text();
+        return { platform: "instagram", success: false, error: `Container failed: ${err.slice(0, 150)}` };
+      }
+      const { id } = await containerRes.json();
+      creationId = id;
+
+      // Poll until video upload finishes (max 3 min)
+      for (let attempt = 0; attempt < 18; attempt++) {
+        await new Promise(r => setTimeout(r, 10000));  // wait 10s between checks
+        const statusRes = await fetch(
+          `${base}/${creationId}?fields=status_code&access_token=${accessToken}`
+        );
+        if (statusRes.ok) {
+          const { status_code } = await statusRes.json();
+          if (status_code === "FINISHED") break;
+          if (status_code === "ERROR") return { platform: "instagram", success: false, error: "Video processing failed" };
+        }
+      }
+    } else {
+      // ── Photo post ────────────────────────────────────────────────
+      const containerRes = await fetch(`${base}/${accountId}/media`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_url:    imageUrl,
+          caption,
+          access_token: accessToken,
+        }),
+      });
+      if (!containerRes.ok) {
+        const err = await containerRes.text();
+        return { platform: "instagram", success: false, error: `Container failed: ${err.slice(0, 150)}` };
+      }
+      const { id } = await containerRes.json();
+      creationId = id;
+    }
+
+    // ── Publish the container ─────────────────────────────────────
+    const publishRes = await fetch(`${base}/${accountId}/media_publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ creation_id: creationId, access_token: accessToken }),
+    });
+    if (!publishRes.ok) {
+      const err = await publishRes.text();
+      return { platform: "instagram", success: false, error: `Publish failed: ${err.slice(0, 150)}` };
+    }
+    const { id: mediaId } = await publishRes.json();
+    return { platform: "instagram", success: true, postUrl: `https://www.instagram.com/p/${mediaId}/` };
+  } catch (e) {
+    return { platform: "instagram", success: false, error: String(e) };
+  }
+}
+
 // ── Reddit (custom — not in crosspost) ───────────────────────────────
 
 export async function postToReddit(text: string, title?: string): Promise<PostResult> {
@@ -387,7 +477,12 @@ export async function postToHashnode(title: string, content: string, tags: strin
 
 // ── Post to all configured platforms ─────────────────────────────────
 
-export async function postToAllConfigured(text: string, imageUrl?: string, articleTitle?: string): Promise<PostResult[]> {
+export async function postToAllConfigured(
+  text: string,
+  imageUrl?: string,
+  articleTitle?: string,
+  videoUrl?: string,
+): Promise<PostResult[]> {
   const isLongForm = text.length > 500;
   const title = articleTitle || text.slice(0, 80);
 
@@ -399,6 +494,8 @@ export async function postToAllConfigured(text: string, imageUrl?: string, artic
     postToLinkedIn(text, imageUrl),
     postToMastodon(text.slice(0, 500), imageUrl),
     postToReddit(text, title),
+    // Instagram: prefer real video (Reel), fall back to image
+    postToInstagram(text, imageUrl, videoUrl),
     // Article platforms — always post full content
     postToDevTo(title, text, ["ai", "automation", "buildinpublic"]),
     postToMedium(title, text, ["ai", "automation", "startup"]),
@@ -424,6 +521,7 @@ export async function postToSocial(platform: string, text: string, imageUrl?: st
     case "linkedin":  return postToLinkedIn(text, imageUrl);
     case "mastodon":  return postToMastodon(text, imageUrl);
     case "reddit":    return postToReddit(text, title);
+    case "instagram": return postToInstagram(text, imageUrl);
     case "devto":     return postToDevTo(title, text);
     case "medium":    return postToMedium(title, text);
     case "hashnode":  return postToHashnode(title, text);
@@ -440,6 +538,7 @@ export function detectPlatform(title: string): string | null {
   if (lower.includes("linkedin")) return "linkedin";
   if (lower.includes("mastodon")) return "mastodon";
   if (lower.includes("reddit")) return "reddit";
+  if (lower.includes("instagram") || lower.includes("insta") || lower.includes("ig ")) return "instagram";
   if (lower.includes("dev.to") || lower.includes("devto")) return "devto";
   if (lower.includes("medium")) return "medium";
   if (lower.includes("hashnode")) return "hashnode";

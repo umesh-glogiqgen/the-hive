@@ -9,11 +9,13 @@ interface AgentGridProps {
 }
 
 const TEAM_COLORS: Record<AgentTeam, string> = {
-  content: "#ec4899",
-  dev: "#facc15",
-  research: "#22c55e",
-  business: "#f97316",
-  ops: "#6366f1",
+  content:      "#ec4899",
+  dev:          "#facc15",
+  research:     "#22c55e",
+  business:     "#f97316",
+  ops:          "#6366f1",
+  growth:       "#f43f5e",
+  intelligence: "#64748b",
 };
 
 export function AgentGrid({ agents }: AgentGridProps) {
@@ -37,7 +39,7 @@ export function AgentGrid({ agents }: AgentGridProps) {
       </div>
 
       <div className="glass rounded-xl p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
           {grouped.map(({ team, label, color, agents: teamAgents }) => (
             <div key={team}>
               {/* Team header */}

@@ -4,7 +4,7 @@ import { createSignal } from "@/lib/services/signal-service";
 import { askAgent, routeTask, contentToImagePrompt } from "@/lib/services/ai-service";
 import { AGENT_MAP } from "@/lib/agents/definitions";
 import { generateImage } from "@/lib/services/image-gen";
-import { generateVideo } from "@/lib/services/video-gen";
+import { generateVideoWithType } from "@/lib/services/video-gen";
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { buildMemoryContext, rememberContext, MEMORY_CATEGORIES } from "@/lib/services/memory-service";
 import { recordFeedback } from "@/lib/services/feedback-service";
@@ -155,12 +155,13 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
       const videoPrompt = await contentToImagePrompt(output, dynamicStyle);
 
       // Generate 1 video + 1 thumbnail image
-      const [video, thumbnail] = await Promise.all([
-        generateVideo(videoPrompt, 1280, 720),
+      const [videoResult, thumbnail] = await Promise.all([
+        generateVideoWithType(videoPrompt, 1280, 720),
         generateImage(videoPrompt, 1280, 720),
       ]);
-      videos = [video];
+      videos = [videoResult.url];
       images = [thumbnail];
+      console.log(`[Engine] Video result: type=${videoResult.type}, source=${videoResult.source}`);
     } else {
       // ── IMAGE GENERATION (all other agents) ─────────────
       const imageConfig = IMAGE_STYLES[agentId];
@@ -183,7 +184,9 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
     // 4. Auto-post to social media (for Buzz)
     let posts: { platform: string; success: boolean; postUrl?: string; error?: string; draft?: boolean }[] = [];
     if (POST_AGENTS.has(agentId)) {
-      posts = await postToAllConfigured(output.slice(0, 300), images[0]);
+      // Pass video URL when we have a real video (Instagram posts it as a Reel)
+      const postVideoUrl = videos.length > 0 ? videos[0] : undefined;
+      posts = await postToAllConfigured(output.slice(0, 300), images[0], undefined, postVideoUrl);
     }
 
     // 5. Auto-deploy websites (for Minion/Spark) with problem documentation
