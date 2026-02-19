@@ -10,6 +10,7 @@ import { discoverTrendingTopics } from "@/lib/services/trend-service";
 import { discoverProblem } from "@/lib/services/problem-service";
 import { discoverMarketOpportunity } from "@/lib/services/market-service";
 import { huntForJobs } from "@/lib/services/job-search";
+import { recordRevenue } from "@/lib/services/revenue-service";
 import { postToSocial } from "@/lib/services/social-post";
 import type { AgentId } from "@/lib/agents/types";
 import {
@@ -1207,6 +1208,26 @@ export async function POST(request: NextRequest) {
         const jobs = jobResults.listings || [];
         const category = jobResults.category || "AI development";
         await createSignal("hunter", "completed", `Hunter found ${jobs.length} opportunities in "${category}"`);
+
+        // Track pipeline revenue: every job found = potential income
+        if (jobs.length > 0) {
+          const avgBudget = jobs.reduce((sum: number, j: { budget?: string }) => {
+            const n = parseInt((j.budget || "0").replace(/[^0-9]/g, "")) || 200;
+            return sum + n;
+          }, 0) / jobs.length;
+          try {
+            await recordRevenue(
+              "income",
+              "freelance_pipeline",
+              0, // $0 until won — tracked as pipeline opportunity
+              `Hunter found ${jobs.length} ${category} opportunities. Avg budget: $${Math.round(avgBudget)}`,
+              "hunter",
+              "job_search",
+              { jobs_found: jobs.length, category, avg_budget: avgBudget, status: "pipeline" }
+            );
+          } catch { /* revenue table may not exist yet */ }
+        }
+
         state.pipeline = buildBusinessPipeline(jobs, category);
 
       } else if (team === "ops") {
