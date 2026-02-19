@@ -40,10 +40,8 @@ function LiveCounter({ end, label, color, prefix = '', suffix = '' }: { end: num
 export default function HomePage() {
   const { agents } = useRealtimeAgents()
   const { signals } = useRealtimeSignals()
-  const [tick, setTick] = useState(0)
-
   useEffect(() => {
-    const t = setInterval(() => setTick(n => n + 1), 2000)
+    const t = setInterval(() => {}, 2000)
     return () => clearInterval(t)
   }, [])
 
@@ -83,6 +81,9 @@ export default function HomePage() {
             <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
             <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
             <Link href="/settings" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Settings</Link>
+            <Link href="/pixel" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-yellow-400/40 text-yellow-400 text-xs font-black hover:bg-yellow-400/10 transition-colors">
+              🕹️ PIXEL LIVE
+            </Link>
             <Link href="/pipeline" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-black hover:bg-yellow-400 transition-colors">
               WATCH LIVE →
             </Link>
@@ -190,7 +191,6 @@ export default function HomePage() {
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                     {(teamAgents.length > 0 ? teamAgents : team.agents.map(id => ({ id, name: id, role: '', status: 'idle', tasksCompleted: 0 }))).map((agent: any) => {
                       const isActive = agent.status === 'working' || agent.status === 'thinking'
-                      const isBlocked = agent.status === 'blocked'
                       return (
                         <div key={agent.id} className="relative rounded-xl border p-3 text-center transition-all"
                           style={{
