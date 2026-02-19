@@ -1,7 +1,12 @@
 // Job search service — finds REAL freelance gigs from multiple sources
-// 100% free, no API key needed — multiple fallbacks for 200% reliability
+// SOURCE 0: camofox (real Upwork via anti-detection browser)
+// SOURCE 1: Google News RSS
+// SOURCE 2: RemoteOK API (free)
+// SOURCE 3: Arbeitnow API (free)
+// SOURCE 4: Findwork.dev API (free)
 
 import { callAI } from "./ai-service";
+import { isCamofoxRunning, upworkSearch } from "./camofox-search";
 
 export interface JobListing {
   title: string;
@@ -37,6 +42,39 @@ const JOB_CATEGORIES = [
 ];
 
 let jobIndex = 0;
+
+// ── SOURCE 0: camofox — real Upwork via anti-detection Firefox ───────
+async function searchUpworkCamofox(skills: string): Promise<{ title: string; link: string; snippet: string }[]> {
+  try {
+    const running = await isCamofoxRunning();
+    if (!running) return [];
+    const raw = await upworkSearch(skills);
+    // Parse job titles and links from Upwork snapshot text
+    const results: { title: string; link: string; snippet: string }[] = [];
+    const lines = raw.split("\n").filter(l => l.trim().length > 20);
+    for (const line of lines.slice(0, 10)) {
+      if (line.includes("href") || line.toLowerCase().includes("job") || line.toLowerCase().includes("project")) {
+        results.push({
+          title: line.replace(/[<>[\]]/g, "").slice(0, 80).trim(),
+          link: `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skills)}`,
+          snippet: `Upwork listing (live via camofox): ${line.slice(0, 120)}`,
+        });
+        if (results.length >= 5) break;
+      }
+    }
+    // If we got raw content but couldn't parse structure, return 1 rich result
+    if (results.length === 0 && raw.length > 100) {
+      results.push({
+        title: `Upwork: ${skills}`,
+        link: `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skills)}`,
+        snippet: raw.slice(0, 300),
+      });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
 
 // ── SOURCE 1: Google News RSS ─────────────────────────────────────────
 async function searchGoogleNews(query: string): Promise<{ title: string; link: string; snippet: string }[]> {
@@ -143,15 +181,17 @@ async function searchAllSources(category: string): Promise<{ title: string; link
   const keyword = category.split(" ").slice(0, 3).join(" ");
 
   // Run all sources in parallel, collect whatever succeeds
-  const [google, remoteok, arbeitnow, findwork] = await Promise.allSettled([
-    searchGoogleNews(category),
-    searchRemoteOK(keyword),
-    searchArbeitnow(keyword),
-    searchFindwork(keyword),
+  const [upwork, google, remoteok, arbeitnow, findwork] = await Promise.allSettled([
+    searchUpworkCamofox(keyword),         // SOURCE 0: real Upwork (camofox)
+    searchGoogleNews(category),            // SOURCE 1: Google News RSS
+    searchRemoteOK(keyword),               // SOURCE 2: RemoteOK
+    searchArbeitnow(keyword),              // SOURCE 3: Arbeitnow
+    searchFindwork(keyword),               // SOURCE 4: Findwork
   ]);
 
   const all: { title: string; link: string; snippet: string }[] = [];
 
+  if (upwork.status === "fulfilled") all.push(...upwork.value);   // camofox first
   if (google.status === "fulfilled") all.push(...google.value);
   if (remoteok.status === "fulfilled") all.push(...remoteok.value);
   if (arbeitnow.status === "fulfilled") all.push(...arbeitnow.value);
@@ -180,7 +220,7 @@ export async function huntForJobs(): Promise<{
 
   const sourceCount = searchResults.length;
   const sourceInfo = sourceCount > 0
-    ? `${sourceCount} real listings found from Google News, RemoteOK, Arbeitnow:\n${searchResults.map(r => `- ${r.title} (${r.link ? r.link.split("/")[2] : "direct"})`).join("\n")}`
+    ? `${sourceCount} real listings found from Upwork (camofox), Google News, RemoteOK, Arbeitnow:\n${searchResults.map(r => `- ${r.title} (${r.link ? r.link.split("/")[2] : "direct"})`).join("\n")}`
     : `No live listings fetched. Use current market knowledge for ${new Date().getFullYear()}.`;
 
   // Use AI to analyze and generate proposals
@@ -256,8 +296,9 @@ Write 3 unique winning proposals. Make each proposal specific and compelling.`,
     });
   }
 
+  const hasUpwork = searchResults.some(r => r.link?.includes("upwork.com"));
   const outreachMessage = listings.length > 0
-    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} real listings scanned)\n\n${listings.map((l, i) =>
+    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} real listings scanned${hasUpwork ? " — Upwork via camofox ✓" : ""})\n\n${listings.map((l, i) =>
         `${i + 1}. ${l.title}\n   💰 ${l.budget} | 📍 ${l.platform}\n   🛠 ${l.skills}`
       ).join("\n\n")}\n\n📝 Proposals written — view at /jobs`
     : `🔍 Scanning: ${category}\nRetrying next cycle with fresh sources.`;

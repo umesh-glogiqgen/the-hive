@@ -1,4 +1,5 @@
-// Web search using Google News RSS — 100% free, no API key needed
+// Web search — camofox (real browser, anti-detection) with RSS fallback
+import { isCamofoxRunning, googleSearch, redditSearch, twitterSearch } from "./camofox-search";
 
 interface SearchResult {
   title: string;
@@ -43,11 +44,41 @@ export async function searchNews(query: string, count = 10): Promise<SearchResul
 }
 
 export async function searchTrendingAI(): Promise<SearchResult[]> {
+  // Try camofox (real Google) first, fall back to RSS
+  const camofox = await isCamofoxRunning();
+  if (camofox) {
+    try {
+      const raw = await googleSearch("AI trends 2026 artificial intelligence news");
+      // Convert raw snapshot text to SearchResult format
+      return [{ title: "Live Google Results (via camofox)", link: "", source: "google", publishedAt: new Date().toISOString(), snippet: raw.slice(0, 1000) }];
+    } catch { /* fall through */ }
+  }
   return searchNews("AI artificial intelligence technology 2026", 15);
 }
 
 export async function searchTopic(topic: string): Promise<SearchResult[]> {
+  const camofox = await isCamofoxRunning();
+  if (camofox) {
+    try {
+      const raw = await googleSearch(topic);
+      return [{ title: `Google: ${topic}`, link: "", source: "google", publishedAt: new Date().toISOString(), snippet: raw.slice(0, 1000) }];
+    } catch { /* fall through */ }
+  }
   return searchNews(topic, 10);
+}
+
+/** Search Reddit for real user pain points (Spark + Scout) */
+export async function searchRedditPainPoints(topic: string): Promise<string> {
+  const camofox = await isCamofoxRunning();
+  if (!camofox) return `[camofox not running — Reddit search unavailable]`;
+  return redditSearch("entrepreneur", topic);
+}
+
+/** Search Twitter/X trends (Radar) */
+export async function searchTwitterTrends(topic: string): Promise<string> {
+  const camofox = await isCamofoxRunning();
+  if (!camofox) return `[camofox not running — Twitter search unavailable]`;
+  return twitterSearch(topic);
 }
 
 function extractTag(xml: string, tag: string): string | null {
