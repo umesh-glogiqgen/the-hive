@@ -1,12 +1,9 @@
-// Job search service — finds REAL freelance gigs from multiple sources
-// SOURCE 0: camofox (real Upwork via anti-detection browser)
-// SOURCE 1: Google News RSS
-// SOURCE 2: RemoteOK API (free)
-// SOURCE 3: Arbeitnow API (free)
-// SOURCE 4: Findwork.dev API (free)
+// Job search service — ALL sources try camofox browser first (anti-detection)
+// camofox ON  → Upwork + Google + RemoteOK + Arbeitnow + Freelancer via real Firefox
+// camofox OFF → direct APIs/RSS fallback (zero downtime)
 
 import { callAI } from "./ai-service";
-import { isCamofoxRunning, upworkSearch } from "./camofox-search";
+import { isCamofoxRunning, upworkSearch, googleSearch, browseWebsite } from "./camofox-search";
 
 export interface JobListing {
   title: string;
@@ -43,47 +40,90 @@ const JOB_CATEGORIES = [
 
 let jobIndex = 0;
 
-// ── SOURCE 0: camofox — real Upwork via anti-detection Firefox ───────
-async function searchUpworkCamofox(skills: string): Promise<{ title: string; link: string; snippet: string }[]> {
-  try {
-    const running = await isCamofoxRunning();
-    if (!running) return [];
-    const raw = await upworkSearch(skills);
-    // Parse job titles and links from Upwork snapshot text
-    const results: { title: string; link: string; snippet: string }[] = [];
-    const lines = raw.split("\n").filter(l => l.trim().length > 20);
-    for (const line of lines.slice(0, 10)) {
-      if (line.includes("href") || line.toLowerCase().includes("job") || line.toLowerCase().includes("project")) {
-        results.push({
-          title: line.replace(/[<>[\]]/g, "").slice(0, 80).trim(),
-          link: `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skills)}`,
-          snippet: `Upwork listing (live via camofox): ${line.slice(0, 120)}`,
-        });
-        if (results.length >= 5) break;
-      }
-    }
-    // If we got raw content but couldn't parse structure, return 1 rich result
-    if (results.length === 0 && raw.length > 100) {
+type RawResult = { title: string; link: string; snippet: string };
+
+// ── Generic: parse raw browser snapshot text into job listings ────────
+function parseJobSnapshot(raw: string, fallbackLink: string): RawResult[] {
+  const results: RawResult[] = [];
+  const lines = raw.split("\n").map(l => l.trim()).filter(l => l.length > 15);
+  const jobKeywords = ["developer", "designer", "engineer", "project", "freelance", "remote", "website", "frontend", "backend", "fullstack", "react", "next.js", "ui/ux"];
+
+  for (const line of lines.slice(0, 30)) {
+    const lower = line.toLowerCase();
+    if (jobKeywords.some(kw => lower.includes(kw))) {
+      const clean = line.replace(/[<>{}[\]]/g, "").trim().slice(0, 80);
+      if (clean.length < 10) continue;
       results.push({
-        title: `Upwork: ${skills}`,
-        link: `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skills)}`,
-        snippet: raw.slice(0, 300),
+        title: clean,
+        link: fallbackLink,
+        snippet: `Live via camofox: ${line.slice(0, 150)}`,
       });
+      if (results.length >= 5) break;
     }
-    return results;
-  } catch {
-    return [];
   }
+
+  // If we got raw content but no structured lines, return 1 summary result
+  if (results.length === 0 && raw.length > 100) {
+    results.push({
+      title: fallbackLink.split("/")[2]?.replace("www.", "") + " jobs",
+      link: fallbackLink,
+      snippet: raw.slice(0, 300),
+    });
+  }
+  return results;
 }
 
-// ── SOURCE 1: Google News RSS ─────────────────────────────────────────
-async function searchGoogleNews(query: string): Promise<{ title: string; link: string; snippet: string }[]> {
+// ══════════════════════════════════════════════════════════════════════
+// CAMOFOX SOURCES — real anti-detection Firefox browser
+// ══════════════════════════════════════════════════════════════════════
+
+async function camofox_Upwork(skills: string): Promise<RawResult[]> {
+  try {
+    const raw = await upworkSearch(skills);
+    return parseJobSnapshot(raw, `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skills)}`);
+  } catch { return []; }
+}
+
+async function camofox_GoogleJobs(category: string): Promise<RawResult[]> {
+  try {
+    const raw = await googleSearch(`${category} freelance remote job 2026`);
+    return parseJobSnapshot(raw, "https://www.google.com");
+  } catch { return []; }
+}
+
+async function camofox_RemoteOK(keyword: string): Promise<RawResult[]> {
+  try {
+    const tag = keyword.toLowerCase().split(" ")[0].replace(/[^a-z]/g, "");
+    const raw = await browseWebsite(`https://remoteok.com/remote-${tag}-jobs`);
+    return parseJobSnapshot(raw, `https://remoteok.com/remote-${tag}-jobs`);
+  } catch { return []; }
+}
+
+async function camofox_Freelancer(keyword: string): Promise<RawResult[]> {
+  try {
+    const raw = await browseWebsite(`https://www.freelancer.com/jobs/${encodeURIComponent(keyword.replace(/ /g, "-"))}/`);
+    return parseJobSnapshot(raw, `https://www.freelancer.com/jobs/`);
+  } catch { return []; }
+}
+
+async function camofox_Arbeitnow(keyword: string): Promise<RawResult[]> {
+  try {
+    const raw = await browseWebsite(`https://www.arbeitnow.com/?search=${encodeURIComponent(keyword)}&remote=true`);
+    return parseJobSnapshot(raw, "https://www.arbeitnow.com");
+  } catch { return []; }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// DIRECT API FALLBACKS — used when camofox is not running
+// ══════════════════════════════════════════════════════════════════════
+
+async function direct_GoogleNewsRSS(query: string): Promise<RawResult[]> {
   const encoded = encodeURIComponent(`${query} site:upwork.com OR site:freelancer.com OR site:linkedin.com/jobs OR site:indeed.com 2026`);
   const url = `https://news.google.com/rss/search?q=${encoded}&hl=en-US&gl=US&ceid=US:en`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     const xml = await res.text();
-    const items: { title: string; link: string; snippet: string }[] = [];
+    const items: RawResult[] = [];
     const itemRegex = /<item>([\s\S]*?)<\/item>/g;
     let match;
     while ((match = itemRegex.exec(xml)) !== null && items.length < 5) {
@@ -100,17 +140,13 @@ async function searchGoogleNews(query: string): Promise<{ title: string; link: s
       }
     }
     return items;
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-// ── SOURCE 2: RemoteOK API (free, no key) ────────────────────────────
-async function searchRemoteOK(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+async function direct_RemoteOK(keyword: string): Promise<RawResult[]> {
   try {
     const tag = keyword.toLowerCase().split(" ")[0].replace(/[^a-z]/g, "");
-    const url = `https://remoteok.com/api?tag=${encodeURIComponent(tag)}`;
-    const res = await fetch(url, {
+    const res = await fetch(`https://remoteok.com/api?tag=${encodeURIComponent(tag)}`, {
       headers: { "User-Agent": "TheHive/1.0" },
       signal: AbortSignal.timeout(6000),
     });
@@ -121,16 +157,14 @@ async function searchRemoteOK(keyword: string): Promise<{ title: string; link: s
       link: job.url || `https://remoteok.com/remote-jobs/${job.id}`,
       snippet: `${job.company || "Company"} — ${(job.tags || []).slice(0, 3).join(", ")}`,
     }));
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-// ── SOURCE 3: Arbeitnow API (free, no key) ───────────────────────────
-async function searchArbeitnow(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+async function direct_Arbeitnow(keyword: string): Promise<RawResult[]> {
   try {
-    const url = `https://www.arbeitnow.com/api/job-board-api?search=${encodeURIComponent(keyword)}&remote=true`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(`https://www.arbeitnow.com/api/job-board-api?search=${encodeURIComponent(keyword)}&remote=true`, {
+      signal: AbortSignal.timeout(6000),
+    });
     const data = await res.json();
     if (!data?.data || !Array.isArray(data.data)) return [];
     return data.data.slice(0, 5).map((job: any) => ({
@@ -138,16 +172,12 @@ async function searchArbeitnow(keyword: string): Promise<{ title: string; link: 
       link: job.url || "https://arbeitnow.com",
       snippet: `${job.company_name || "Company"} — ${job.location || "Remote"}`,
     }));
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-// ── SOURCE 4: Findwork.dev API (free) ────────────────────────────────
-async function searchFindwork(keyword: string): Promise<{ title: string; link: string; snippet: string }[]> {
+async function direct_Findwork(keyword: string): Promise<RawResult[]> {
   try {
-    const url = `https://findwork.dev/api/jobs/?search=${encodeURIComponent(keyword)}&remote=true&limit=5`;
-    const res = await fetch(url, {
+    const res = await fetch(`https://findwork.dev/api/jobs/?search=${encodeURIComponent(keyword)}&remote=true&limit=5`, {
       headers: { Authorization: `Token ${process.env.FINDWORK_API_KEY || ""}` },
       signal: AbortSignal.timeout(6000),
     });
@@ -159,11 +189,10 @@ async function searchFindwork(keyword: string): Promise<{ title: string; link: s
       link: job.url || "https://findwork.dev",
       snippet: `${job.company_name || "Company"} — ${(job.keywords || []).slice(0, 3).join(", ")}`,
     }));
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────
 function extractTag(xml: string, tag: string): string | null {
   const regex = new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?(.*?)(?:\\]\\]>)?<\\/${tag}>`, "s");
   const match = regex.exec(xml);
@@ -176,35 +205,51 @@ function decodeEntities(text: string): string {
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]*>/g, "");
 }
 
-// ── MAIN: Search all sources, merge results ───────────────────────────
-async function searchAllSources(category: string): Promise<{ title: string; link: string; snippet: string }[]> {
+// ── MAIN: camofox-first, direct API fallback ──────────────────────────
+async function searchAllSources(category: string): Promise<RawResult[]> {
   const keyword = category.split(" ").slice(0, 3).join(" ");
+  const all: RawResult[] = [];
 
-  // Run all sources in parallel, collect whatever succeeds
-  const [upwork, google, remoteok, arbeitnow, findwork] = await Promise.allSettled([
-    searchUpworkCamofox(keyword),         // SOURCE 0: real Upwork (camofox)
-    searchGoogleNews(category),            // SOURCE 1: Google News RSS
-    searchRemoteOK(keyword),               // SOURCE 2: RemoteOK
-    searchArbeitnow(keyword),              // SOURCE 3: Arbeitnow
-    searchFindwork(keyword),               // SOURCE 4: Findwork
-  ]);
+  const camofoxOn = await isCamofoxRunning();
 
-  const all: { title: string; link: string; snippet: string }[] = [];
+  if (camofoxOn) {
+    // ── PHASE 1: ALL sources through real anti-detection Firefox browser ──
+    const [upwork, google, remoteok, freelancer, arbeitnow] = await Promise.allSettled([
+      camofox_Upwork(keyword),
+      camofox_GoogleJobs(category),
+      camofox_RemoteOK(keyword),
+      camofox_Freelancer(keyword),
+      camofox_Arbeitnow(keyword),
+    ]);
+    if (upwork.status    === "fulfilled") all.push(...upwork.value);
+    if (google.status    === "fulfilled") all.push(...google.value);
+    if (remoteok.status  === "fulfilled") all.push(...remoteok.value);
+    if (freelancer.status === "fulfilled") all.push(...freelancer.value);
+    if (arbeitnow.status === "fulfilled") all.push(...arbeitnow.value);
+  }
 
-  if (upwork.status === "fulfilled") all.push(...upwork.value);   // camofox first
-  if (google.status === "fulfilled") all.push(...google.value);
-  if (remoteok.status === "fulfilled") all.push(...remoteok.value);
-  if (arbeitnow.status === "fulfilled") all.push(...arbeitnow.value);
-  if (findwork.status === "fulfilled") all.push(...findwork.value);
+  // ── PHASE 2: Direct APIs — primary when camofox off, top-up when on ──
+  if (!camofoxOn || all.length < 3) {
+    const [google, remoteok, arbeitnow, findwork] = await Promise.allSettled([
+      direct_GoogleNewsRSS(category),
+      direct_RemoteOK(keyword),
+      direct_Arbeitnow(keyword),
+      direct_Findwork(keyword),
+    ]);
+    if (google.status    === "fulfilled") all.push(...google.value);
+    if (remoteok.status  === "fulfilled") all.push(...remoteok.value);
+    if (arbeitnow.status === "fulfilled") all.push(...arbeitnow.value);
+    if (findwork.status  === "fulfilled") all.push(...findwork.value);
+  }
 
-  // Deduplicate by title similarity
+  // Deduplicate by title
   const seen = new Set<string>();
   return all.filter(item => {
     const key = item.title.toLowerCase().slice(0, 30);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, 8);
+  }).slice(0, 10);
 }
 
 // ── HUNTER: Main export ───────────────────────────────────────────────
@@ -215,12 +260,13 @@ export async function huntForJobs(): Promise<{
 }> {
   const category = JOB_CATEGORIES[jobIndex++ % JOB_CATEGORIES.length];
 
-  // Search ALL sources simultaneously
+  // Search ALL sources (camofox browser first, direct APIs as fallback)
   const searchResults = await searchAllSources(category);
 
   const sourceCount = searchResults.length;
+  const camofoxUsed = searchResults.some(r => r.snippet?.includes("camofox"));
   const sourceInfo = sourceCount > 0
-    ? `${sourceCount} real listings found from Upwork (camofox), Google News, RemoteOK, Arbeitnow:\n${searchResults.map(r => `- ${r.title} (${r.link ? r.link.split("/")[2] : "direct"})`).join("\n")}`
+    ? `${sourceCount} real listings found${camofoxUsed ? " via camofox browser (Upwork, Google, RemoteOK, Freelancer, Arbeitnow)" : " from RSS/APIs (start camofox for live browser results)"}:\n${searchResults.map(r => `- ${r.title} (${r.link ? r.link.split("/")[2] : "direct"})`).join("\n")}`
     : `No live listings fetched. Use current market knowledge for ${new Date().getFullYear()}.`;
 
   // Use AI to analyze and generate proposals
@@ -265,20 +311,20 @@ Write 3 unique winning proposals. Make each proposal specific and compelling.`,
   const blocks = output.split("---").filter(b => b.trim());
 
   for (const block of blocks) {
-    const jobMatch = block.match(/JOB:\s*(.+)/i);
-    const platMatch = block.match(/PLATFORM:\s*(.+)/i);
-    const budgetMatch = block.match(/BUDGET:\s*(.+)/i);
-    const skillsMatch = block.match(/SKILLS:\s*(.+)/i);
+    const jobMatch      = block.match(/JOB:\s*(.+)/i);
+    const platMatch     = block.match(/PLATFORM:\s*(.+)/i);
+    const budgetMatch   = block.match(/BUDGET:\s*(.+)/i);
+    const skillsMatch   = block.match(/SKILLS:\s*(.+)/i);
     const proposalMatch = block.match(/PROPOSAL:\s*([\s\S]*?)(?=JOB:|$)/i);
 
     if (jobMatch) {
       const idx = listings.length;
       listings.push({
-        title: jobMatch[1].trim(),
+        title:    jobMatch[1].trim(),
         platform: platMatch?.[1]?.trim() || "Upwork",
-        link: searchResults[idx]?.link || "",
-        budget: budgetMatch?.[1]?.trim() || "$500–$2,000",
-        skills: skillsMatch?.[1]?.trim() || "React, Next.js, Tailwind",
+        link:     searchResults[idx]?.link || "",
+        budget:   budgetMatch?.[1]?.trim() || "$500–$2,000",
+        skills:   skillsMatch?.[1]?.trim() || "React, Next.js, Tailwind",
         proposal: proposalMatch?.[1]?.trim() || "We build stunning, modern websites fast.",
       });
     }
@@ -287,18 +333,17 @@ Write 3 unique winning proposals. Make each proposal specific and compelling.`,
   // Ensure at least 1 listing even if parsing fails
   if (listings.length === 0 && searchResults.length > 0) {
     listings.push({
-      title: searchResults[0].title,
+      title:    searchResults[0].title,
       platform: searchResults[0].link?.split("/")[2]?.replace("www.", "") || "Upwork",
-      link: searchResults[0].link,
-      budget: "$500–$2,000",
-      skills: "Next.js, React, Tailwind CSS",
+      link:     searchResults[0].link,
+      budget:   "$500–$2,000",
+      skills:   "Next.js, React, Tailwind CSS",
       proposal: "The Hive builds modern, fast websites. We deliver in 72 hours with AI-assisted development, stunning UI, and full responsiveness. Let's talk.",
     });
   }
 
-  const hasUpwork = searchResults.some(r => r.link?.includes("upwork.com"));
   const outreachMessage = listings.length > 0
-    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} real listings scanned${hasUpwork ? " — Upwork via camofox ✓" : ""})\n\n${listings.map((l, i) =>
+    ? `🎯 Hunter found ${listings.length} gigs! (${sourceCount} listings${camofoxUsed ? " via camofox 🦊" : " via APIs"})\n\n${listings.map((l, i) =>
         `${i + 1}. ${l.title}\n   💰 ${l.budget} | 📍 ${l.platform}\n   🛠 ${l.skills}`
       ).join("\n\n")}\n\n📝 Proposals written — view at /jobs`
     : `🔍 Scanning: ${category}\nRetrying next cycle with fresh sources.`;
