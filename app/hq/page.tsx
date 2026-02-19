@@ -227,12 +227,12 @@ export default function HQPage() {
   agents.forEach(a => {
     agentMap[a.id ?? a.name?.toLowerCase() ?? ''] = {
       status: a.status ?? 'idle',
-      tasksCompleted: a.tasks_completed ?? 0,
+      tasksCompleted: a.tasksCompleted ?? 0,
     }
   })
 
   const activeAgents = agents.filter(a => a.status === 'working' || a.status === 'thinking').length
-  const totalTasks   = agents.reduce((s, a) => s + (a.tasks_completed ?? 0), 0)
+  const totalTasks   = agents.reduce((s, a) => s + (a.tasksCompleted ?? 0), 0)
 
   // Clock
   useEffect(() => {
