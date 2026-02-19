@@ -79,6 +79,7 @@ export default function HomePage() {
             <Link href="/hq" className="text-xs font-black text-yellow-400 hover:text-yellow-300 transition-colors border border-yellow-400/30 px-2 py-1 rounded">HQ</Link>
             <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
             <Link href="/content" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Content</Link>
+            <Link href="/acquire" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Acquire</Link>
             <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
             <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
             <Link href="/settings" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Settings</Link>
@@ -235,7 +236,7 @@ export default function HomePage() {
               { icon: '✍️', title: 'Content Pipeline', desc: 'Scout finds a trend → Quill writes blog + threads → Canvas designs visuals → Buzz posts to Telegram, Bluesky, Twitter', color: '#f59e0b', href: '/content' },
               { icon: '🔨', title: 'Dev Pipeline', desc: 'Spark finds real-world problems → Flux designs UX → Minion builds the website → Lint reviews → Probe tests → Xalt deploys', color: '#6366f1', href: '/gallery' },
               { icon: '🔬', title: 'Research Pipeline', desc: 'Scout scans markets → Sage runs deep analysis → Nexus compiles data reports with citations and strategy docs', color: '#10b981', href: '/research' },
-              { icon: '💼', title: 'Business Pipeline', desc: 'Hunter scans Upwork, RemoteOK, LinkedIn → Forge writes winning proposals → Ledger tracks revenue and margins', color: '#ec4899', href: '/jobs' },
+              { icon: '💼', title: 'Business Pipeline', desc: 'Hunter finds worldwide clients on Reddit, Twitter, Google → Forge sends cold email sequences → Ledger tracks revenue', color: '#ec4899', href: '/acquire' },
               { icon: '⚙️', title: 'Ops Pipeline', desc: 'Sentinel monitors system health → Tempo updates the content calendar → Hivemind coordinates all 5 teams', color: '#8b5cf6', href: '/dashboard' },
               { icon: '📊', title: 'Live Monitoring', desc: 'Every signal, every task, every output logged in real-time. Full transparency. Watch the company work from your phone.', color: '#06b6d4', href: '/dashboard' },
             ].map(item => (

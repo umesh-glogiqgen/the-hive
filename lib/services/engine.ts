@@ -12,6 +12,8 @@ import { deployProject } from "@/lib/services/deploy-service";
 import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/flux-prompt-generator";
 import { huntForJobs } from "@/lib/services/job-search";
 import { logProposals, parseForgeOutput } from "@/lib/services/proposal-service";
+import { findProspectsWorldwide } from "@/lib/services/prospect-service";
+import { startProspectOutreach } from "@/lib/services/outreach-service";
 import { updateConsensus } from "@/lib/services/consensus-service";
 import { sendProposalEmail, sendFounderAlert } from "@/lib/services/email-service";
 import { broadcastToTeam } from "@/lib/services/a2a-service";
@@ -139,12 +141,37 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
       // Output includes both the prompt and the generated code
       output = `# Generated Component\n\n${componentCode}\n\n---\n\n# Prompt Used\n\n${enhancedPrompt}`;
     } else if (agentId === "hunter") {
-      // ── HUNTER: use huntForJobs() for structured job listings ───────
-      await createSignal(agentId, "started", `${agentName} scanning freelance platforms...`);
-      const { category, listings, outreachMessage } = await huntForJobs();
-      output = outreachMessage;
+      // ── HUNTER: find FREELANCE CLIENTS worldwide + start cold outreach ──
+      await createSignal(agentId, "started", `${agentName} hunting for freelance clients worldwide...`);
 
-      // Log to job_applications table + signals
+      // 1. Find prospects on Reddit, Twitter, Google, ProductHunt, Upwork (as provider), etc.
+      const prospectResult = await findProspectsWorldwide();
+      await createSignal(agentId, "found",
+        `Hunter found ${prospectResult.found} prospects on: ${prospectResult.platforms.join(", ")} — ${prospectResult.saved} new — view at /acquire`
+      );
+
+      // 2. Auto-start outreach sequence for new prospects that have emails
+      if (prospectResult.saved > 0) {
+        const { getProspects } = await import("@/lib/services/prospect-service");
+        const newProspects = (await getProspects(20)).filter(p => p.status === "found" && p.email);
+        let outreachStarted = 0;
+        for (const prospect of newProspects.slice(0, 5)) {
+          try {
+            await startProspectOutreach(prospect);
+            outreachStarted++;
+          } catch { /* best-effort */ }
+        }
+        if (outreachStarted > 0) {
+          await createSignal(agentId, "completed",
+            `Hunter started ${outreachStarted} cold email sequences via Resend`
+          );
+        }
+      }
+
+      // 3. Also run job board hunt (secondary income stream — keeps /jobs page live)
+      const { category, listings, outreachMessage } = await huntForJobs();
+      output = `## Client Acquisition Report\n\nFound ${prospectResult.found} prospects across ${prospectResult.platforms.join(", ")}.\n${prospectResult.saved} new prospects saved to pipeline.\n\n## Job Board Summary\n\n${outreachMessage}`;
+
       if (listings.length > 0) {
         const matchScores = Object.fromEntries(
           listings.map(l => [l.title, { score: (l as any).matchScore ?? 0, label: (l as any).matchLabel ?? "" }])
@@ -158,7 +185,7 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
           proposalText: l.proposal,
         })), matchScores);
         await createSignal(agentId, "found",
-          `Hunter found ${listings.length} gigs in "${category}" — view at /jobs`
+          `Hunter found ${listings.length} job listings in "${category}" — view at /jobs`
         );
       }
     } else if (agentId === "forge") {
@@ -365,7 +392,7 @@ If it's an FAQ, provide a complete answer. If it's an escalation, draft the resp
           `🎯 <b>${agentName}</b> finished a proposal!\n\n` +
           `📋 <b>${task.title}</b>\n\n` +
           `${output.slice(0, 400)}\n\n` +
-          `👉 Check /revenue for pipeline tracking`
+          `👉 <a href="${process.env.NEXT_PUBLIC_APP_URL}/acquire">View /acquire pipeline</a>`
         );
       }
       if (agentId === "buzz" && posts.filter(p => p.success).length > 0) {

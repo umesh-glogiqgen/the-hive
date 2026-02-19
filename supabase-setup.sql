@@ -183,3 +183,57 @@ create index if not exists job_applications_match_score_idx on job_applications(
 
 -- Enable realtime on job_applications
 alter publication supabase_realtime add table job_applications;
+
+-- 11. Prospects table (businesses/startups found worldwide that need web dev)
+create table if not exists prospects (
+  id uuid primary key default gen_random_uuid(),
+  company_name text not null,
+  contact_name text default '',
+  email text default '',
+  website text default '',
+  platform text not null,        -- 'Reddit' | 'Twitter' | 'Google' | 'LinkedIn' | 'ProductHunt' | 'AngelList' | 'Upwork' | 'Direct'
+  source_url text default '',    -- original post/listing URL
+  need text not null,            -- what they need: 'Need a website', 'React developer', etc.
+  budget text default '',
+  industry text default '',
+  location text default '',
+  score int default 0,           -- AI-assessed fit score 0-100
+  status text not null default 'found',
+  -- 'found' | 'emailed' | 'replied' | 'call_booked' | 'proposal_sent' | 'won' | 'lost' | 'not_interested'
+  notes text default '',
+  found_by text references agents(id),  -- 'hunter' | 'forge'
+  created_at timestamptz not null default now(),
+  last_contact_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists prospects_status_idx on prospects(status);
+create index if not exists prospects_platform_idx on prospects(platform);
+create index if not exists prospects_score_idx on prospects(score desc);
+create index if not exists prospects_created_at_idx on prospects(created_at desc);
+create index if not exists prospects_email_idx on prospects(email);
+
+alter publication supabase_realtime add table prospects;
+
+-- 12. Outreach campaigns (cold email sequences per prospect)
+create table if not exists outreach_campaigns (
+  id uuid primary key default gen_random_uuid(),
+  prospect_id uuid references prospects(id) on delete cascade,
+  email_number int not null,     -- 1-7 in the sequence
+  email_type text not null,
+  -- 'introduction' | 'value_proof' | 'different_angle' | 'social_proof' | 'resource_share' | 'direct_ask' | 'breakup'
+  subject text not null,
+  body text not null,
+  status text not null default 'draft',  -- 'draft' | 'sent' | 'opened' | 'replied' | 'bounced'
+  sent_at timestamptz,
+  opened_at timestamptz,
+  replied_at timestamptz,
+  reply_text text default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists outreach_prospect_idx on outreach_campaigns(prospect_id);
+create index if not exists outreach_status_idx on outreach_campaigns(status);
+create index if not exists outreach_created_at_idx on outreach_campaigns(created_at desc);
+
+alter publication supabase_realtime add table outreach_campaigns;
