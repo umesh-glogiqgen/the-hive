@@ -1,5 +1,6 @@
 import { callAI } from "./ai-service";
 import { createSignal } from "./signal-service";
+import { saveJobApplication } from "./job-application-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // System prompt optimized for concise, human-sounding freelance proposals
@@ -69,16 +70,33 @@ export interface ProposalData {
 }
 
 /**
- * Log structured proposals into Supabase signals table.
- * The /clients CRM subscribes to these in realtime to auto-populate the Kanban.
+ * Log structured proposals into BOTH:
+ * 1. job_applications table (dedicated, queryable, real-time)
+ * 2. signals table (activity feed, backwards compat)
  */
 export async function logProposals(
   agentId: AgentId,
-  proposals: ProposalData[]
+  proposals: ProposalData[],
+  matchScores?: Record<string, { score: number; label: string }>
 ): Promise<void> {
   const agentName = agentId === "hunter" ? "Hunter" : "Forge";
   for (const p of proposals) {
     try {
+      const scoreInfo = matchScores?.[p.jobTitle];
+      // Save to dedicated job_applications table
+      await saveJobApplication({
+        agent_id:    agentId,
+        job_title:   p.jobTitle,
+        platform:    p.platform,
+        link:        p.link,
+        budget:      p.budget,
+        skills:      p.skills,
+        proposal:    p.proposalText,
+        status:      p.proposalText ? "applied" : "found",
+        match_score: scoreInfo?.score ?? 0,
+        match_label: scoreInfo?.label ?? "",
+      });
+      // Also log to signals (activity feed)
       await createSignal(
         agentId,
         "client_proposal",

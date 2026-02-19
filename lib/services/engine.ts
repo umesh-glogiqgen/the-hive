@@ -144,8 +144,11 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
       const { category, listings, outreachMessage } = await huntForJobs();
       output = outreachMessage;
 
-      // Log to clients CRM if we found listings
+      // Log to job_applications table + signals
       if (listings.length > 0) {
+        const matchScores = Object.fromEntries(
+          listings.map(l => [l.title, { score: (l as any).matchScore ?? 0, label: (l as any).matchLabel ?? "" }])
+        );
         await logProposals("hunter", listings.map(l => ({
           jobTitle:     l.title,
           platform:     l.platform,
@@ -153,9 +156,9 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
           budget:       l.budget,
           skills:       l.skills,
           proposalText: l.proposal,
-        })));
+        })), matchScores);
         await createSignal(agentId, "found",
-          `Hunter found ${listings.length} gigs in "${category}" — proposals logged to /clients`
+          `Hunter found ${listings.length} gigs in "${category}" — view at /jobs`
         );
       }
     } else if (agentId === "forge") {

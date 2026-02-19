@@ -154,3 +154,32 @@ create index if not exists leads_email_idx on leads(email);
 create index if not exists leads_site_id_idx on leads(site_id);
 create index if not exists leads_status_idx on leads(status);
 create index if not exists leads_created_at_idx on leads(created_at desc);
+
+-- 10. Job Applications table (every job Hunter finds + every proposal Forge writes)
+create table if not exists job_applications (
+  id uuid primary key default gen_random_uuid(),
+  agent_id text references agents(id),        -- 'hunter' or 'forge'
+  job_title text not null,
+  platform text not null,                     -- 'Upwork' | 'RemoteOK' | 'LinkedIn' | etc
+  link text default '',
+  budget text default '',
+  skills text default '',
+  proposal text default '',                   -- the written proposal text
+  status text not null default 'found',       -- 'found' | 'applied' | 'response' | 'won' | 'lost'
+  match_score int default 0,                  -- PitchForge skill match 0-100
+  match_label text default '',               -- 'Perfect', 'Strong', 'Good', 'Weak'
+  client_name text default '',
+  client_response text default '',            -- if they replied
+  notes text default '',
+  created_at timestamptz not null default now(),
+  applied_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists job_applications_status_idx on job_applications(status);
+create index if not exists job_applications_platform_idx on job_applications(platform);
+create index if not exists job_applications_created_at_idx on job_applications(created_at desc);
+create index if not exists job_applications_match_score_idx on job_applications(match_score desc);
+
+-- Enable realtime on job_applications
+alter publication supabase_realtime add table job_applications;
