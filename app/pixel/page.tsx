@@ -79,6 +79,8 @@ interface AgentState {
   task: string
   bobPhase: number    // idle bobbing offset
   prevStatus: string
+  frame: number       // animation frame counter (like CodeMap)
+  isMoving: boolean   // true while walking toward target
 }
 
 interface Particle {
@@ -138,6 +140,8 @@ export default function PixelPage() {
         task: '',
         bobPhase: Math.random() * Math.PI * 2,
         prevStatus: 'idle',
+        frame: 0,
+        isMoving: false,
       }
     })
   }, [])
@@ -281,17 +285,26 @@ export default function PixelPage() {
         })
       })
 
-      // ── Move + draw agents ────────────────────────────────────────
+      // ── Move + draw agents (CodeMap exact movement system) ───────────
+      const MOVE_SPEED = 6  // px per frame — same as CodeMap
       stateRef.current.forEach(agent => {
-        const dx   = agent.tx - agent.cx
-        const dy   = agent.ty - agent.cy
-        const dist = Math.sqrt(dx * dx + dy * dy)
+        // Tick frame counter
+        agent.frame++
 
-        // Lerp toward target (smooth walk)
-        if (dist > 0.4) {
-          agent.cx += dx * 0.055
-          agent.cy += dy * 0.055
+        const dx = agent.tx - agent.cx
+        const dy = agent.ty - agent.cy
+
+        // CodeMap exact: axis-aligned, constant speed, snap when close
+        agent.isMoving = false
+        if (Math.abs(dx) > MOVE_SPEED || Math.abs(dy) > MOVE_SPEED) {
+          agent.isMoving = true
+          if (Math.abs(dx) > MOVE_SPEED) {
+            agent.cx += dx > 0 ? MOVE_SPEED : -MOVE_SPEED
+          } else if (Math.abs(dy) > MOVE_SPEED) {
+            agent.cy += dy > 0 ? MOVE_SPEED : -MOVE_SPEED
+          }
         } else {
+          // Snap to exact target when close enough
           agent.cx = agent.tx
           agent.cy = agent.ty
         }
@@ -305,11 +318,12 @@ export default function PixelPage() {
         }
 
         const room       = ROOMS.find(r => r.id === agent.team)!
-        const isMoving   = dist > 4
+        const isMoving   = agent.isMoving
         const isWorking  = agent.status === 'working'
         const isThinking = agent.status === 'thinking'
         const isActive   = isWorking || isThinking
-        const bob        = isActive ? 0 : Math.sin(t * 0.035 + agent.bobPhase) * 1.8
+        // CodeMap: jumping when waiting — we use bob for idle
+        const bob        = isActive ? 0 : Math.sin(agent.frame * 0.035 + agent.bobPhase) * 1.8
         const drawX      = agent.cx
         const drawY      = agent.cy + bob
         const S          = 20 // sprite size
@@ -339,11 +353,11 @@ export default function PixelPage() {
         ctx.textAlign     = 'left'
         ctx.textBaseline  = 'alphabetic'
 
-        // Walking legs animation
+        // Walking legs — CodeMap: Math.sin(char.frame * 0.3) for leg offset
         if (isMoving) {
           ctx.strokeStyle = isActive ? room.color + '70' : '#ffffff25'
           ctx.lineWidth   = 1.5
-          const legSwing  = Math.sin(t * 0.35) * 5
+          const legSwing  = Math.sin(agent.frame * 0.3) * 5
           ctx.beginPath(); ctx.moveTo(drawX - 3, drawY + S / 2); ctx.lineTo(drawX - 3 + legSwing, drawY + S / 2 + 6); ctx.stroke()
           ctx.beginPath(); ctx.moveTo(drawX + 3, drawY + S / 2); ctx.lineTo(drawX + 3 - legSwing, drawY + S / 2 + 6); ctx.stroke()
         }
