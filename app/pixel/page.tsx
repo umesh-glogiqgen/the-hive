@@ -76,6 +76,13 @@ const AC: Record<string, string> = {
   phantom:'#94a3b8', echo:'#22d3ee',
 }
 
+// ── Agent color index (for unique hair/skin per character) ────────────
+const AGENT_COLOR_IDX: Record<string, number> = {}
+let _cidx = 0
+for (const ids of Object.values(TEAM_AGENTS)) {
+  for (const id of ids) { AGENT_COLOR_IDX[id] = _cidx++ }
+}
+
 // ── Color helpers ──────────────────────────────────────────────────────
 const dk = (h: string, a: number) => {
   const r=Math.max(0,parseInt(h.slice(1,3),16)-a), g=Math.max(0,parseInt(h.slice(3,5),16)-a), b=Math.max(0,parseInt(h.slice(5,7),16)-a)
@@ -511,26 +518,44 @@ function dCeilingLight(ctx: CanvasRenderingContext2D, tx: number, ty: number, co
 
 // ── Agent drawing (CodeMap style, ported) ────────────────────────────
 
+// Hair palettes (dark, mid, light) — one per character slot
+const HAIR_PALETTES = [
+  { dark: '#2A1808', mid: '#3C200A', light: '#5A3010' },  // dark brown
+  { dark: '#F5E0A0', mid: '#F8EC80', light: '#FFF8C0' },  // blonde
+  { dark: '#1A1A1A', mid: '#282828', light: '#404040' },  // black
+  { dark: '#8B4010', mid: '#A05020', light: '#C07030' },  // auburn
+  { dark: '#808080', mid: '#A0A0A0', light: '#C0C0C0' },  // grey
+]
+// Skin tones
+const SKIN_TONES = ['#F0C8A0','#E0B880','#C8955A','#A06040','#F5D5B5']
+
 function dAgent(ctx: CanvasRenderingContext2D, sx: number, sy: number,
-  col: string, frame: number, moving: boolean) {
+  col: string, frame: number, moving: boolean, colorIdx = 0, isIdle = false) {
   // Ground shadow
   ctx.save(); ctx.globalAlpha = 0.2
   ctx.beginPath(); ctx.ellipse(sx, sy + 1, 9, 5, 0, 0, Math.PI * 2)
   ctx.fillStyle = '#000'; ctx.fill(); ctx.restore()
 
   const walk = moving ? Math.sin(frame * 0.28) * 2.8 : 0
+  const hair = HAIR_PALETTES[colorIdx % HAIR_PALETTES.length]
+  const skin = SKIN_TONES[colorIdx % SKIN_TONES.length]
+  const pantsCol = colorIdx % 2 === 0 ? '#1e2035' : '#252015'
 
   // Shoes
   ctx.fillStyle = '#1a1a20'
   ctx.fillRect(sx - 5 + walk * 0.5, sy - 4, 4, 3)
   ctx.fillRect(sx + 1 - walk * 0.5, sy - 4, 4, 3)
-  // Legs
-  ctx.fillStyle = '#1e2035'
-  ctx.fillRect(sx - 5, sy - 11 + Math.abs(walk) * 0.2, 4, 8)
-  ctx.fillRect(sx + 1, sy - 11 - Math.abs(walk) * 0.2, 4, 8)
-  // Body
+  // Legs (alternating walk)
+  ctx.fillStyle = pantsCol
+  ctx.fillRect(sx - 5, sy - 11 + walk * 0.6, 4, 8)
+  ctx.fillRect(sx + 1, sy - 11 - walk * 0.6, 4, 8)
+  // Body (agent color shirt)
   ctx.fillStyle = col
   ctx.beginPath(); ctx.roundRect(sx - 6, sy - 20, 12, 10, 2); ctx.fill()
+  // Shirt highlight
+  ctx.fillStyle = lt(col, 30)
+  ctx.fillRect(sx - 5, sy - 20, 4, 3)
+  // Shirt shadow line (collar seam)
   ctx.strokeStyle = dk(col, 30); ctx.lineWidth = 0.8
   ctx.beginPath(); ctx.moveTo(sx, sy - 20); ctx.lineTo(sx, sy - 10); ctx.stroke()
   // Arms
@@ -538,25 +563,60 @@ function dAgent(ctx: CanvasRenderingContext2D, sx: number, sy: number,
   ctx.fillStyle = col
   ctx.fillRect(sx - 9, sy - 20 + arm, 3, 7)
   ctx.fillRect(sx + 6, sy - 20 - arm, 3, 7)
+  // Hands
+  ctx.fillStyle = skin
+  ctx.fillRect(sx - 9, sy - 14 + arm, 3, 3)
+  ctx.fillRect(sx + 6, sy - 14 - arm, 3, 3)
   // Neck
-  ctx.fillStyle = '#F0C8A0'; ctx.fillRect(sx - 2, sy - 23, 4, 4)
+  ctx.fillStyle = skin; ctx.fillRect(sx - 2, sy - 23, 4, 4)
   // Head
-  ctx.fillStyle = '#F0C8A0'
+  ctx.fillStyle = skin
   ctx.beginPath(); ctx.roundRect(sx - 5, sy - 33, 10, 11, 3); ctx.fill()
+  // Face shadow
+  ctx.fillStyle = dk(skin, 20)
+  ctx.fillRect(sx + 3, sy - 28, 2, 6)
   // Eyes (blink every 200 frames)
-  if (frame % 200 >= 5) {
+  const blinkPhase = (frame + colorIdx * 37) % 200
+  if (blinkPhase >= 5) {
     ctx.fillStyle = '#30303A'
     ctx.fillRect(sx - 3, sy - 29, 2, 2)
     ctx.fillRect(sx + 1, sy - 29, 2, 2)
     ctx.fillStyle = '#ffffff66'
     ctx.fillRect(sx - 3, sy - 29, 1, 1)
     ctx.fillRect(sx + 1, sy - 29, 1, 1)
+  } else {
+    // Closed eyes
+    ctx.fillStyle = '#30303A'
+    ctx.fillRect(sx - 3, sy - 28, 2, 1)
+    ctx.fillRect(sx + 1, sy - 28, 2, 1)
   }
-  // Hair
-  ctx.fillStyle = '#3A2010'
+  // Mouth
+  ctx.fillStyle = dk(skin, 30)
+  ctx.fillRect(sx - 1, sy - 24, 2, 1)
+  // Hair (3 layers for depth)
+  ctx.fillStyle = hair.dark
   ctx.beginPath(); ctx.arc(sx, sy - 30, 5.5, Math.PI, 0); ctx.fill()
   ctx.beginPath(); ctx.arc(sx - 5, sy - 28, 3, 0.8 * Math.PI, 1.5 * Math.PI); ctx.fill()
   ctx.beginPath(); ctx.arc(sx + 5, sy - 28, 3, 1.5 * Math.PI, 0.2 * Math.PI); ctx.fill()
+  ctx.fillStyle = hair.mid
+  ctx.beginPath(); ctx.arc(sx - 1, sy - 31, 3.5, Math.PI, 0); ctx.fill()
+  ctx.fillStyle = hair.light
+  ctx.fillRect(sx - 3, sy - 33, 4, 2)
+
+  // ZZZ animation for idle agents
+  if (isIdle) {
+    const zPhase = (frame * 0.05) % 3
+    for (let i = 0; i < 3; i++) {
+      const offset = (zPhase + i) % 3
+      const zx = sx + 12 + offset * 5
+      const zy = sy - 38 - offset * 7
+      const alpha = 0.3 + offset * 0.25
+      const fSize = 7 + offset * 2
+      ctx.font = `bold ${fSize}px monospace`
+      ctx.fillStyle = `rgba(140,140,220,${alpha})`
+      ctx.fillText('z', zx, zy)
+    }
+  }
 }
 
 function dBubble(ctx: CanvasRenderingContext2D, sx: number, sy: number,
@@ -892,13 +952,15 @@ export default function PixelPage() {
             const agentDef = agents.find(a => a.id === w.id)
             const col = AC[w.id] ?? '#888'
             const isActive = agentDef?.status === 'working' || agentDef?.status === 'thinking'
+            const isIdle = !agentDef || agentDef.status === 'idle'
+            const colorIdx = AGENT_COLOR_IDX[w.id] ?? 0
 
             if (isActive) {
-              ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 12
-              dAgent(ctx, sx, sy + TH, col, frame, w.moving)
+              ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 14
+              dAgent(ctx, sx, sy + TH, col, frame, w.moving, colorIdx, false)
               ctx.restore()
             } else {
-              dAgent(ctx, sx, sy + TH, col, frame, w.moving)
+              dAgent(ctx, sx, sy + TH, col, frame, w.moving, colorIdx, isIdle)
             }
           }
         }
