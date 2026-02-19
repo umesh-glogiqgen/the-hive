@@ -12,6 +12,7 @@ import { deployProject } from "@/lib/services/deploy-service";
 import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/flux-prompt-generator";
 import { huntForJobs } from "@/lib/services/job-search";
 import { logProposals, parseForgeOutput } from "@/lib/services/proposal-service";
+import { updateConsensus } from "@/lib/services/consensus-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // Rotating color palettes — each task gets a unique look
@@ -283,6 +284,19 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
         }
       }
     } catch { /* feedback table may not exist yet */ }
+
+    // 9. Update consensus memory (Auto-Company style relay baton)
+    try {
+      const successfulPosts = posts.filter(p => p.success);
+      await updateConsensus(agentId, {
+        whatWeDidThisCycle: `${agentName} completed: ${task.title}${
+          successfulPosts.length > 0 ? ` — posted to ${successfulPosts.map(p => p.platform).join(", ")}` : ""
+        }${deployUrl ? ` — deployed: ${deployUrl}` : ""}`,
+        decision: output.slice(0, 120),
+        nextAction: `Continue autopilot — ${agentName} ready for next task`,
+        companyState: deployUrl ? { deployments: 1 } as never : undefined,
+      });
+    } catch { /* consensus update is best-effort */ }
 
     const extras: string[] = [];
     if (videos.length > 0) extras.push(`${videos.length} video`);
