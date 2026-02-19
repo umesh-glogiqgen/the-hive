@@ -5,7 +5,7 @@ import { askAgent, routeTask, contentToImagePrompt } from "@/lib/services/ai-ser
 import { AGENT_MAP } from "@/lib/agents/definitions";
 import { generateImage } from "@/lib/services/image-gen";
 import { generateVideo } from "@/lib/services/video-gen";
-import { postToAllConfigured } from "@/lib/services/social-post";
+import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { buildMemoryContext, rememberContext, MEMORY_CATEGORIES } from "@/lib/services/memory-service";
 import { recordFeedback } from "@/lib/services/feedback-service";
 import { deployProject } from "@/lib/services/deploy-service";
@@ -212,6 +212,25 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
     await updateTaskStatus(task.id, "completed", { result: output, images, videos, posts, deployUrl });
     await updateAgentStatus(agentId, "idle", null);
     await incrementTasksCompleted(agentId);
+
+    // 6b. Private Telegram alerts for important events
+    try {
+      if (agentId === "forge" || agentId === "hunter") {
+        await sendAlert(
+          `🎯 <b>${agentName}</b> finished a proposal!\n\n` +
+          `📋 <b>${task.title}</b>\n\n` +
+          `${output.slice(0, 400)}\n\n` +
+          `👉 Check /revenue for pipeline tracking`
+        );
+      }
+      if (agentId === "buzz" && posts.filter(p => p.success).length > 0) {
+        const platforms = posts.filter(p => p.success).map(p => p.platform).join(", ");
+        await sendAlert(`📢 <b>Buzz posted</b> to: ${platforms}\n\n${output.slice(0, 200)}`);
+      }
+      if (deployUrl) {
+        await sendAlert(`🚀 <b>${agentName} deployed a website!</b>\n\n🔗 ${deployUrl}\n\n📋 ${task.title}`);
+      }
+    } catch { /* alerts never crash the agent */ }
 
     // 7. Store memory of what was accomplished
     try {

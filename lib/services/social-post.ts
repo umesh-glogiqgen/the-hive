@@ -77,6 +77,21 @@ export async function postToTelegram(text: string, imageUrl?: string): Promise<P
   return postWith("telegram", new TelegramStrategy({ botToken, chatId }), text.slice(0, 4096), imageUrl);
 }
 
+// ── Private Alert (direct to you, not channel) ────────────────────────
+// Use this for: client replies, proposals sent, revenue earned, errors
+export async function sendAlert(message: string): Promise<void> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId   = process.env.TELEGRAM_ALERT_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+  if (!botToken || !chatId) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML" }),
+    });
+  } catch { /* silent — alerts should never crash agents */ }
+}
+
 // ── Bluesky ───────────────────────────────────────────────────────────
 
 export async function postToBluesky(text: string, imageUrl?: string): Promise<PostResult> {
