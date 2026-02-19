@@ -15,7 +15,7 @@
  */
 
 // ── CONFIG ───────────────────────────────────────────────────────────
-const LIVE_URL    = 'https://the-hive-iota.vercel.app'   // ← always use live Vercel
+const LIVE_URL    = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
 const INTERVAL_MS = 60 * 60 * 1000                        // every 1 hour
 const TIMEOUT_MS  = 3 * 60 * 1000                         // 3 min timeout per pipeline
 const LOG_FILE    = require('path').join(__dirname, '../logs/daemon.log')
