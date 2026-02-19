@@ -10,6 +10,8 @@ import { buildMemoryContext, rememberContext, MEMORY_CATEGORIES } from "@/lib/se
 import { recordFeedback } from "@/lib/services/feedback-service";
 import { deployProject } from "@/lib/services/deploy-service";
 import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/flux-prompt-generator";
+import { huntForJobs } from "@/lib/services/job-search";
+import { logProposals, parseForgeOutput } from "@/lib/services/proposal-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // Rotating color palettes — each task gets a unique look
@@ -132,6 +134,36 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
 
       // Output includes both the prompt and the generated code
       output = `# Generated Component\n\n${componentCode}\n\n---\n\n# Prompt Used\n\n${enhancedPrompt}`;
+    } else if (agentId === "hunter") {
+      // ── HUNTER: use huntForJobs() for structured job listings ───────
+      await createSignal(agentId, "started", `${agentName} scanning freelance platforms...`);
+      const { category, listings, outreachMessage } = await huntForJobs();
+      output = outreachMessage;
+
+      // Log to clients CRM if we found listings
+      if (listings.length > 0) {
+        await logProposals("hunter", listings.map(l => ({
+          jobTitle:     l.title,
+          platform:     l.platform,
+          link:         l.link,
+          budget:       l.budget,
+          skills:       l.skills,
+          proposalText: l.proposal,
+        })));
+        await createSignal(agentId, "found",
+          `Hunter found ${listings.length} gigs in "${category}" — proposals logged to /clients`
+        );
+      }
+    } else if (agentId === "forge") {
+      // ── FORGE: standard AI, then parse output for CRM ───────────────
+      output = await askAgent(agentId, task.title, descriptionWithMemory);
+      const forgeProposals = parseForgeOutput(output);
+      if (forgeProposals.length > 0) {
+        await logProposals("forge", forgeProposals);
+        await createSignal(agentId, "found",
+          `Forge logged ${forgeProposals.length} prospect(s) to /clients CRM`
+        );
+      }
     } else {
       // Standard AI agent processing
       output = await askAgent(agentId, task.title, descriptionWithMemory);

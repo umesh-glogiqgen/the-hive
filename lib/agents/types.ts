@@ -20,7 +20,8 @@ export type SignalType =
   | "found"
   | "published"
   | "error"
-  | "thinking";
+  | "thinking"
+  | "client_proposal";
 
 export type TaskStatus = "queued" | "in_progress" | "completed" | "failed";
 

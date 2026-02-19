@@ -4,9 +4,11 @@
  * /clients — Private Client CRM
  * ONLY visible to you. Password-protected (set NEXT_PUBLIC_CLIENTS_KEY in .env.local).
  * Shows: pipeline, proposals, revenue, client notes.
+ * Auto-populates with Hunter/Forge proposals via Supabase realtime.
  */
 
 import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase/client'
 
 const ACCESS_KEY = process.env.NEXT_PUBLIC_CLIENTS_KEY || 'hive2026'
 
@@ -232,7 +234,12 @@ function KanbanColumn({
             onClick={() => onEdit(c)}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-white text-[12px] font-bold truncate">{c.name}</div>
+                <div className="flex items-center gap-1.5">
+                  <div className="text-white text-[12px] font-bold truncate">{c.name}</div>
+                  {c.id.startsWith('auto_') && (
+                    <span className="shrink-0 px-1 py-px rounded text-[8px] font-black bg-yellow-400/15 text-yellow-400 border border-yellow-400/30">AI</span>
+                  )}
+                </div>
                 {c.company && <div className="text-white/40 text-[10px] truncate">{c.company}</div>}
               </div>
               <button
@@ -261,14 +268,65 @@ function KanbanColumn({
   )
 }
 
+// ── Convert a signals row to a Client entry ───────────────────────────
+function signalToClient(row: Record<string, unknown>): Client {
+  const m = (row.metadata ?? {}) as Record<string, string>
+  return {
+    id:        `auto_${row.id}`,
+    name:      m.job_title || String(row.message || '').replace(/^(Hunter|Forge) applied:\s*/i, ''),
+    company:   m.platform || 'Unknown',
+    contact:   m.link || '',
+    platform:  m.platform || 'Direct',
+    status:    'proposal_sent' as ClientStatus,
+    budget:    m.budget || '',
+    proposal:  m.proposal || '',
+    notes:     m.skills ? `Skills required: ${m.skills}\nAuto-applied by AI agent` : 'Auto-applied by AI agent',
+    addedAt:   String(row.created_at || new Date().toISOString()),
+    updatedAt: String(row.created_at || new Date().toISOString()),
+  }
+}
+
 // ── Main dashboard ────────────────────────────────────────────────────
 function Dashboard() {
-  const [clients, setClients]   = useState<Client[]>([])
-  const [modal, setModal]       = useState<Partial<Client> | null | false>(false)
-  const [search, setSearch]     = useState('')
-  const [filter, setFilter]     = useState<ClientStatus | 'all'>('all')
+  const [clients, setClients]       = useState<Client[]>([])
+  const [autoClients, setAutoClients] = useState<Client[]>([])
+  const [modal, setModal]           = useState<Partial<Client> | null | false>(false)
+  const [search, setSearch]         = useState('')
+  const [filter, setFilter]         = useState<ClientStatus | 'all'>('all')
 
   useEffect(() => { setClients(loadClients()) }, [])
+
+  // Load AI-sourced proposals from Supabase
+  useEffect(() => {
+    async function load() {
+      const { data } = await supabase
+        .from('signals')
+        .select('*')
+        .eq('type', 'client_proposal')
+        .order('created_at', { ascending: false })
+        .limit(100)
+      if (data) setAutoClients(data.map(signalToClient))
+    }
+    load()
+  }, [])
+
+  // Subscribe to new AI proposals in realtime
+  useEffect(() => {
+    const channel = supabase
+      .channel('client-proposals-realtime')
+      .on('postgres_changes', {
+        event:  'INSERT',
+        schema: 'public',
+        table:  'signals',
+      }, (payload) => {
+        const row = payload.new as Record<string, unknown>
+        if (row.type === 'client_proposal') {
+          setAutoClients(prev => [signalToClient(row), ...prev])
+        }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [])
 
   function save(c: Client) {
     const updated = clients.find(x => x.id === c.id)
@@ -278,21 +336,37 @@ function Dashboard() {
   }
   function del(id: string) {
     if (!confirm('Remove this client?')) return
-    const updated = clients.filter(c => c.id !== id)
-    setClients(updated); saveClients(updated)
+    if (id.startsWith('auto_')) {
+      // Remove AI-sourced from local view only (signal stays in Supabase)
+      setAutoClients(prev => prev.filter(c => c.id !== id))
+    } else {
+      const updated = clients.filter(c => c.id !== id)
+      setClients(updated); saveClients(updated)
+    }
   }
 
-  const filtered = clients.filter(c => {
+  // Merge: manual entries + AI-sourced (deduplicate by job title + platform)
+  const allClients = [
+    ...clients,
+    ...autoClients.filter(ac =>
+      !clients.some(c =>
+        c.name.toLowerCase() === ac.name.toLowerCase() &&
+        c.platform.toLowerCase() === ac.platform.toLowerCase()
+      )
+    ),
+  ]
+
+  const filtered = allClients.filter(c => {
     const matchSearch = !search || c.name.toLowerCase().includes(search.toLowerCase()) ||
       c.company.toLowerCase().includes(search.toLowerCase())
     const matchFilter = filter === 'all' || c.status === filter
     return matchSearch && matchFilter
   })
 
-  const totalRevenue = clients
+  const totalRevenue = allClients
     .filter(c => c.status === 'hired' || c.status === 'completed')
     .reduce((s, c) => s + (parseInt(c.budget.replace(/[^0-9]/g, '')) || 0), 0)
-  const pipeline = clients
+  const pipeline = allClients
     .filter(c => c.status === 'negotiating' || c.status === 'proposal_sent')
     .reduce((s, c) => s + (parseInt(c.budget.replace(/[^0-9]/g, '')) || 0), 0)
 
@@ -324,10 +398,10 @@ function Dashboard() {
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           {[
-            { label: 'Total Clients',   value: clients.length,         color: '#60a5fa' },
+            { label: 'Total Clients',   value: allClients.length,         color: '#60a5fa' },
             { label: 'Active Pipeline', value: `$${pipeline.toLocaleString()}`, color: '#f59e0b' },
             { label: 'Revenue Earned',  value: `$${totalRevenue.toLocaleString()}`, color: '#22c55e' },
-            { label: 'Hired / Done',    value: clients.filter(c => c.status === 'hired' || c.status === 'completed').length, color: '#10b981' },
+            { label: 'Hired / Done',    value: allClients.filter(c => c.status === 'hired' || c.status === 'completed').length, color: '#10b981' },
           ].map(s => (
             <div key={s.label} className="rounded-xl border border-white/8 bg-white/[0.02] p-4">
               <div className="text-2xl font-black" style={{ color: s.color }}>{s.value}</div>
@@ -356,7 +430,10 @@ function Dashboard() {
               </button>
             ))}
           </div>
-          <span className="text-white/20 text-xs ml-auto">{filtered.length} clients</span>
+          <span className="text-white/20 text-xs ml-auto">
+            {filtered.length} clients
+            {autoClients.length > 0 && <span className="text-yellow-400/50 ml-1">({autoClients.length} AI)</span>}
+          </span>
         </div>
 
         {/* Kanban board */}
@@ -380,7 +457,12 @@ function Dashboard() {
                 onClick={() => setModal(c)}>
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="font-bold text-white">{c.name}</div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="font-bold text-white">{c.name}</div>
+                      {c.id.startsWith('auto_') && (
+                        <span className="px-1 py-px rounded text-[8px] font-black bg-yellow-400/15 text-yellow-400 border border-yellow-400/30">AI</span>
+                      )}
+                    </div>
                     <div className="text-white/40 text-xs">{c.company}</div>
                   </div>
                   <div className="text-[10px] px-2 py-0.5 rounded font-bold"
@@ -402,7 +484,7 @@ function Dashboard() {
         )}
 
         {/* Empty state */}
-        {clients.length === 0 && (
+        {allClients.length === 0 && (
           <div className="text-center py-20">
             <div className="text-4xl mb-4">🎯</div>
             <div className="text-white/40 text-sm mb-6">No clients yet. Hunter is looking for leads.</div>
