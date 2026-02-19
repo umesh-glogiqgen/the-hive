@@ -966,17 +966,29 @@ export default function PixelPage() {
         }
       }
 
-      // ── Speech bubbles (above everything) ─────────────────
+      // ── Name tags + speech bubbles (above everything) ─────
       for (const w of walks) {
         const agentDef = agents.find(a => a.id === w.id)
-        if (!agentDef) continue
         const col = AC[w.id] ?? '#888'
+        const [sx, sy] = iso(w.tx, w.ty)
+
+        // Name tag (always visible, small)
+        const nameCapitalized = w.id.charAt(0).toUpperCase() + w.id.slice(1)
+        ctx.font = 'bold 7px monospace'
+        const ntw = ctx.measureText(nameCapitalized).width
+        const ntx = sx - ntw / 2 - 3, nty = sy + TH - 40
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'
+        ctx.beginPath(); ctx.roundRect(ntx, nty, ntw + 6, 10, 2); ctx.fill()
+        ctx.fillStyle = col
+        ctx.fillText(nameCapitalized, ntx + 3, nty + 8)
+
+        // Speech bubble (only for active or talkTimer)
+        if (!agentDef) continue
         const isActive = agentDef.status === 'working' || agentDef.status === 'thinking'
         if (!isActive && w.talkTimer > 320) continue
 
-        const [sx, sy] = iso(w.tx, w.ty)
         const sig = signals.find(s => s.agentId === w.id)
-        let txt = isActive && sig ? sig.message : agentDef.role
+        const txt = isActive && sig ? sig.message : agentDef.role
         dBubble(ctx, sx, sy + TH, txt, col, isActive)
       }
 
