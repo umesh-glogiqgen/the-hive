@@ -67,21 +67,22 @@ type RoomId = keyof typeof ROOMS
 // ── Agents ────────────────────────────────────────────────────────────
 const TEAM_AGENTS: Record<RoomId, string[]> = {
   content:  ['pixel','quill','buzz','canvas','radar','showcase'],
-  dev:      ['minion','lint','xalt','probe','spark','flux'],
+  dev:      ['minion','lint','xalt','probe','spark','flux','cipher'],
   research: ['scout','sage','nexus'],
-  business: ['forge','ledger','hunter'],
-  growth:   ['pulse','orbit','vibe'],
-  intel:    ['phantom','echo'],
+  business: ['forge','ledger','hunter','aide'],
+  growth:   ['pulse','orbit','vibe','reel','rank'],
+  intel:    ['phantom','echo','rival','oracle','herald'],
   ops:      ['hivemind','sentinel','tempo'],
 }
 const AC: Record<string, string> = {
   pixel:'#ec4899', quill:'#3b82f6', buzz:'#f59e0b', canvas:'#06b6d4', radar:'#84cc16', showcase:'#f472b6',
   minion:'#facc15', lint:'#ef4444', xalt:'#f97316', probe:'#8b5cf6', spark:'#fbbf24', flux:'#06d6a0',
+  cipher:'#34d399',
   scout:'#22c55e', sage:'#a855f7', nexus:'#14b8a6',
-  forge:'#f97316', ledger:'#10b981', hunter:'#e879f9',
+  forge:'#f97316', ledger:'#10b981', hunter:'#e879f9', aide:'#93c5fd',
   hivemind:'#e2e8f0', sentinel:'#6366f1', tempo:'#38bdf8',
-  pulse:'#f43f5e', orbit:'#0ea5e9', vibe:'#a78bfa',
-  phantom:'#94a3b8', echo:'#22d3ee',
+  pulse:'#f43f5e', orbit:'#0ea5e9', vibe:'#a78bfa', reel:'#fb923c', rank:'#4ade80',
+  phantom:'#94a3b8', echo:'#22d3ee', rival:'#f87171', oracle:'#c084fc', herald:'#fbbf24',
 }
 
 // Agent color index (for unique hair/skin per character)

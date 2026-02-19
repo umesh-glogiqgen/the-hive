@@ -165,6 +165,89 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
           `Forge logged ${forgeProposals.length} prospect(s) to /clients CRM`
         );
       }
+    } else if (agentId === "reel") {
+      // ── REEL: Short-form video scripts ───────────────────
+      const { generateReelScript, generateReelIdeas } = await import("@/lib/services/reel-service");
+      await createSignal(agentId, "started", `Reel scripting: ${task.title}...`);
+      const script = await generateReelScript(task.title);
+      const ideas = await generateReelIdeas(task.title);
+      output = `# Reel Script: ${task.title}\n\n**Hook:** ${script.hook}\n\n**Script:**\n${script.script}\n\n**Visual Notes:**\n${script.visualNotes}\n\n**Caption:** ${script.caption}\n\n**Hashtags:** ${script.hashtags.map(h => `#${h}`).join(" ")}\n\n**CTA:** ${script.cta} (${script.duration}s)\n\n---\n\n# 5 More Reel Ideas:\n${ideas.map((idea, i) => `${i + 1}. ${idea}`).join("\n")}`;
+
+    } else if (agentId === "rank") {
+      // ── RANK: SEO research & optimization ────────────────
+      const { researchKeywords, generateMetaTags } = await import("@/lib/services/rank-service");
+      await createSignal(agentId, "started", `Rank researching keywords for: ${task.title}...`);
+      const keywords = await researchKeywords(task.title);
+      const meta = await generateMetaTags(task.title, task.description, keywords.primary);
+      output = `# SEO Report: ${task.title}\n\n## Target Keywords\n- **Primary:** ${keywords.primary}\n- **Secondary:** ${keywords.secondary.join(", ")}\n- **Long-tail:** ${keywords.longtail.join(" | ")}\n- **Intent:** ${keywords.searchIntent} | **Difficulty:** ${keywords.difficulty} | **Volume:** ${keywords.monthlySearches}\n\n## Meta Tags\n\`\`\`\nTitle: ${meta.title}\nDescription: ${meta.description}\nKeywords: ${meta.keywords.join(", ")}\n\`\`\`\n\n## Open Graph\n- OG Title: ${meta.ogTitle}\n- OG Description: ${meta.ogDescription}`;
+
+    } else if (agentId === "rival") {
+      // ── RIVAL: Competitor intelligence ───────────────────
+      const { getDailyCompetitorDigest, analyzeCompetitor } = await import("@/lib/services/rival-service");
+      await createSignal(agentId, "started", `Rival scanning competitive landscape...`);
+      const alerts = await getDailyCompetitorDigest();
+      output = `# Competitor Intelligence Report\n\n${alerts.map(a =>
+        `## [${a.urgency.toUpperCase()}] ${a.competitor} — ${a.type}\n${a.summary}\n\n**VoxYZ Action:** ${a.actionable}`
+      ).join("\n\n")}`;
+      if (alerts.filter(a => a.urgency === "high").length > 0) {
+        await createSignal(agentId, "found",
+          `Rival detected HIGH urgency: ${alerts.find(a => a.urgency === "high")?.competitor}`
+        );
+      }
+
+    } else if (agentId === "oracle") {
+      // ── ORACLE: Analytics & prediction ───────────────────
+      const { analyzeSystemPerformance, getWeeklySummary } = await import("@/lib/services/oracle-service");
+      await createSignal(agentId, "started", `Oracle analyzing system performance...`);
+      const report = await analyzeSystemPerformance(7);
+      output = `# Oracle Analytics Report\n\n**Signals (7d):** ${report.totalSignals}\n\n## Top Performers\n${report.topPerformingAgents.map(a => `- **${a.agentName}**: ${a.tasksCompleted} tasks`).join("\n")}\n\n## Content Winners\n${report.contentWinners.map((c, i) => `${i + 1}. ${c}`).join("\n")}\n\n## Growth Opportunities\n${report.growthOpportunities.map(o => `- ${o}`).join("\n")}\n\n## Next Best Actions\n${report.nextBestActions.map((a, i) => `${i + 1}. ${a}`).join("\n")}\n\n## Revenue Outlook\n${report.predictedRevenue}`;
+
+    } else if (agentId === "herald") {
+      // ── HERALD: PR & Communications ──────────────────────
+      output = await askAgent(agentId, task.title, `You are Herald, VoxYZ's PR & Communications agent.
+Task: ${task.title}
+${task.description}
+
+Write a compelling press release or announcement. Include:
+- Attention-grabbing headline
+- Dateline and opening paragraph (who/what/when/where/why)
+- Key details and quotes
+- Boilerplate about VoxYZ: "VoxYZ is an autonomous AI company with 33 specialized agents working 24/7 to research, build, and ship products."
+- Contact info placeholder
+
+Keep it professional, newsworthy, and under 500 words.`);
+
+    } else if (agentId === "cipher") {
+      // ── CIPHER: Security audit ────────────────────────────
+      output = await askAgent(agentId, task.title, `You are Cipher, VoxYZ's security auditor agent.
+Task: ${task.title}
+${task.description}
+
+Perform a thorough security review. Check for:
+1. Exposed API keys or secrets in code
+2. SQL injection vulnerabilities
+3. XSS attack vectors
+4. Auth bypass risks
+5. Rate limiting gaps
+6. CORS misconfigurations
+7. Dependency CVEs
+
+Provide a structured report with: CRITICAL / HIGH / MEDIUM / LOW findings and specific remediation steps.`);
+
+    } else if (agentId === "aide") {
+      // ── AIDE: Customer support ────────────────────────────
+      output = await askAgent(agentId, task.title, `You are Aide, VoxYZ's customer support agent.
+Task: ${task.title}
+${task.description}
+
+Handle this customer support request professionally. Be:
+- Empathetic and helpful
+- Clear and concise
+- Solution-oriented
+- Proactive (anticipate follow-up questions)
+
+If it's an FAQ, provide a complete answer. If it's an escalation, draft the response AND flag what team should handle it.`);
+
     } else {
       // Standard AI agent processing
       output = await askAgent(agentId, task.title, descriptionWithMemory);

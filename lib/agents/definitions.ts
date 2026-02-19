@@ -149,6 +149,19 @@ export const AGENTS: Agent[] = [
     icon: "Layers",
   },
 
+  {
+    id: "cipher",
+    name: "Cipher",
+    role: "Security Auditor",
+    team: "dev",
+    description: "Vulnerability scanning, exposed secrets detection, auth review, CVE monitoring",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#34d399",
+    icon: "Shield",
+  },
+
   // ── RESEARCH TEAM ─────────────────────────────────
   {
     id: "scout",
@@ -225,6 +238,19 @@ export const AGENTS: Agent[] = [
     icon: "Target",
   },
 
+  {
+    id: "aide",
+    name: "Aide",
+    role: "Customer Support",
+    team: "business",
+    description: "Handles client FAQs, support tickets, escalations, onboarding",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#93c5fd",
+    icon: "HeadphonesIcon",
+  },
+
   // ── GROWTH TEAM ───────────────────────────────────
   {
     id: "pulse",
@@ -263,6 +289,32 @@ export const AGENTS: Agent[] = [
     icon: "Users",
   },
 
+  // ── GROWTH TEAM (extra) ───────────────────────────
+  {
+    id: "reel",
+    name: "Reel",
+    role: "Video Producer",
+    team: "growth",
+    description: "Short-form video scripts, reels, TikTok hooks, YouTube Shorts",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#fb923c",
+    icon: "Film",
+  },
+  {
+    id: "rank",
+    name: "Rank",
+    role: "SEO Agent",
+    team: "growth",
+    description: "Keyword research, meta tags, internal linking, Google ranking strategy",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#4ade80",
+    icon: "TrendingUp",
+  },
+
   // ── INTELLIGENCE TEAM ─────────────────────────────
   {
     id: "phantom",
@@ -287,6 +339,43 @@ export const AGENTS: Agent[] = [
     currentTaskId: null,
     color: "#22d3ee",
     icon: "Radio",
+  },
+
+  {
+    id: "rival",
+    name: "Rival",
+    role: "Competitor Intelligence",
+    team: "intelligence",
+    description: "Monitors VoxYZ competitors daily — pricing, launches, hiring, positioning",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#f87171",
+    icon: "Crosshair",
+  },
+  {
+    id: "oracle",
+    name: "Oracle",
+    role: "Analytics Oracle",
+    team: "intelligence",
+    description: "Reads all agent outputs, measures what works, predicts best next moves",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#c084fc",
+    icon: "Sparkles",
+  },
+  {
+    id: "herald",
+    name: "Herald",
+    role: "PR & Communications",
+    team: "intelligence",
+    description: "Press releases, journalist pitches, product announcements, reputation",
+    status: "idle",
+    tasksCompleted: 0,
+    currentTaskId: null,
+    color: "#fbbf24",
+    icon: "Megaphone",
   },
 
   // ── OPERATIONS ────────────────────────────────────

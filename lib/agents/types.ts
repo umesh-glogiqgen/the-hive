@@ -6,9 +6,13 @@ export type AgentId =
   | "forge" | "ledger" | "hunter"
   | "hivemind" | "sentinel" | "tempo"
   // Growth Team
-  | "pulse" | "orbit" | "vibe"
+  | "pulse" | "orbit" | "vibe" | "reel" | "rank"
   // Intelligence Team
-  | "phantom" | "echo";
+  | "phantom" | "echo" | "rival" | "oracle" | "herald"
+  // Dev Team (extra)
+  | "cipher"
+  // Business Team (extra)
+  | "aide";
 
 export type AgentTeam = "content" | "dev" | "research" | "business" | "ops" | "growth" | "intelligence";
 
