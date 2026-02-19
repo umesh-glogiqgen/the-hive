@@ -92,22 +92,88 @@ export async function sendAlert(message: string): Promise<void> {
   } catch { /* silent — alerts should never crash agents */ }
 }
 
-// ── Bluesky ───────────────────────────────────────────────────────────
+// ── Bluesky — direct AT Protocol (bypasses crosspost library bugs) ────
 
 export async function postToBluesky(text: string, imageUrl?: string): Promise<PostResult> {
   const identifier = process.env.BLUESKY_HANDLE;
-  const password = process.env.BLUESKY_APP_PASSWORD;
+  const password   = process.env.BLUESKY_APP_PASSWORD;
 
   if (!identifier || !password) {
     return { platform: "bluesky", success: false, draft: true, error: "Bluesky not configured" };
   }
 
-  // Derive PDS host from handle (default: bsky.social for most users)
-  const host = identifier.includes(".") && !identifier.endsWith(".bsky.social")
-    ? identifier.split(".").slice(1).join(".")
-    : "bsky.social";
+  const PDS = "https://bsky.social";
 
-  return postWith("bluesky", new BlueskyStrategy({ identifier, password, host }), text.slice(0, 300), imageUrl);
+  try {
+    // Step 1: Create session (get auth token)
+    const sessionRes = await fetch(`${PDS}/xrpc/com.atproto.server.createSession`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password }),
+    });
+    if (!sessionRes.ok) {
+      const err = await sessionRes.text();
+      return { platform: "bluesky", success: false, error: `Auth failed: ${err.slice(0, 100)}` };
+    }
+    const { accessJwt, did } = await sessionRes.json();
+
+    // Step 2: Upload image blob if provided
+    let embed: Record<string, unknown> | undefined;
+    if (imageUrl) {
+      try {
+        const imgRes  = await fetch(imageUrl, { signal: AbortSignal.timeout(10000) });
+        const imgBuf  = await imgRes.arrayBuffer();
+        const imgCT   = imgRes.headers.get("content-type") || "image/jpeg";
+        const blobRes = await fetch(`${PDS}/xrpc/com.atproto.repo.uploadBlob`, {
+          method: "POST",
+          headers: { "Content-Type": imgCT, Authorization: `Bearer ${accessJwt}` },
+          body: imgBuf,
+        });
+        if (blobRes.ok) {
+          const { blob } = await blobRes.json();
+          embed = {
+            $type: "app.bsky.embed.images",
+            images: [{ image: blob, alt: text.slice(0, 100) }],
+          };
+        }
+      } catch { /* image upload optional — post without it */ }
+    }
+
+    // Step 3: Create post record
+    const record: Record<string, unknown> = {
+      $type:     "app.bsky.feed.post",
+      text:      text.slice(0, 300),
+      createdAt: new Date().toISOString(),
+      langs:     ["en"],
+    };
+    if (embed) record.embed = embed;
+
+    const postRes = await fetch(`${PDS}/xrpc/com.atproto.repo.createRecord`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessJwt}` },
+      body: JSON.stringify({
+        repo:       did,
+        collection: "app.bsky.feed.post",
+        record,
+      }),
+    });
+
+    if (!postRes.ok) {
+      const err = await postRes.text();
+      return { platform: "bluesky", success: false, error: `Post failed: ${err.slice(0, 100)}` };
+    }
+
+    const { uri } = await postRes.json();
+    const rkey    = uri?.split("/").pop() ?? "";
+    const handle  = identifier.replace("@", "");
+    return {
+      platform: "bluesky",
+      success:  true,
+      postUrl:  `https://bsky.app/profile/${handle}/post/${rkey}`,
+    };
+  } catch (e) {
+    return { platform: "bluesky", success: false, error: String(e) };
+  }
 }
 
 // ── Twitter/X ─────────────────────────────────────────────────────────
