@@ -3,7 +3,7 @@
 /**
  * /portal — Client Portal
  *
- * Public-facing portal where VoxYZ clients:
+ * Public-facing portal where The Hive clients:
  * - Log in with their unique access token
  * - View their project status and deliverables
  * - See agent-generated outputs (articles, images, reports)
@@ -199,7 +199,7 @@ export default function ClientPortalPage() {
             <div className="inline-flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-xl">🐝</div>
               <div>
-                <div className="text-white font-bold text-xl tracking-tight">VoxYZ</div>
+                <div className="text-white font-bold text-xl tracking-tight">The Hive</div>
                 <div className="text-slate-400 text-xs">Client Portal</div>
               </div>
             </div>
@@ -239,7 +239,7 @@ export default function ClientPortalPage() {
 
             <p className="text-slate-500 text-xs text-center mt-4">
               Token sent to your email when you became a client.<br />
-              Questions? Reach us at <span className="text-slate-300">hello@voxyz.space</span>
+              Questions? Reach us at <span className="text-slate-300">{process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@thehive.ai"}</span>
             </p>
           </div>
 
@@ -275,7 +275,7 @@ export default function ClientPortalPage() {
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-base">🐝</div>
             <div>
-              <div className="text-white font-semibold text-sm">VoxYZ Portal</div>
+              <div className="text-white font-semibold text-sm">The Hive Portal</div>
               <div className="text-slate-400 text-xs">{client.company || client.name}</div>
             </div>
           </div>
@@ -552,7 +552,7 @@ export default function ClientPortalPage() {
 
             <div className="bg-white/[0.03] border border-white/8 rounded-xl p-5 text-center">
               <p className="text-slate-400 text-sm">Questions about billing?</p>
-              <a href="mailto:hello@voxyz.space" className="text-yellow-400 hover:text-yellow-300 text-sm transition-colors">hello@voxyz.space</a>
+              <a href={`mailto:${process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@thehive.ai"}`} className="text-yellow-400 hover:text-yellow-300 text-sm transition-colors">{process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@thehive.ai"}</a>
             </div>
           </div>
         )}

@@ -24,8 +24,8 @@ export interface ProposalEmail {
   yourName?: string;    // Defaults to "The Hive Team"
 }
 
-const FROM_EMAIL = process.env.EMAIL_FROM || "hello@voxyz.space";
-const FROM_NAME  = process.env.EMAIL_FROM_NAME || "The Hive — VoxYZ";
+const FROM_EMAIL = process.env.EMAIL_FROM || "hello@thehive.ai";
+const FROM_NAME  = process.env.EMAIL_FROM_NAME || "Kevin @ The Hive";
 
 // ── Core send via Resend API ─────────────────────────────────────────────────
 async function sendViaResend(to: string, subject: string, html: string): Promise<EmailResult> {
@@ -44,6 +44,7 @@ async function sendViaResend(to: string, subject: string, html: string): Promise
       body: JSON.stringify({
         from: `${FROM_NAME} <${FROM_EMAIL}>`,
         to: [to],
+        reply_to: process.env.FOUNDER_EMAIL || "klenin795@gmail.com",
         subject,
         html,
       }),
@@ -107,8 +108,9 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
 
 // ── Send a proposal email ─────────────────────────────────────────────────────
 export async function sendProposalEmail(proposal: ProposalEmail): Promise<EmailResult> {
-  const subject = `Re: ${proposal.jobTitle} — Proposal from VoxYZ`;
+  const subject = `Re: ${proposal.jobTitle} — Proposal from The Hive`;
   const senderName = proposal.yourName || "The Hive Team";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
 
   const html = `
 <!DOCTYPE html>
@@ -128,7 +130,7 @@ export async function sendProposalEmail(proposal: ProposalEmail): Promise<EmailR
 </head>
 <body>
   <div class="header">
-    <h1>🐝 VoxYZ — Proposal for ${proposal.jobTitle}</h1>
+    <h1>🐝 The Hive — Proposal for ${proposal.jobTitle}</h1>
     <p>Submitted by ${senderName} · Via ${proposal.platform} <span class="badge">AI-Drafted</span></p>
   </div>
 
@@ -141,11 +143,11 @@ export async function sendProposalEmail(proposal: ProposalEmail): Promise<EmailR
   <div>
     <p><strong>Budget Range:</strong> ${proposal.budget}</p>
     <p><strong>Availability:</strong> Ready to start immediately</p>
-    <p><strong>Portfolio:</strong> <a href="https://voxyz.space">voxyz.space</a></p>
+    <p><strong>Portfolio:</strong> <a href="${appUrl}/hire">${appUrl}/hire</a></p>
   </div>
 
   <div class="footer">
-    <p>VoxYZ · AI-powered development agency · <a href="https://voxyz.space">voxyz.space</a></p>
+    <p>The Hive · AI-powered development agency · <a href="${appUrl}">${appUrl}</a></p>
     <p style="color: #999; font-size: 11px;">This proposal was crafted by our AI agent team and reviewed for quality.</p>
   </div>
 </body>
@@ -161,8 +163,9 @@ export async function sendOnboardingEmail(
   accessToken: string,
   projectScope: string
 ): Promise<EmailResult> {
-  const subject = `Welcome to VoxYZ — Your AI agent team is ready, ${clientName.split(" ")[0]}!`;
-  const portalUrl = `${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/portal`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const subject = `Welcome to The Hive — Your AI agent team is ready, ${clientName.split(" ")[0]}!`;
+  const portalUrl = `${appUrl}/portal`;
 
   const html = `
 <!DOCTYPE html>
@@ -185,12 +188,12 @@ export async function sendOnboardingEmail(
 <body>
   <div class="hero">
     <div style="font-size: 40px; margin-bottom: 12px;">🐝</div>
-    <h1>Welcome to VoxYZ, ${clientName.split(" ")[0]}!</h1>
+    <h1>Welcome to The Hive, ${clientName.split(" ")[0]}!</h1>
     <p>Your autonomous AI agent team is now active and working on your project.</p>
   </div>
 
   <p>Hi ${clientName},</p>
-  <p>Thank you for choosing VoxYZ. Your project has been set up and 33 AI agents are ready to work for you 24/7.</p>
+  <p>Thank you for choosing The Hive. Your project has been set up and our AI agents are ready to work for you 24/7.</p>
 
   <h3>📋 Your Project Scope</h3>
   <p style="background: #f9f9f9; padding: 16px; border-radius: 8px;">${projectScope}</p>
@@ -221,8 +224,8 @@ export async function sendOnboardingEmail(
   </ol>
 
   <div class="footer">
-    <p>Questions? Reply to this email or reach us at <a href="mailto:hello@voxyz.space">hello@voxyz.space</a></p>
-    <p>VoxYZ · <a href="https://voxyz.space">voxyz.space</a></p>
+    <p>Questions? Reply to this email — we respond within 24h.</p>
+    <p>The Hive · <a href="${appUrl}">${appUrl}</a></p>
   </div>
 </body>
 </html>`;
@@ -241,7 +244,8 @@ export async function sendWeeklyReport(
     signalsProcessed: number;
   }
 ): Promise<EmailResult> {
-  const subject = `Weekly Progress Report — VoxYZ Agents (Week of ${new Date().toLocaleDateString()})`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const subject = `Weekly Progress Report — The Hive Agents (Week of ${new Date().toLocaleDateString()})`;
 
   const html = `
 <!DOCTYPE html>
@@ -280,10 +284,10 @@ export async function sendWeeklyReport(
     </div>
   </div>
 
-  <p>View all deliverables in your <a href="${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/portal">client portal</a>.</p>
+  <p>View all deliverables in your <a href="${appUrl}/portal">client portal</a>.</p>
 
   <div class="footer">
-    <p>VoxYZ · <a href="https://voxyz.space">voxyz.space</a></p>
+    <p>The Hive · <a href="${appUrl}">${appUrl}</a></p>
   </div>
 </body>
 </html>`;
@@ -293,7 +297,7 @@ export async function sendWeeklyReport(
 
 // ── Internal alert email (to you, the founder) ───────────────────────────────
 export async function sendFounderAlert(subject: string, body: string): Promise<EmailResult> {
-  const founderEmail = process.env.FOUNDER_EMAIL || process.env.EMAIL_FROM || "hello@voxyz.space";
+  const founderEmail = process.env.FOUNDER_EMAIL || process.env.EMAIL_FROM || "hello@thehive.ai";
   return sendEmail(founderEmail, `[HIVE ALERT] ${subject}`, `
     <div style="font-family: monospace; background: #0a0a0a; color: #00ff00; padding: 20px; border-radius: 8px;">
       <h2 style="color: #f59e0b;">🐝 Hive Alert</h2>

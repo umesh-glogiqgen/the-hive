@@ -346,7 +346,7 @@ export const AGENTS: Agent[] = [
     name: "Rival",
     role: "Competitor Intelligence",
     team: "intelligence",
-    description: "Monitors VoxYZ competitors daily — pricing, launches, hiring, positioning",
+    description: "Monitors The Hive's competitors daily — pricing, launches, hiring, positioning",
     status: "idle",
     tasksCompleted: 0,
     currentTaskId: null,

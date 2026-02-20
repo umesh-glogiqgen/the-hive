@@ -815,7 +815,7 @@ OUTPUT REQUIREMENTS - **COMPLETE HTML PAGE**:
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${solution}</title>
 
-  <!-- SEO Meta Tags (VoxYZ Quality) -->
+  <!-- SEO Meta Tags (The Hive Quality) -->
   <meta name="description" content="[Write compelling 150-char description]">
   <meta property="og:title" content="${solution}">
   <meta property="og:description" content="[Same description]">
@@ -842,7 +842,7 @@ OUTPUT REQUIREMENTS - **COMPLETE HTML PAGE**:
   </script>
 
   <style>
-    /* VoxYZ-style organic animations */
+    /* The Hive-style organic animations */
     @keyframes float {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-20px); }
@@ -877,7 +877,7 @@ OUTPUT REQUIREMENTS - **COMPLETE HTML PAGE**:
 </body>
 </html>
 
-**VoxYZ Quality Standards (MUST INCLUDE):**
+**The Hive Quality Standards (MUST INCLUDE):**
 1. ✅ Organic blob shapes on logo/images (rounded-blob class)
 2. ✅ Brutal shadows that enhance on hover (shadow-brutal → shadow-brutal-lg)
 3. ✅ Wavy underlines on links (wavy-underline class)

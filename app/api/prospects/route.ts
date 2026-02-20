@@ -51,24 +51,23 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const { action } = body;
 
-  // ── Trigger worldwide prospect hunt ──────────────────────────────────────
+  // ── Trigger worldwide prospect hunt (fires in background, responds instantly) ─
   if (action === "hunt") {
-    try {
-      await createTask(
-        "Find freelance clients worldwide — web dev, React, AI integration",
-        "Search Reddit r/forhire, Twitter, Google, ProductHunt, Upwork (as provider), Freelancer.com for businesses needing web development. Extract company names, contact info, budget. Save all to prospects table. Start outreach sequence for any with email addresses.",
-        "hunter",
-        10
-      );
-      await createSignal(
-        "hunter",
-        "started",
-        "Hunting for freelance clients worldwide — scanning Reddit, Twitter, Google, ProductHunt..."
-      );
-      return NextResponse.json({ success: true, message: "Hunt started — check /portal in 60 seconds" });
-    } catch (err) {
-      return NextResponse.json({ success: false, error: String(err) }, { status: 500 });
-    }
+    // Create task so Hunter shows as "working" in the dashboard
+    await createTask(
+      "Find freelance clients worldwide — web dev, React, AI integration",
+      "Search Reddit r/forhire, Twitter, Google, ProductHunt, Upwork, Freelancer.com for businesses needing web development. Extract company names, contact info, budget. Save to prospects table.",
+      "hunter",
+      10
+    );
+    await createSignal(
+      "hunter",
+      "started",
+      "Hunting for freelance clients worldwide — scanning Reddit, Twitter, Google, ProductHunt..."
+    );
+    // Fire and forget — don't await, so the button responds in < 1s
+    findProspectsWorldwide().catch(console.error);
+    return NextResponse.json({ success: true, message: "Hunt started — prospects will appear in ~20 seconds" });
   }
 
   // ── Start cold email sequence for a prospect ──────────────────────────────

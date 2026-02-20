@@ -19,7 +19,7 @@ export default function HomeV2() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-slate-900/80 backdrop-blur-lg border-b border-white/10">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {/* Logo with organic blob shape (VoxYZ style) */}
+            {/* Logo with organic blob shape (The Hive style) */}
             <div
               className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-2xl shadow-[4px_4px_0px_0px_#1e293b] hover:shadow-[6px_6px_0px_0px_#1e293b] transition-all hover:rotate-3"
               style={{ borderRadius: '60% 40% 30% 70% / 60% 30% 70% 40%' }}
@@ -64,7 +64,7 @@ export default function HomeV2() {
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
                 Actually Makes Money
               </span>
-              {/* Wavy underline (VoxYZ style) */}
+              {/* Wavy underline (The Hive style) */}
               <svg
                 className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-96 h-4 text-blue-400"
                 viewBox="0 0 200 10"

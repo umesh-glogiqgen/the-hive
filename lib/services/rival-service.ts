@@ -17,14 +17,14 @@ export interface CompetitorProfile {
   recentLaunches: string[];
   weaknesses: string[];
   strengths: string[];
-  opportunities: string[];  // How VoxYZ can exploit their weaknesses
+  opportunities: string[];  // How The Hive can exploit their weaknesses
 }
 
 export interface CompetitorAlert {
   competitor: string;
   type: "launch" | "pricing" | "hiring" | "partnership" | "pivot" | "marketing";
   summary: string;
-  actionable: string;  // What VoxYZ should do in response
+  actionable: string;  // What The Hive should do in response
   urgency: "low" | "medium" | "high";
 }
 
@@ -42,12 +42,12 @@ export const COMPETITORS = [
  * Analyze a competitor and generate intelligence report
  */
 export async function analyzeCompetitor(competitorName: string, context: string = ""): Promise<CompetitorProfile> {
-  const prompt = `You are Rival, a competitive intelligence analyst for VoxYZ — an autonomous AI agent company.
+  const prompt = `You are Rival, a competitive intelligence analyst for The Hive — an autonomous AI agent company.
 
 Analyze competitor: "${competitorName}"
 ${context ? `Context: ${context}` : ""}
 
-VoxYZ's advantages: 33 autonomous agents, free AI stack (Groq+Pollinations), near-zero cost, full business pipeline.
+The Hive's advantages: 33 autonomous agents, free AI stack (Groq+Pollinations), near-zero cost, full business pipeline.
 
 Return ONLY this JSON:
 {
@@ -58,7 +58,7 @@ Return ONLY this JSON:
   "recentLaunches": ["feature/product 1", "feature/product 2"],
   "weaknesses": ["weakness 1", "weakness 2", "weakness 3"],
   "strengths": ["strength 1", "strength 2"],
-  "opportunities": ["how VoxYZ can win 1", "how VoxYZ can win 2", "how VoxYZ can win 3"]
+  "opportunities": ["how The Hive can win 1", "how The Hive can win 2", "how The Hive can win 3"]
 }`;
 
   try {
@@ -76,7 +76,7 @@ Return ONLY this JSON:
     weaknesses: ["High pricing", "Complex setup", "Limited agents"],
     strengths: ["Brand recognition", "Large user base"],
     opportunities: [
-      "VoxYZ offers free tier with Groq/Pollinations — undercut their pricing",
+      "The Hive offers free tier with Groq/Pollinations — undercut their pricing",
       "33 specialized agents vs their generic approach — emphasize specialization",
       "Full business pipeline (revenue tracking, job hunting) they don't have",
     ],
@@ -87,11 +87,11 @@ Return ONLY this JSON:
  * Generate daily competitive intel digest
  */
 export async function getDailyCompetitorDigest(): Promise<CompetitorAlert[]> {
-  const prompt = `You are Rival, monitoring the AI agent and automation market for VoxYZ.
+  const prompt = `You are Rival, monitoring the AI agent and automation market for The Hive.
 
 Generate 3 realistic competitive intelligence alerts about the current AI agent market (AutoGPT, CrewAI, AgentGPT, Make, Zapier AI).
 
-For each alert, explain what VoxYZ should do in response.
+For each alert, explain what The Hive should do in response.
 
 Return ONLY this JSON array:
 [
@@ -99,7 +99,7 @@ Return ONLY this JSON array:
     "competitor": "CompetitorName",
     "type": "launch",
     "summary": "what happened (1-2 sentences)",
-    "actionable": "what VoxYZ should do NOW (1 sentence)",
+    "actionable": "what The Hive should do NOW (1 sentence)",
     "urgency": "medium"
   }
 ]`;
@@ -115,14 +115,14 @@ Return ONLY this JSON array:
       competitor: "CrewAI",
       type: "launch",
       summary: "CrewAI released a new visual workflow builder. Lowers barrier for non-technical users.",
-      actionable: "Publish a comparison post: 'VoxYZ vs CrewAI — why 33 specialized agents beat visual workflows'",
+      actionable: "Publish a comparison post: 'The Hive vs CrewAI — why 33 specialized agents beat visual workflows'",
       urgency: "medium",
     },
     {
       competitor: "AutoGPT",
       type: "pricing",
       summary: "AutoGPT raised cloud pricing 40%. Users complaining on Reddit and X.",
-      actionable: "Run a campaign: 'Switch from AutoGPT — VoxYZ is free forever with Groq'. Target their unhappy users.",
+      actionable: "Run a campaign: 'Switch from AutoGPT — The Hive is free forever with Groq'. Target their unhappy users.",
       urgency: "high",
     },
     {
@@ -139,11 +139,11 @@ Return ONLY this JSON array:
  * Generate positioning counter-strategy
  */
 export async function generateCounterStrategy(competitorAction: string): Promise<string> {
-  const prompt = `You are Rival, strategic advisor to VoxYZ (autonomous AI agent company with 33 agents).
+  const prompt = `You are Rival, strategic advisor to The Hive (autonomous AI agent company with 33 agents).
 
 A competitor just did this: "${competitorAction}"
 
-Write a sharp, actionable counter-strategy (3-5 bullet points) VoxYZ should execute immediately to maintain competitive advantage. Be specific and tactical.`;
+Write a sharp, actionable counter-strategy (3-5 bullet points) The Hive should execute immediately to maintain competitive advantage. Be specific and tactical.`;
 
   return await askAgent("rival", competitorAction, prompt);
 }

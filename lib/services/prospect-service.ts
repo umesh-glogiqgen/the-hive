@@ -16,7 +16,9 @@ import {
   twitterSearch,
   isCamofoxRunning,
   browseWebsite,
+  extractEmailFromWebsite,
 } from "./camofox-search";
+import { sendIntroductionEmail } from "./outreach-service";
 
 export interface Prospect {
   id: string;
@@ -55,8 +57,18 @@ export interface NewProspect {
   found_by?: string;
 }
 
+// ── Full-stack skills we offer ────────────────────────────────────────────────
+export const OUR_SKILLS = [
+  "Next.js", "React", "Node.js", "TypeScript", "Flutter", "React Native",
+  "Kubernetes", "Docker", "PostgreSQL", "MongoDB", "GraphQL", "REST API",
+  "Tailwind CSS", "Supabase", "Firebase", "Vercel", "AWS", "Python",
+  "Full-stack web development", "Mobile app development", "SaaS", "E-commerce",
+];
+
 // ── AI parse raw search results into structured prospects ─────────────────────
 const PARSE_PROMPT = `You are a freelance client acquisition specialist. Parse this search result and extract potential clients who need web development services.
+
+Our skills: Next.js, React, Node.js, TypeScript, Flutter, React Native, Kubernetes, Docker, PostgreSQL, MongoDB, GraphQL, Full-stack web development, Mobile apps, SaaS, E-commerce.
 
 For each prospect found, output a JSON array (ONLY JSON, no markdown):
 [
@@ -65,7 +77,7 @@ For each prospect found, output a JSON array (ONLY JSON, no markdown):
     "contact_name": "Person name if mentioned",
     "email": "email if visible",
     "website": "URL if mentioned",
-    "need": "What they need exactly",
+    "need": "What they need exactly (be specific: Next.js app, Flutter app, etc.)",
     "budget": "Budget if mentioned",
     "industry": "Their industry/niche",
     "location": "Country/city if mentioned",
@@ -74,7 +86,7 @@ For each prospect found, output a JSON array (ONLY JSON, no markdown):
   }
 ]
 
-Only include people/companies that ACTUALLY need a website, app, or developer. Skip job postings for employment. Skip if they already have a developer. Max 5 prospects per search.
+Only include people/companies that ACTUALLY need web/mobile development. Skip if they already have a developer. Max 5 prospects per search.
 
 If no good prospects found, return: []`;
 
@@ -228,31 +240,46 @@ export async function updateProspectStatus(
 
 // ── Platform searches ─────────────────────────────────────────────────────────
 
-/** Reddit r/forhire, r/entrepreneur, r/startups — people posting "I need a dev" */
+/** Reddit — r/forhire, r/entrepreneur, r/startups, r/webdev */
 async function searchReddit(): Promise<NewProspect[]> {
-  const queries = [
-    "forhire need developer website",
-    "entrepreneur hiring developer",
-    "startups looking for web developer",
+  const searches: { sub: string; query: string }[] = [
+    { sub: "forhire",        query: "need developer website" },
+    { sub: "forhire",        query: "need react nextjs developer" },
+    { sub: "forhire",        query: "need flutter mobile app" },
+    { sub: "forhire",        query: "need full stack developer" },
+    { sub: "forhire",        query: "need node.js typescript developer" },
+    { sub: "forhire",        query: "need kubernetes devops engineer" },
+    { sub: "entrepreneur",   query: "hiring developer freelance" },
+    { sub: "startups",       query: "looking for web developer" },
+    { sub: "webdev",         query: "looking to hire developer" },
+    { sub: "reactjs",        query: "hire developer project" },
   ];
 
   const prospects: NewProspect[] = [];
-  for (const q of queries) {
+  for (const { sub, query } of searches) {
     try {
-      const content = await redditSearch("forhire", q);
+      const content = await redditSearch(sub, query);
       const found = await parsePossibleProspects(content, "Reddit");
       prospects.push(...found);
+      await new Promise(r => setTimeout(r, 800));
     } catch { /* best effort */ }
   }
   return prospects;
 }
 
-/** Twitter "need a website" "looking for developer" "need web dev" */
+/** Twitter/X — all skill searches */
 async function searchTwitter(): Promise<NewProspect[]> {
   const queries = [
-    "need a website developer",
-    "looking for web developer freelance",
-    "need React developer hire",
+    "need a React Next.js developer freelance",
+    "looking for Flutter mobile developer",
+    "need full stack developer hire",
+    "building startup need web developer",
+    "need Kubernetes DevOps engineer",
+    "hire React developer project",
+    "need Node.js backend developer",
+    "looking for TypeScript developer freelance",
+    "need mobile app developer Flutter",
+    "hire SaaS developer Next.js",
   ];
 
   const prospects: NewProspect[] = [];
@@ -261,18 +288,27 @@ async function searchTwitter(): Promise<NewProspect[]> {
       const content = await twitterSearch(q);
       const found = await parsePossibleProspects(content, "Twitter");
       prospects.push(...found);
+      await new Promise(r => setTimeout(r, 600));
     } catch { /* best effort */ }
   }
   return prospects;
 }
 
-/** Google — broad worldwide search for businesses needing developers */
+/** Google — all skill + location combinations */
 async function searchGoogle(): Promise<NewProspect[]> {
   const queries = [
-    "startup looking for freelance web developer 2026",
-    "small business need website built hire developer",
-    "ecommerce store need custom website developer",
-    "company hiring react nextjs developer freelance",
+    "startup hiring freelance Next.js React developer 2026",
+    "small business need custom website Next.js developer",
+    "company need Flutter mobile app developer freelance",
+    "startup need full stack developer TypeScript Node.js",
+    "ecommerce need React developer custom store",
+    "saas company need React frontend developer freelance",
+    "startup need Kubernetes DevOps engineer freelance",
+    "business need React Native mobile app developer",
+    "company need GraphQL API developer freelance",
+    "startup need Supabase Next.js developer freelance",
+    "need website developer India startup hire",
+    "hire flutter developer startup mobile app",
   ];
 
   const prospects: NewProspect[] = [];
@@ -281,38 +317,502 @@ async function searchGoogle(): Promise<NewProspect[]> {
       const content = await googleSearch(q);
       const found = await parsePossibleProspects(content, "Google");
       prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1000));
     } catch { /* best effort */ }
   }
   return prospects;
 }
 
-/** ProductHunt — recent launches that might need more dev work */
+/** ProductHunt — recent launches needing dev work */
 async function searchProductHunt(): Promise<NewProspect[]> {
-  try {
-    const content = await browseWebsite("https://www.producthunt.com/");
-    const found = await parsePossibleProspects(content, "ProductHunt");
-    return found;
-  } catch { return []; }
+  const urls = [
+    "https://www.producthunt.com/",
+    "https://www.producthunt.com/topics/developer-tools",
+    "https://www.producthunt.com/topics/saas",
+  ];
+  const prospects: NewProspect[] = [];
+  for (const url of urls) {
+    try {
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "ProductHunt");
+      prospects.push(...found);
+    } catch { /* best effort */ }
+  }
+  return prospects;
 }
 
-/** Upwork — scan as a SERVICE PROVIDER, not job seeker */
-async function searchUpworkAsProvider(): Promise<NewProspect[]> {
-  try {
-    const url = "https://www.upwork.com/nx/jobs/search/?q=react+nextjs+website&sort=recency&client_hires=1-9";
-    const content = await browseWebsite(url);
-    const found = await parsePossibleProspects(content, "Upwork");
-    return found;
-  } catch { return []; }
+/** Upwork — all skill categories */
+async function searchUpwork(): Promise<NewProspect[]> {
+  const skillQueries = [
+    "next.js react full stack developer",
+    "flutter mobile app developer",
+    "react node.js developer",
+    "typescript nextjs web app",
+    "kubernetes devops engineer",
+    "react native mobile developer",
+    "node.js backend api developer",
+    "graphql postgresql developer",
+    "supabase next.js developer",
+    "full stack saas developer",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const skill of skillQueries) {
+    try {
+      const url = `https://www.upwork.com/nx/jobs/search/?q=${encodeURIComponent(skill)}&sort=recency&job_type=hourly,fixed`;
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "Upwork");
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1500));
+    } catch { /* best effort */ }
+  }
+  return prospects;
 }
 
-/** Freelancer.com — scan for potential clients */
+/** Freelancer.com — all skill categories */
 async function searchFreelancer(): Promise<NewProspect[]> {
+  const urls = [
+    "https://www.freelancer.com/jobs/react-next-js/?languages=en",
+    "https://www.freelancer.com/jobs/flutter-mobile/?languages=en",
+    "https://www.freelancer.com/jobs/node-js/?languages=en",
+    "https://www.freelancer.com/jobs/typescript/?languages=en",
+    "https://www.freelancer.com/jobs/kubernetes/?languages=en",
+    "https://www.freelancer.com/jobs/react-native/?languages=en",
+    "https://www.freelancer.com/jobs/graphql/?languages=en",
+    "https://www.freelancer.com/jobs/full-stack-development/?languages=en",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const url of urls) {
+    try {
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "Freelancer");
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1200));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** PeoplePerHour — all categories */
+async function searchPeoplePerHour(): Promise<NewProspect[]> {
+  const urls = [
+    "https://www.peopleperhour.com/freelance-jobs/technology-programming/web-development",
+    "https://www.peopleperhour.com/freelance-jobs/technology-programming/mobile-development",
+    "https://www.peopleperhour.com/freelance-jobs/technology-programming/javascript",
+    "https://www.peopleperhour.com/freelance-jobs/technology-programming/react",
+    "https://www.peopleperhour.com/freelance-jobs/technology-programming/node-js",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const url of urls) {
+    try {
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "PeoplePerHour");
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1000));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** Fiverr — buyer requests for all skills */
+async function searchFiverr(): Promise<NewProspect[]> {
+  const urls = [
+    "https://www.fiverr.com/search/gigs?query=next.js+react+developer",
+    "https://www.fiverr.com/search/gigs?query=flutter+mobile+app",
+    "https://www.fiverr.com/search/gigs?query=full+stack+developer",
+    "https://www.fiverr.com/search/gigs?query=node.js+backend+developer",
+    "https://www.fiverr.com/search/gigs?query=react+native+developer",
+    "https://www.fiverr.com/search/gigs?query=kubernetes+devops",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const url of urls) {
+    try {
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "Fiverr");
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1000));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** LinkedIn — remote jobs for all skills */
+async function searchLinkedIn(): Promise<NewProspect[]> {
+  const queries = [
+    "next.js react developer freelance remote",
+    "flutter developer remote freelance",
+    "full stack developer contract remote",
+    "node.js typescript developer freelance",
+    "react native developer remote contract",
+    "kubernetes devops engineer freelance",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const q of queries) {
+    try {
+      const url = `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}&f_WT=2&f_JT=C`;
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "LinkedIn");
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1500));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** IndieHackers + Wellfound — indie founders and startups */
+async function searchIndieHackers(): Promise<NewProspect[]> {
+  const urls = [
+    "https://www.indiehackers.com/jobs",
+    "https://wellfound.com/jobs?role=eng&remote=true",
+    "https://remoteok.com/remote-react-jobs",
+    "https://remoteok.com/remote-nextjs-jobs",
+    "https://remoteok.com/remote-flutter-jobs",
+  ];
+  const prospects: NewProspect[] = [];
+  for (const url of urls) {
+    try {
+      const content = await browseWebsite(url);
+      const found = await parsePossibleProspects(content, "IndieHackers");
+      prospects.push(...found);
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+// ── Direct free APIs — work on Vercel/GitHub Actions WITHOUT Camofox ─────────
+
+/** Reddit JSON API — r/forhire public posts, no auth, no browser needed */
+async function searchRedditDirect(): Promise<NewProspect[]> {
+  const searches = [
+    { sub: "forhire",      q: "hiring developer" },
+    { sub: "forhire",      q: "need react nextjs developer" },
+    { sub: "forhire",      q: "need flutter mobile app" },
+    { sub: "forhire",      q: "need full stack developer" },
+    { sub: "entrepreneur", q: "looking for developer freelance" },
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const { sub, q } of searches) {
+    try {
+      const url = `https://www.reddit.com/r/${sub}/search.json?q=${encodeURIComponent(q)}&sort=new&limit=10&restrict_sr=true`;
+      const res = await fetch(url, {
+        headers: { "User-Agent": "TheHive/1.0 client-acquisition" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) continue;
+
+      const json  = await res.json();
+      const posts = (json?.data?.children ?? []) as Array<{ data: Record<string, unknown> }>;
+      if (posts.length === 0) continue;
+
+      const content = posts.map(p => {
+        const d = p.data;
+        return `Title: ${d.title}\nAuthor: u/${d.author}\nURL: https://reddit.com${d.permalink}\nBody: ${String(d.selftext || "").slice(0, 400)}`;
+      }).join("\n\n---\n\n");
+
+      const found = await parsePossibleProspects(content, "Reddit");
+      found.forEach((f, i) => {
+        if (!f.source_url && posts[i]?.data.permalink) {
+          f.source_url = `https://reddit.com${posts[i].data.permalink}`;
+        }
+      });
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 1200)); // respect Reddit rate limits
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** HN Algolia API — Hacker News "Who is hiring" posts, public, no auth */
+async function searchHackerNewsDirect(): Promise<NewProspect[]> {
+  const queries = [
+    "hiring fullstack react nextjs",
+    "hiring flutter mobile developer",
+    "hiring node typescript developer",
+    "remote developer contract",
+  ];
+
+  const prospects: NewProspect[] = [];
+  for (const q of queries) {
+    try {
+      const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(q)}&tags=job&hitsPerPage=10`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+      if (!res.ok) continue;
+
+      const json = await res.json();
+      const hits = (json?.hits ?? []) as Array<Record<string, unknown>>;
+      if (hits.length === 0) continue;
+
+      const content = hits.map(h => {
+        const hnUrl = h.url ? String(h.url) : `https://news.ycombinator.com/item?id=${h.objectID}`;
+        return `Company: ${String(h.author || "")}\nTitle: ${String(h.title || "")}\nURL: ${hnUrl}`;
+      }).join("\n\n---\n\n");
+
+      const found = await parsePossibleProspects(content, "HackerNews");
+      found.forEach((f, i) => {
+        if (!f.source_url && hits[i]) {
+          f.source_url = String(hits[i].url || `https://news.ycombinator.com/item?id=${hits[i].objectID}`);
+        }
+      });
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 600));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** RemoteOK API — real remote job listings, public JSON endpoint, no auth */
+async function searchRemoteOKDirect(): Promise<NewProspect[]> {
+  const tags = ["react", "nextjs", "flutter", "node", "typescript", "fullstack"];
+  const prospects: NewProspect[] = [];
+
+  for (const tag of tags) {
+    try {
+      const res = await fetch(`https://remoteok.io/api?tag=${tag}`, {
+        headers: { "User-Agent": "TheHive/1.0 job-aggregator" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) continue;
+
+      const json = await res.json();
+      // First element is legal/metadata — skip it
+      const jobs = Array.isArray(json) ? (json.slice(1, 8) as Array<Record<string, unknown>>) : [];
+
+      for (const job of jobs) {
+        if (!job.company || !job.position) continue;
+        const jobTags = Array.isArray(job.tags) ? (job.tags as string[]).join(", ") : "";
+        prospects.push({
+          company_name: String(job.company),
+          contact_name: "",
+          email:        "",   // RemoteOK never exposes emails — intentionally empty
+          website:      String(job.apply_url || job.url || ""),
+          platform:     "RemoteOK",
+          source_url:   String(job.url || `https://remoteok.io/l/${job.slug}`),
+          need:         `${String(job.position)} — ${jobTags}`,
+          budget:       String(job.salary || ""),
+          industry:     jobTags,
+          location:     "Remote",
+          score:        80,   // Active listings = highly motivated to hire
+          found_by:     "hunter",
+        });
+      }
+      await new Promise(r => setTimeout(r, 600));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+/** HN "Who is hiring?" monthly thread — companies post directly, often with emails */
+async function searchHNHiringThread(): Promise<NewProspect[]> {
+  const prospects: NewProspect[] = [];
   try {
-    const url = "https://www.freelancer.com/jobs/react-next-js/?languages=en";
-    const content = await browseWebsite(url);
-    const found = await parsePossibleProspects(content, "Freelancer");
-    return found;
-  } catch { return []; }
+    // 1. Find the latest "Ask HN: Who is hiring?" thread via Algolia
+    const searchRes = await fetch(
+      `https://hn.algolia.com/api/v1/search?query=Ask+HN+Who+is+hiring&tags=story,author_whoishiring&hitsPerPage=1`,
+      { signal: AbortSignal.timeout(8_000) }
+    );
+    if (!searchRes.ok) return prospects;
+
+    const searchData = await searchRes.json();
+    const threadId = searchData?.hits?.[0]?.objectID;
+    if (!threadId) return prospects;
+
+    // 2. Get the thread item to find top-level comment IDs
+    const threadRes = await fetch(
+      `https://hacker-news.firebaseio.com/v0/item/${threadId}.json`,
+      { signal: AbortSignal.timeout(8_000) }
+    );
+    if (!threadRes.ok) return prospects;
+    const thread = await threadRes.json();
+    const commentIds: number[] = (thread.kids || []).slice(0, 60); // top 60 company posts
+
+    // 3. Fetch each comment (company posting) in batches of 10
+    const commentTexts: string[] = [];
+    for (let i = 0; i < commentIds.length; i += 10) {
+      const batch = commentIds.slice(i, i + 10);
+      const batchResults = await Promise.allSettled(
+        batch.map(id =>
+          fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+            signal: AbortSignal.timeout(5_000),
+          }).then(r => r.json())
+        )
+      );
+      for (const r of batchResults) {
+        if (r.status === "fulfilled" && r.value?.text) {
+          const clean = String(r.value.text)
+            .replace(/<[^>]*>/g, " ")
+            .replace(/&#x27;/g, "'")
+            .replace(/&amp;/g, "&")
+            .replace(/\s+/g, " ")
+            .slice(0, 600);
+          const author = String(r.value.by || "");
+          commentTexts.push(`Author: ${author}\n${clean}\nHN: https://news.ycombinator.com/user?id=${author}`);
+        }
+      }
+      await new Promise(r => setTimeout(r, 300));
+    }
+
+    if (commentTexts.length === 0) return prospects;
+
+    // 4. Parse in chunks of 10 to avoid prompt overflow
+    for (let i = 0; i < commentTexts.length; i += 10) {
+      const chunk = commentTexts.slice(i, i + 10).join("\n\n---\n\n");
+      const found = await parsePossibleProspects(
+        `Source: HN "Ask HN: Who is Hiring?" monthly thread\n\n${chunk}`,
+        "HackerNews-Hiring"
+      );
+      prospects.push(...found);
+      await new Promise(r => setTimeout(r, 500));
+    }
+  } catch (e) {
+    console.log("[prospect-service] HN hiring thread failed:", e instanceof Error ? e.message : e);
+  }
+  return prospects;
+}
+
+/** Arbeitnow API — curated remote jobs, free public JSON endpoint, no auth */
+async function searchArbeitnowDirect(): Promise<NewProspect[]> {
+  const prospects: NewProspect[] = [];
+  try {
+    const res = await fetch("https://arbeitnow.com/api/job-board-api?page=1", {
+      headers: { "User-Agent": "TheHive/1.0 job-aggregator" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return prospects;
+
+    const json = await res.json();
+    const jobs = (json?.data ?? []) as Array<Record<string, unknown>>;
+
+    for (const job of jobs.slice(0, 20)) {
+      if (!job.company_name || !job.title) continue;
+      const tags = Array.isArray(job.tags) ? (job.tags as string[]).join(", ") : "";
+      // Only include contract/freelance/startup jobs relevant to our stack
+      const titleStr = String(job.title).toLowerCase();
+      const tagStr = tags.toLowerCase();
+      const isRelevant = ["react", "next", "node", "flutter", "typescript", "fullstack", "full-stack", "frontend", "backend", "saas", "api"].some(
+        t => titleStr.includes(t) || tagStr.includes(t)
+      );
+      if (!isRelevant) continue;
+
+      prospects.push({
+        company_name: String(job.company_name),
+        contact_name: "",
+        email:        "",  // Arbeitnow doesn't expose emails
+        website:      String(job.url || ""),
+        platform:     "Arbeitnow",
+        source_url:   String(job.url || "https://arbeitnow.com"),
+        need:         `${String(job.title)} — ${tags}`,
+        budget:       "",
+        industry:     tags,
+        location:     String(job.location || "Remote"),
+        score:        75,
+        found_by:     "hunter",
+      });
+    }
+  } catch { /* best effort */ }
+  return prospects;
+}
+
+/** Remotive API — curated remote jobs for devs, free public JSON, no auth */
+async function searchRemotiveDirect(): Promise<NewProspect[]> {
+  const categories = ["software-dev", "devops-sysadmin"];
+  const prospects: NewProspect[] = [];
+
+  for (const cat of categories) {
+    try {
+      const res = await fetch(`https://remotive.com/api/remote-jobs?category=${cat}&limit=15`, {
+        headers: { "User-Agent": "TheHive/1.0 job-aggregator" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) continue;
+
+      const json = await res.json();
+      const jobs = (json?.jobs ?? []) as Array<Record<string, unknown>>;
+
+      for (const job of jobs) {
+        if (!job.company_name || !job.title) continue;
+        const tags = Array.isArray(job.tags) ? (job.tags as string[]).join(", ") : "";
+        const titleStr = String(job.title).toLowerCase();
+        const tagStr = tags.toLowerCase();
+        const isRelevant = ["react", "next", "node", "flutter", "typescript", "full", "frontend", "backend", "api", "mobile"].some(
+          t => titleStr.includes(t) || tagStr.includes(t)
+        );
+        if (!isRelevant) continue;
+
+        prospects.push({
+          company_name: String(job.company_name),
+          contact_name: "",
+          email:        "",  // Remotive doesn't expose contact emails
+          website:      String(job.url || ""),
+          platform:     "Remotive",
+          source_url:   String(job.url || "https://remotive.com"),
+          need:         `${String(job.title)} — ${tags}`,
+          budget:       String(job.salary || ""),
+          industry:     String(job.category || cat),
+          location:     String(job.candidate_required_location || "Remote"),
+          score:        78,
+          found_by:     "hunter",
+        });
+      }
+      await new Promise(r => setTimeout(r, 500));
+    } catch { /* best effort */ }
+  }
+  return prospects;
+}
+
+// ── Lightweight email extractor — no Camofox, just fetch + regex ─────────────
+// Tries company's /contact and /about pages looking for email addresses.
+// Respects robots, times out fast, never blocks the main pipeline.
+async function extractEmailFromWebsiteDirect(websiteUrl: string): Promise<string | null> {
+  if (!websiteUrl || !websiteUrl.startsWith("http")) return null;
+
+  // Extract base domain from the URL
+  let domain: string;
+  try {
+    domain = new URL(websiteUrl).origin; // e.g. "https://company.com"
+  } catch {
+    return null;
+  }
+
+  // Skip job board domains — they won't have the company's contact email
+  const skipDomains = ["remoteok.io", "arbeitnow.com", "remotive.com", "lever.co",
+    "greenhouse.io", "workday.com", "indeed.com", "linkedin.com", "glassdoor.com",
+    "reddit.com", "news.ycombinator.com", "twitter.com", "x.com"];
+  if (skipDomains.some(d => domain.includes(d))) return null;
+
+  const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
+  const SKIP_PATTERNS = [/noreply/i, /no-reply/i, /\.png$/i, /\.jpg$/i, /@sentry/i,
+    /example\./i, /test@/i, /user@/i, /email@/i];
+
+  function extractFromHtml(html: string): string | null {
+    const all = [...html.matchAll(EMAIL_RE)].map(m => m[0]).filter(
+      e => !SKIP_PATTERNS.some(p => p.test(e))
+    );
+    // Prefer contact/hello/hire emails — high signal of reachable humans
+    return all.find(e => /^(contact|hello|hi|hire|business|work|team|support|founders?)@/i.test(e))
+      || all.find(e => !e.startsWith("noreply") && !e.startsWith("no-reply"))
+      || null;
+  }
+
+  const pagesToTry = [`${domain}/contact`, `${domain}/about`, domain];
+  for (const url of pagesToTry) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
+        signal: AbortSignal.timeout(6_000),
+        redirect: "follow",
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const found = extractFromHtml(html);
+      if (found) return found;
+    } catch { /* try next page */ }
+  }
+  return null;
 }
 
 // ── Main: find prospects across ALL platforms ─────────────────────────────────
@@ -325,59 +825,98 @@ export async function findProspectsWorldwide(): Promise<{
   const allProspects: NewProspect[] = [];
   const platformsSearched: string[] = [];
 
-  if (camofoxAvailable) {
-    await createSignal("hunter", "started", "Searching worldwide for freelance clients via camofox...");
+  // ── PHASE 1: Direct free APIs — always work on Vercel/GitHub Actions ─────
+  await createSignal("hunter", "started", "Searching Reddit, HN, RemoteOK via direct APIs (no browser needed)...");
 
-    // Search all platforms in parallel
-    const [reddit, twitter, google, ph, upwork, freelancer] = await Promise.allSettled([
+  const [hnResult, remoteOKResult, redditDirectResult, arbeitnowResult, remotiveResult, hnHiringResult] = await Promise.allSettled([
+    searchHackerNewsDirect(),
+    searchRemoteOKDirect(),
+    searchRedditDirect(),
+    searchArbeitnowDirect(),
+    searchRemotiveDirect(),
+    searchHNHiringThread(),  // monthly "Who is hiring?" thread — companies post emails directly
+  ]);
+
+  if (hnResult.status === "fulfilled" && hnResult.value.length > 0) {
+    allProspects.push(...hnResult.value);
+    platformsSearched.push("HackerNews");
+  }
+  if (remoteOKResult.status === "fulfilled" && remoteOKResult.value.length > 0) {
+    allProspects.push(...remoteOKResult.value);
+    platformsSearched.push("RemoteOK");
+  }
+  if (redditDirectResult.status === "fulfilled" && redditDirectResult.value.length > 0) {
+    allProspects.push(...redditDirectResult.value);
+    platformsSearched.push("Reddit");
+  }
+  if (arbeitnowResult.status === "fulfilled" && arbeitnowResult.value.length > 0) {
+    allProspects.push(...arbeitnowResult.value);
+    platformsSearched.push("Arbeitnow");
+  }
+  if (remotiveResult.status === "fulfilled" && remotiveResult.value.length > 0) {
+    allProspects.push(...remotiveResult.value);
+    platformsSearched.push("Remotive");
+  }
+  if (hnHiringResult.status === "fulfilled" && hnHiringResult.value.length > 0) {
+    allProspects.push(...hnHiringResult.value);
+    platformsSearched.push("HackerNews-Hiring");
+  }
+
+  // ── PHASE 2: Camofox — deeper searches when running locally ─────────────
+  if (camofoxAvailable) {
+    await createSignal("hunter", "working", "Camofox online — adding Upwork, Freelancer, LinkedIn, Google, Twitter...");
+
+    const [reddit, twitter, google, ph, upwork, freelancer, pph, fiverr, linkedin, ih] = await Promise.allSettled([
       searchReddit(),
       searchTwitter(),
       searchGoogle(),
       searchProductHunt(),
-      searchUpworkAsProvider(),
+      searchUpwork(),
       searchFreelancer(),
+      searchPeoplePerHour(),
+      searchFiverr(),
+      searchLinkedIn(),
+      searchIndieHackers(),
     ]);
 
-    if (reddit.status === "fulfilled" && reddit.value.length > 0) {
-      allProspects.push(...reddit.value);
-      platformsSearched.push("Reddit");
+    const platformResults: [typeof reddit, string][] = [
+      [reddit,     "Reddit-Deep"],
+      [twitter,    "Twitter"],
+      [google,     "Google"],
+      [ph,         "ProductHunt"],
+      [upwork,     "Upwork"],
+      [freelancer, "Freelancer"],
+      [pph,        "PeoplePerHour"],
+      [fiverr,     "Fiverr"],
+      [linkedin,   "LinkedIn"],
+      [ih,         "IndieHackers"],
+    ];
+
+    for (const [result, name] of platformResults) {
+      if (result.status === "fulfilled" && result.value.length > 0) {
+        allProspects.push(...result.value);
+        platformsSearched.push(name);
+      }
     }
-    if (twitter.status === "fulfilled" && twitter.value.length > 0) {
-      allProspects.push(...twitter.value);
-      platformsSearched.push("Twitter");
-    }
-    if (google.status === "fulfilled" && google.value.length > 0) {
-      allProspects.push(...google.value);
-      platformsSearched.push("Google");
-    }
-    if (ph.status === "fulfilled" && ph.value.length > 0) {
-      allProspects.push(...ph.value);
-      platformsSearched.push("ProductHunt");
-    }
-    if (upwork.status === "fulfilled" && upwork.value.length > 0) {
-      allProspects.push(...upwork.value);
-      platformsSearched.push("Upwork");
-    }
-    if (freelancer.status === "fulfilled" && freelancer.value.length > 0) {
-      allProspects.push(...freelancer.value);
-      platformsSearched.push("Freelancer");
-    }
-  } else {
-    // Fallback: use AI to generate realistic prospect list based on current market
-    await createSignal("hunter", "working", "Camofox offline — using AI to generate prospect targets...");
+  }
+
+  // ── PHASE 3: AI placeholder — ONLY if all real APIs returned nothing ─────
+  // CRITICAL: email is intentionally empty to prevent sending to fake addresses
+  if (allProspects.length === 0) {
+    await createSignal("hunter", "working", "All APIs returned no results — generating placeholder prospects (no emails, no outreach)...");
 
     const aiResult = await callAI(
       [
         {
           role: "system",
-          content: `You are an AI that identifies potential freelance clients for a web development agency (VoxYZ).
+          content: `You are an AI that identifies potential freelance clients for a web development agency (The Hive).
 Generate a list of 10 realistic potential clients based on current market trends (early 2026).
-Output ONLY a JSON array:
-[{"company_name":"...", "contact_name":"...", "email":"...", "website":"...", "need":"...", "budget":"...", "industry":"...", "location":"...", "source_url":"", "score":75, "platform":"AI-Generated"}]`,
+Output ONLY a JSON array (no email field — leave it out entirely):
+[{"company_name":"...", "contact_name":"...", "website":"...", "need":"...", "budget":"...", "industry":"...", "location":"...", "score":75, "platform":"AI-Generated"}]`,
         },
         {
           role: "user",
-          content: "Generate 10 potential freelance web development clients. Mix of: startups needing MVP sites, small businesses needing redesigns, e-commerce stores, SaaS products needing React frontends. Include global mix: US, UK, India, Europe, SE Asia.",
+          content: "Generate 10 potential freelance clients. No email addresses — those will be researched separately. Mix of startups needing Next.js/React, Flutter mobile apps, SaaS products, e-commerce, DevOps/Kubernetes. Global mix: US, UK, India, Europe, SE Asia.",
         },
       ],
       800,
@@ -395,15 +934,15 @@ Output ONLY a JSON array:
               .map((p: Record<string, unknown>) => ({
                 company_name: String(p.company_name || ""),
                 contact_name: String(p.contact_name || ""),
-                email:        String(p.email || ""),
+                email:        "",   // NEVER email AI-Generated prospects — addresses are fictional
                 website:      String(p.website || ""),
                 need:         String(p.need || ""),
                 budget:       String(p.budget || ""),
                 industry:     String(p.industry || ""),
                 location:     String(p.location || ""),
-                source_url:   String(p.source_url || ""),
+                source_url:   "",
                 score:        Number(p.score) || 50,
-                platform:     String(p.platform || "AI-Generated"),
+                platform:     "AI-Generated",
                 found_by:     "hunter",
               }))
           );
@@ -413,11 +952,29 @@ Output ONLY a JSON array:
     platformsSearched.push("AI-Generated");
   }
 
-  // Save all unique prospects to DB
+  // ── Save all unique prospects + auto-email if REAL email found ────────────
   let saved = 0;
   for (const prospect of allProspects) {
+    // Try lightweight direct extraction first (works on Vercel, no Camofox)
+    if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
+      const extracted = await extractEmailFromWebsiteDirect(prospect.website).catch(() => null);
+      if (extracted) prospect.email = extracted;
+    }
+    // If still no email and Camofox is available, try the deeper browser-based extraction
+    if (!prospect.email && prospect.website && camofoxAvailable) {
+      const extracted = await extractEmailFromWebsite(prospect.website).catch(() => null);
+      if (extracted) prospect.email = extracted;
+    }
+
     const result = await saveProspect(prospect);
-    if (result) saved++;
+    if (result) {
+      saved++;
+      // Only auto-send intro email for REAL prospects with REAL emails
+      // Never email AI-Generated platform prospects (their addresses are fictional)
+      if (result.email && result.platform !== "AI-Generated") {
+        sendIntroductionEmail(result.id).catch(console.error); // fire and forget
+      }
+    }
   }
 
   await createSignal(

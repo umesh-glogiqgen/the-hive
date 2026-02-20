@@ -66,12 +66,31 @@ async function postWith(
 
 // ── Telegram ──────────────────────────────────────────────────────────
 
-export async function postToTelegram(text: string, imageUrl?: string): Promise<PostResult> {
+export async function postToTelegram(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  const chatId   = process.env.TELEGRAM_CHAT_ID;
 
   if (!botToken || !chatId) {
     return { platform: "telegram", success: false, draft: true, error: "Telegram bot not configured" };
+  }
+
+  // If we have a real video, use sendVideo (shows inline in Telegram)
+  if (videoUrl) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${botToken}/sendVideo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id:   chatId,
+          video:     videoUrl,
+          caption:   text.slice(0, 1024),
+          parse_mode: "HTML",
+          supports_streaming: true,
+        }),
+      });
+      if (res.ok) return { platform: "telegram", success: true };
+      // If video send fails, fall through to text/image post
+    } catch { /* fall through */ }
   }
 
   return postWith("telegram", new TelegramStrategy({ botToken, chatId }), text.slice(0, 4096), imageUrl);
@@ -178,30 +197,53 @@ export async function postToBluesky(text: string, imageUrl?: string): Promise<Po
 
 // ── Twitter/X ─────────────────────────────────────────────────────────
 
-export async function postToTwitter(text: string): Promise<PostResult> {
-  const apiConsumerKey = process.env.TWITTER_API_KEY;
+export async function postToTwitter(text: string, imageUrl?: string): Promise<PostResult> {
+  const apiConsumerKey    = process.env.TWITTER_API_KEY;
   const apiConsumerSecret = process.env.TWITTER_API_SECRET;
-  const accessTokenKey = process.env.TWITTER_ACCESS_TOKEN;
+  const accessTokenKey    = process.env.TWITTER_ACCESS_TOKEN;
   const accessTokenSecret = process.env.TWITTER_ACCESS_SECRET ?? process.env.TWITTER_ACCESS_TOKEN_SECRET;
 
   if (!apiConsumerKey || !apiConsumerSecret || !accessTokenKey || !accessTokenSecret) {
-    return { platform: "twitter", success: false, draft: true, error: "Twitter not configured" };
+    return { platform: "twitter", success: false, draft: true, error: "Twitter not configured — need Access Token + Secret from developer.x.com" };
   }
 
+  // crosspost library handles OAuth 1.0a and media upload automatically
   return postWith(
     "twitter",
     new TwitterStrategy({ apiConsumerKey, apiConsumerSecret, accessTokenKey, accessTokenSecret }),
     text.slice(0, 280),
+    imageUrl,
   );
 }
 
 // ── Discord (Webhook) ─────────────────────────────────────────────────
 
-export async function postToDiscord(text: string, imageUrl?: string): Promise<PostResult> {
+export async function postToDiscord(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
 
   if (!webhookUrl) {
     return { platform: "discord", success: false, draft: true, error: "Discord webhook not configured" };
+  }
+
+  // Post video as an embed with a link (Discord doesn't auto-play external MP4s via webhook)
+  if (videoUrl) {
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: text.slice(0, 2000),
+          embeds: [{
+            title: "🎬 New Video from The Hive",
+            url: videoUrl,
+            description: "Click to watch",
+            image: imageUrl ? { url: imageUrl } : undefined,
+            color: 0xf59e0b,
+          }],
+        }),
+      });
+      if (res.ok) return { platform: "discord", success: true };
+    } catch { /* fall through */ }
   }
 
   return postWith("discord", new DiscordWebhookStrategy({ webhookUrl }), text.slice(0, 2000), imageUrl);
@@ -335,48 +377,57 @@ export async function postToReddit(text: string, title?: string): Promise<PostRe
     return { platform: "reddit", success: false, draft: true, error: "Reddit not configured" };
   }
 
+  // Reddit requires a specific User-Agent format or returns 403
+  const UA = `script:the-hive-bot:v1.0 (by /u/${username})`;
+
   try {
     const tokenRes = await fetch("https://www.reddit.com/api/v1/access_token", {
       method: "POST",
       headers: {
         Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "TheHive/1.0",
+        "User-Agent": UA,
       },
       body: `grant_type=password&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`,
     });
 
-    if (!tokenRes.ok) {
-      return { platform: "reddit", success: false, error: "Reddit auth failed" };
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return { platform: "reddit", success: false, error: `Reddit auth failed: ${tokenData.error || "unknown"}` };
     }
 
-    const { access_token } = await tokenRes.json();
+    const { access_token } = tokenData;
     const postTitle = (title || text.slice(0, 100)).trim();
 
+    // Submit with api_type=json — Reddit ALWAYS returns 200, check json.errors for real errors
     const res = await fetch("https://oauth.reddit.com/api/submit", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${access_token}`,
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "TheHive/1.0",
+        "User-Agent": UA,
       },
       body: new URLSearchParams({
+        api_type: "json",
         sr: subreddit,
         kind: "self",
         title: postTitle.slice(0, 300),
         text: text.slice(0, 40000),
         nsfw: "false",
+        spoiler: "false",
         resubmit: "true",
       }).toString(),
     });
 
-    if (!res.ok) {
-      const err = await res.text();
-      return { platform: "reddit", success: false, error: `Reddit error: ${err}` };
+    const data = await res.json();
+
+    // Reddit wraps errors in json.errors array even on HTTP 200
+    const errors = (data?.json?.errors as string[][] | undefined);
+    if (errors && errors.length > 0) {
+      return { platform: "reddit", success: false, error: errors.map(e => e[1] || e[0]).join("; ") };
     }
 
-    const data = await res.json();
-    const postUrl = data?.jquery?.[10]?.[3]?.[0] as string | undefined;
+    const postUrl = data?.json?.data?.url as string | undefined;
     return { platform: "reddit", success: true, postUrl };
   } catch (err) {
     return { platform: "reddit", success: false, error: err instanceof Error ? err.message : "Unknown error" };
@@ -447,8 +498,25 @@ export async function postToMedium(title: string, content: string, tags: string[
 
 export async function postToHashnode(title: string, content: string, tags: string[] = ["ai", "automation"]): Promise<PostResult> {
   const token = process.env.HASHNODE_TOKEN;
-  const publicationId = process.env.HASHNODE_PUBLICATION_ID;
-  if (!token || !publicationId) return { platform: "hashnode", success: false, draft: true, error: "Hashnode not configured" };
+  let publicationId = process.env.HASHNODE_PUBLICATION_ID;
+  if (!token) return { platform: "hashnode", success: false, draft: true, error: "Hashnode not configured" };
+
+  // Auto-fetch publication ID if not set
+  if (!publicationId) {
+    try {
+      const meRes = await fetch("https://gql.hashnode.com/", {
+        method: "POST",
+        headers: { Authorization: token, "Content-Type": "application/json" },
+        body: JSON.stringify({ query: `{ me { publications(first: 1) { edges { node { id } } } } }` }),
+      });
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        publicationId = meData?.data?.me?.publications?.edges?.[0]?.node?.id;
+      }
+    } catch { /* fall through */ }
+  }
+
+  if (!publicationId) return { platform: "hashnode", success: false, draft: true, error: "Hashnode: no publication found — create a blog at hashnode.com first" };
 
   try {
     const res = await fetch("https://gql.hashnode.com/", {
@@ -475,6 +543,261 @@ export async function postToHashnode(title: string, content: string, tags: strin
   }
 }
 
+// ── Telegraph — Instant blog, no account needed, Google-indexed ───────
+
+export async function postToTelegraph(title: string, content: string): Promise<PostResult> {
+  try {
+    const paragraphs = content.split(/\n\n+/).filter(p => p.trim());
+    const nodes = paragraphs.map(p => ({ tag: "p", children: [p.trim().slice(0, 1000)] }));
+
+    const accountRes = await fetch("https://api.telegra.ph/createAccount", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ short_name: "TheHive", author_name: "The Hive AI", author_url: "https://thehive.ai" }),
+    });
+    if (!accountRes.ok) return { platform: "telegraph", success: false, error: "Account creation failed" };
+    const acJson = await accountRes.json();
+    if (!acJson.ok) return { platform: "telegraph", success: false, error: "Account creation failed" };
+
+    const pageRes = await fetch("https://api.telegra.ph/createPage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        access_token: acJson.result.access_token,
+        title: title.slice(0, 256),
+        author_name: "The Hive AI",
+        content: nodes.slice(0, 50),
+        return_content: false,
+      }),
+    });
+    if (!pageRes.ok) return { platform: "telegraph", success: false, error: "Page creation failed" };
+    const pgJson = await pageRes.json();
+    if (!pgJson.ok) return { platform: "telegraph", success: false, error: pgJson.error };
+    return { platform: "telegraph", success: true, postUrl: `https://telegra.ph/${pgJson.result.path}` };
+  } catch (err) {
+    return { platform: "telegraph", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Write.as — Free anonymous blog, Google-indexed ────────────────────
+
+export async function postToWriteAs(title: string, content: string): Promise<PostResult> {
+  try {
+    const token = process.env.WRITEAS_TOKEN;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Token ${token}`;
+
+    const res = await fetch("https://write.as/api/posts", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        body: `# ${title}\n\n${content}`,
+        title: title.slice(0, 200),
+        font: "serif",
+        lang: "en",
+      }),
+    });
+    if (!res.ok) return { platform: "writeas", success: false, error: await res.text() };
+    const data = await res.json();
+    const slug = data?.data?.slug || data?.data?.id;
+    return { platform: "writeas", success: true, postUrl: slug ? `https://write.as/${slug}` : undefined };
+  } catch (err) {
+    return { platform: "writeas", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Pinterest — Visual pins (pins.pinterest.com/v5 API) ──────────────
+// Pins are Google-indexed and have long content lifespan (months/years)
+// Get token: developers.pinterest.com → create app → OAuth 2.0 (boards:write pins:write)
+
+export async function postToPinterest(title: string, content: string, imageUrl?: string): Promise<PostResult> {
+  const accessToken = process.env.PINTEREST_ACCESS_TOKEN;
+  const boardId     = process.env.PINTEREST_BOARD_ID; // e.g. "123456789/the-hive-ai"
+
+  if (!accessToken || !boardId) {
+    return { platform: "pinterest", success: false, draft: true, error: "PINTEREST_ACCESS_TOKEN + PINTEREST_BOARD_ID required" };
+  }
+
+  try {
+    const description = `${title}\n\n${content.slice(0, 500)}`;
+    const body: Record<string, unknown> = {
+      title:       title.slice(0, 100),
+      description: description.slice(0, 500),
+      board_id:    boardId,
+      link:        process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai",
+    };
+
+    if (imageUrl) {
+      body.media_source = { source_type: "image_url", url: imageUrl };
+    } else {
+      // Pinterest requires an image — use Pollinations as fallback
+      const seed    = Math.floor(Math.random() * 99999);
+      const encoded = encodeURIComponent(`${title}, AI technology, digital art, vibrant colors`);
+      const fallback = `https://image.pollinations.ai/prompt/${encoded}?width=1000&height=1500&seed=${seed}&model=flux&nologo=true`;
+      body.media_source = { source_type: "image_url", url: fallback };
+    }
+
+    const res = await fetch("https://api.pinterest.com/v5/pins", {
+      method: "POST",
+      headers: {
+        Authorization:  `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) return { platform: "pinterest", success: false, error: await res.text() };
+    const data = await res.json();
+    return {
+      platform: "pinterest",
+      success:  true,
+      postUrl:  `https://www.pinterest.com/pin/${data.id}/`,
+    };
+  } catch (err) {
+    return { platform: "pinterest", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── GitHub Gist — Zero-setup developer blog, Google-indexed ──────────
+// Public gists work without a token. With GITHUB_TOKEN = named author.
+
+export async function postToGist(title: string, content: string): Promise<PostResult> {
+  try {
+    const token   = process.env.GITHUB_TOKEN;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "User-Agent":   "TheHive/1.0",
+    };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    // Use a .md filename so GitHub renders it as Markdown
+    const filename = title.slice(0, 60).replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "-") + ".md";
+    const body = `# ${title}\n\n${content}\n\n---\n*Posted by [The Hive AI](${process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai"}) — autonomous AI content system*`;
+
+    const res = await fetch("https://api.github.com/gists", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        description: title.slice(0, 255),
+        public: true,
+        files: { [filename]: { content: body } },
+      }),
+    });
+
+    if (!res.ok) return { platform: "gist", success: false, error: await res.text() };
+    const data = await res.json();
+    return { platform: "gist", success: true, postUrl: data.html_url };
+  } catch (err) {
+    return { platform: "gist", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Tumblr — OAuth 1.0a (create app at tumblr.com/oauth/apps) ─────────
+
+export async function postToTumblr(title: string, content: string): Promise<PostResult> {
+  const consumerKey    = process.env.TUMBLR_CONSUMER_KEY;
+  const consumerSecret = process.env.TUMBLR_CONSUMER_SECRET;
+  const oauthToken     = process.env.TUMBLR_OAUTH_TOKEN;
+  const oauthSecret    = process.env.TUMBLR_OAUTH_SECRET;
+  const blogName       = process.env.TUMBLR_BLOG_NAME; // e.g. "thehive-ai.tumblr.com"
+
+  if (!consumerKey || !consumerSecret || !oauthToken || !oauthSecret || !blogName) {
+    return { platform: "tumblr", success: false, draft: true, error: "Tumblr not configured (need TUMBLR_CONSUMER_KEY/SECRET + OAUTH_TOKEN/SECRET + BLOG_NAME)" };
+  }
+
+  // Tumblr uses standard OAuth 1.0a with HMAC-SHA1
+  const { createHmac } = await import("node:crypto");
+
+  function buildTumblrOAuth(method: string, url: string): string {
+    const oauthParams: Record<string, string> = {
+      oauth_consumer_key:     consumerKey!,
+      oauth_nonce:            Math.random().toString(36).slice(2) + Date.now().toString(36),
+      oauth_signature_method: "HMAC-SHA1",
+      oauth_timestamp:        Math.floor(Date.now() / 1000).toString(),
+      oauth_token:            oauthToken!,
+      oauth_version:          "1.0",
+    };
+    const sorted = Object.keys(oauthParams).sort()
+      .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(oauthParams[k])}`)
+      .join("&");
+    const base = `${method}&${encodeURIComponent(url)}&${encodeURIComponent(sorted)}`;
+    const signingKey = `${encodeURIComponent(consumerSecret!)}&${encodeURIComponent(oauthSecret!)}`;
+    const sig = createHmac("sha1", signingKey).update(base).digest("base64");
+    oauthParams["oauth_signature"] = sig;
+    return "OAuth " + Object.keys(oauthParams).sort()
+      .map(k => `${encodeURIComponent(k)}="${encodeURIComponent(oauthParams[k])}"`)
+      .join(", ");
+  }
+
+  try {
+    const url = `https://api.tumblr.com/v2/blog/${blogName}/post`;
+    const auth = buildTumblrOAuth("POST", url);
+    const body = new URLSearchParams({
+      type:  "text",
+      title: title.slice(0, 255),
+      body:  content,
+      tags:  "ai,automation,theHive,buildinpublic",
+    });
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: auth, "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    if (!res.ok) return { platform: "tumblr", success: false, error: await res.text() };
+    const data = await res.json();
+    const postId = data?.response?.id_string || data?.response?.id;
+    return {
+      platform: "tumblr",
+      success: true,
+      postUrl: postId ? `https://${blogName}/post/${postId}` : undefined,
+    };
+  } catch (err) {
+    return { platform: "tumblr", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
+// ── Rentry.co — Zero-setup markdown blog, no account needed ──────────
+
+export async function postToRentry(title: string, content: string): Promise<PostResult> {
+  try {
+    // Step 1: get CSRF token
+    const initRes = await fetch("https://rentry.co", {
+      headers: { "User-Agent": "TheHive/1.0" },
+      signal: AbortSignal.timeout(8000),
+    });
+    const setCookie = initRes.headers.get("set-cookie") || "";
+    const csrfMatch = setCookie.match(/csrftoken=([^;]+)/);
+    if (!csrfMatch) return { platform: "rentry", success: false, error: "Could not get CSRF token" };
+    const csrfToken = csrfMatch[1];
+
+    // Step 2: create page
+    const body = `# ${title}\n\n${content}`;
+    const postRes = await fetch("https://rentry.co/api", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Referer":      "https://rentry.co",
+        "Cookie":       `csrftoken=${csrfToken}`,
+        "User-Agent":   "TheHive/1.0",
+      },
+      body: new URLSearchParams({
+        csrfmiddlewaretoken: csrfToken,
+        edit_code: Math.random().toString(36).slice(2, 10),
+        text: body.slice(0, 200000),
+      }).toString(),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!postRes.ok) return { platform: "rentry", success: false, error: await postRes.text() };
+    const data = await postRes.json();
+    if (data.status !== "200") return { platform: "rentry", success: false, error: data.content || "Failed" };
+    const postUrl = data.url ? `https://rentry.co/${data.url}` : undefined;
+    return { platform: "rentry", success: true, postUrl };
+  } catch (err) {
+    return { platform: "rentry", success: false, error: err instanceof Error ? err.message : "Unknown" };
+  }
+}
+
 // ── Post to all configured platforms ─────────────────────────────────
 
 export async function postToAllConfigured(
@@ -487,10 +810,10 @@ export async function postToAllConfigured(
   const title = articleTitle || text.slice(0, 80);
 
   const checks = await Promise.allSettled([
-    postToTelegram(text, imageUrl),
+    postToTelegram(text, imageUrl, videoUrl),
     postToBluesky(text.slice(0, 300), imageUrl),
-    postToTwitter(text.slice(0, 280)),
-    postToDiscord(text, imageUrl),
+    postToTwitter(text.slice(0, 280), imageUrl),
+    postToDiscord(text, imageUrl, videoUrl),
     postToLinkedIn(text, imageUrl),
     postToMastodon(text.slice(0, 500), imageUrl),
     postToReddit(text, title),
@@ -500,6 +823,16 @@ export async function postToAllConfigured(
     postToDevTo(title, text, ["ai", "automation", "buildinpublic"]),
     postToMedium(title, text, ["ai", "automation", "startup"]),
     postToHashnode(title, text, ["ai", "automation"]),
+    // Zero-setup blog platforms — no credentials needed, Google-indexed
+    postToTelegraph(title, text),
+    postToWriteAs(title, text),
+    postToRentry(title, text),
+    // Zero-setup developer blog — no credentials needed
+    postToGist(title, text),
+    // Visual platforms — Pinterest pins are indexed by Google for months
+    postToPinterest(title, text, imageUrl),
+    // Tumblr — needs credentials but massive creative/tech audience
+    postToTumblr(title, text),
   ]);
 
   const results: PostResult[] = [];
@@ -522,9 +855,15 @@ export async function postToSocial(platform: string, text: string, imageUrl?: st
     case "mastodon":  return postToMastodon(text, imageUrl);
     case "reddit":    return postToReddit(text, title);
     case "instagram": return postToInstagram(text, imageUrl);
-    case "devto":     return postToDevTo(title, text);
-    case "medium":    return postToMedium(title, text);
-    case "hashnode":  return postToHashnode(title, text);
+    case "devto":      return postToDevTo(title, text);
+    case "medium":     return postToMedium(title, text);
+    case "hashnode":   return postToHashnode(title, text);
+    case "telegraph":  return postToTelegraph(title, text);
+    case "writeas":    return postToWriteAs(title, text);
+    case "rentry":     return postToRentry(title, text);
+    case "gist":       return postToGist(title, text);
+    case "pinterest":  return postToPinterest(title, text, imageUrl);
+    case "tumblr":     return postToTumblr(title, text);
     default: return { platform, success: false, draft: true, error: `${platform} not supported` };
   }
 }
@@ -542,5 +881,9 @@ export function detectPlatform(title: string): string | null {
   if (lower.includes("dev.to") || lower.includes("devto")) return "devto";
   if (lower.includes("medium")) return "medium";
   if (lower.includes("hashnode")) return "hashnode";
+  if (lower.includes("tumblr")) return "tumblr";
+  if (lower.includes("rentry")) return "rentry";
+  if (lower.includes("pinterest")) return "pinterest";
+  if (lower.includes("gist") || lower.includes("github")) return "gist";
   return null;
 }

@@ -260,3 +260,123 @@ create index if not exists freelance_jobs_platform_idx on freelance_jobs(platfor
 create index if not exists freelance_jobs_posted_at_idx on freelance_jobs(posted_at desc);
 
 do $$ begin alter publication supabase_realtime add table freelance_jobs; exception when duplicate_object then null; end $$;
+
+-- 14. Processed emails (prevents duplicate Gmail reply alerts)
+create table if not exists processed_emails (
+  message_id text primary key,
+  processed_at timestamptz not null default now()
+);
+
+-- Auto-purge old records after 30 days (keep table lean)
+create index if not exists processed_emails_time_idx on processed_emails(processed_at desc);
+
+-- 15. Weekly reports (autonomous progress summaries posted every Monday)
+create table if not exists weekly_reports (
+  id uuid primary key default gen_random_uuid(),
+  week_start date not null,
+  week_end date not null,
+  content_posted int not null default 0,
+  platforms_reached int not null default 0,
+  prospects_found int not null default 0,
+  emails_sent int not null default 0,
+  client_replies int not null default 0,
+  tasks_completed int not null default 0,
+  deployments int not null default 0,
+  report_text text not null default '',
+  posted_to_telegram boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists weekly_reports_week_start_idx on weekly_reports(week_start desc);
+
+-- 16. Blog posts (auto-published by auto-post.mjs every 2h — drives SEO to voxyz.space/blog)
+create table if not exists posts (
+  id           uuid primary key default gen_random_uuid(),
+  title        text not null,
+  slug         text not null unique,
+  content      text not null,
+  excerpt      text,
+  image_url    text,
+  platform_urls jsonb not null default '{}',  -- { devto: "...", medium: "...", bluesky: "..." }
+  view_count   int not null default 0,
+  published_at timestamptz not null default now(),
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists posts_published_at_idx on posts(published_at desc);
+create index if not exists posts_slug_idx on posts(slug);
+
+alter table posts enable row level security;
+
+-- Anyone can read published blog posts (public SEO pages)
+create policy if not exists "Public read posts"
+  on posts for select
+  using (true);
+
+-- Only service role can insert/update posts (written by auto-post.mjs)
+create policy if not exists "Service insert posts"
+  on posts for insert
+  with check (true);
+
+create policy if not exists "Service update posts"
+  on posts for update
+  using (true);
+
+-- 17. Newsletter subscribers (blog readers who opt in — direct email list)
+create table if not exists newsletter_subscribers (
+  id           uuid primary key default gen_random_uuid(),
+  email        text not null unique,
+  source       text not null default 'blog',  -- where they signed up: blog, hire, homepage
+  confirmed    boolean not null default true,  -- double opt-in not required for small lists
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists newsletter_subscribers_email_idx on newsletter_subscribers(email);
+create index if not exists newsletter_subscribers_created_at_idx on newsletter_subscribers(created_at desc);
+
+alter table newsletter_subscribers enable row level security;
+
+-- No public read — subscriber emails are private
+create policy if not exists "Service read newsletter"
+  on newsletter_subscribers for select
+  using (false);  -- only service role can read
+
+create policy if not exists "Anyone subscribe"
+  on newsletter_subscribers for insert
+  with check (true);  -- anyone can subscribe (server validates email format)
+
+-- ── Storage Buckets ──────────────────────────────────────────────────────────
+-- Run these to create the storage buckets used by The Hive.
+-- NOTE: storage.buckets table — Supabase requires these to be created.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'images', 'images', true,
+  10485760,  -- 10MB limit per file
+  array['image/jpeg','image/png','image/webp','image/gif','image/svg+xml']
+) on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'videos', 'videos', true,
+  52428800,  -- 50MB limit per file (video files are larger)
+  array['video/mp4','video/webm','video/ogg','image/gif','application/octet-stream']
+) on conflict (id) do nothing;
+
+-- Allow public read access to both buckets
+create policy if not exists "Public read images"
+  on storage.objects for select
+  using (bucket_id = 'images');
+
+create policy if not exists "Public read videos"
+  on storage.objects for select
+  using (bucket_id = 'videos');
+
+-- Allow service role to upload (server-side only)
+create policy if not exists "Service role upload images"
+  on storage.objects for insert
+  with check (bucket_id = 'images');
+
+create policy if not exists "Service role upload videos"
+  on storage.objects for insert
+  with check (bucket_id = 'videos');

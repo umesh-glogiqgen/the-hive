@@ -101,7 +101,8 @@ export default function AcquirePage() {
   const triggerHunt = async () => {
     setHunting(true);
     await post({ action: "hunt" });
-    setTimeout(() => { setHunting(false); load(); }, 5000);
+    setHunting(false);
+    load();
   };
 
   const startOutreach = async (id: string) => {

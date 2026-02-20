@@ -91,7 +91,7 @@ Return ONLY this JSON:
   } catch { /* fall through */ }
 
   return {
-    title: `${pageTitle} | VoxYZ`,
+    title: `${pageTitle} | The Hive`,
     description: `Learn everything about ${targetKeyword}. Expert guide with actionable tips for 2026.`,
     keywords: [targetKeyword, pageTitle.toLowerCase(), "guide", "tips"],
     ogTitle: pageTitle,

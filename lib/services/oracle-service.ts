@@ -75,7 +75,7 @@ export async function analyzeSystemPerformance(days = 7): Promise<OracleReport> 
     .map((s: Record<string, unknown>) => `[${s.agent_id}] ${s.type}: ${String(s.message).slice(0, 80)}`)
     .join("\n");
 
-  const aiPrompt = `You are Oracle, an analytics AI for VoxYZ's autonomous agent company.
+  const aiPrompt = `You are Oracle, an analytics AI for The Hive's autonomous agent company.
 
 Recent activity (last ${days} days):
 ${signalSummary}

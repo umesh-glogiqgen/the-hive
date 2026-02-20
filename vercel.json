@@ -21,8 +21,28 @@
       "schedule": "0 7,19 * * *"
     },
     {
+      "path": "/api/cron/outreach",
+      "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/cron/followup",
+      "schedule": "0 */12 * * *"
+    },
+    {
+      "path": "/api/cron/weekly",
+      "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/cron/briefing",
+      "schedule": "0 8 * * *"
+    },
+    {
       "path": "/api/heartbeat",
       "schedule": "0 */2 * * *"
+    },
+    {
+      "path": "/api/cron/newsletter",
+      "schedule": "0 7 * * *"
     }
   ]
 }

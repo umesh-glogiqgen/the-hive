@@ -73,7 +73,7 @@ const IMAGE_STYLES: Record<string, { sizes: [number, number][] }> = {
 const VIDEO_AGENTS = new Set(["pixel"]);
 
 // Agents that should auto-post to social media
-const POST_AGENTS = new Set(["buzz"]);
+const POST_AGENTS = new Set(["buzz", "pixel"]);
 
 // Flux agent - generates UI/UX components
 const FLUX_AGENT = "flux";
@@ -220,7 +220,7 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
       await createSignal(agentId, "started", `Rival scanning competitive landscape...`);
       const alerts = await getDailyCompetitorDigest();
       output = `# Competitor Intelligence Report\n\n${alerts.map(a =>
-        `## [${a.urgency.toUpperCase()}] ${a.competitor} — ${a.type}\n${a.summary}\n\n**VoxYZ Action:** ${a.actionable}`
+        `## [${a.urgency.toUpperCase()}] ${a.competitor} — ${a.type}\n${a.summary}\n\n**Our Action:** ${a.actionable}`
       ).join("\n\n")}`;
       if (alerts.filter(a => a.urgency === "high").length > 0) {
         await createSignal(agentId, "found",
@@ -237,7 +237,7 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
 
     } else if (agentId === "herald") {
       // ── HERALD: PR & Communications ──────────────────────
-      output = await askAgent(agentId, task.title, `You are Herald, VoxYZ's PR & Communications agent.
+      output = await askAgent(agentId, task.title, `You are Herald, The Hive's PR & Communications agent.
 Task: ${task.title}
 ${task.description}
 
@@ -245,14 +245,14 @@ Write a compelling press release or announcement. Include:
 - Attention-grabbing headline
 - Dateline and opening paragraph (who/what/when/where/why)
 - Key details and quotes
-- Boilerplate about VoxYZ: "VoxYZ is an autonomous AI company with 33 specialized agents working 24/7 to research, build, and ship products."
+- Boilerplate about The Hive: "The Hive is an autonomous AI company with 21 specialized agents working 24/7 to research, build, and ship products."
 - Contact info placeholder
 
 Keep it professional, newsworthy, and under 500 words.`);
 
     } else if (agentId === "cipher") {
       // ── CIPHER: Security audit ────────────────────────────
-      output = await askAgent(agentId, task.title, `You are Cipher, VoxYZ's security auditor agent.
+      output = await askAgent(agentId, task.title, `You are Cipher, The Hive's security auditor agent.
 Task: ${task.title}
 ${task.description}
 
@@ -269,7 +269,7 @@ Provide a structured report with: CRITICAL / HIGH / MEDIUM / LOW findings and sp
 
     } else if (agentId === "aide") {
       // ── AIDE: Customer support ────────────────────────────
-      output = await askAgent(agentId, task.title, `You are Aide, VoxYZ's customer support agent.
+      output = await askAgent(agentId, task.title, `You are Aide, The Hive's customer support agent.
 Task: ${task.title}
 ${task.description}
 
@@ -308,8 +308,14 @@ If it's an FAQ, provide a complete answer. If it's an escalation, draft the resp
         generateVideoWithType(videoPrompt, 1280, 720),
         generateImage(videoPrompt, 1280, 720),
       ]);
-      videos = [videoResult.url];
-      images = [thumbnail];
+      // Only treat as video if the API actually returned a real video (not image fallback)
+      if (videoResult.type === "video") {
+        videos = [videoResult.url];
+      } else {
+        // Fallback was an image — store it as an image, not video
+        images = [videoResult.url, thumbnail].filter(Boolean);
+      }
+      images = images.length > 0 ? images : [thumbnail];
       console.log(`[Engine] Video result: type=${videoResult.type}, source=${videoResult.source}`);
     } else {
       // ── IMAGE GENERATION (all other agents) ─────────────

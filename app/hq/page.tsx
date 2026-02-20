@@ -3,7 +3,7 @@
 /**
  * THE HIVE — COMPANY HQ
  * One unified war room showing everything the company is doing.
- * Better than Auto-Company's control deck. Better than VoxYZ's dashboard.
+ * Better than any other autonomous company dashboard out there.
  * 21 agents. 5 teams. Real-time. All in one page.
  */
 

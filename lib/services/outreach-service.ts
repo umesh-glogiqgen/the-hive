@@ -54,7 +54,7 @@ function buildEmailPrompt(
   const typeInstructions: Record<EmailType, string> = {
     introduction: `Write email #1 in a cold outreach sequence. Goal: Make a memorable first impression.
 - Open with ONE sentence acknowledging their specific need
-- 2-3 sentences on how VoxYZ can solve it (outcomes, not process)
+- 2-3 sentences on how The Hive can solve it (outcomes, not process)
 - One relevant past result (e.g., "helped a SaaS in ${prospect.industry} increase signups 40%")
 - Soft CTA: "Would a 15-minute call next week make sense?"
 - Under 150 words, conversational tone`,
@@ -105,8 +105,8 @@ CLIENT DETAILS:
 - Location: ${prospect.location || "Worldwide"}
 - Budget: ${prospect.budget || "Not specified"}
 
-SENDER: VoxYZ — AI-powered web development agency
-Portfolio: voxyz.space
+SENDER: The Hive — AI-powered web development agency
+Portfolio: ${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}/hire
 Stack: Next.js, React, TypeScript, AI integrations
 Differentiator: 21 AI agents working 24/7, 3-5x faster delivery${context}
 
@@ -257,6 +257,10 @@ export async function sendIntroductionEmail(prospectId: string): Promise<boolean
         `Cold email sent to ${prospect.company_name} (${prospect.email})`,
         { prospect_id: prospectId, message_id: result.messageId }
       );
+
+      // Notify Kevin on Telegram so he knows an email was sent
+      await notifyFounder(prospect.company_name, prospect.email, intro.subject);
+
       return true;
     } else {
       console.error("[outreach-service] email failed:", result.error);
@@ -381,13 +385,28 @@ function buildEmailHtml(
   ${paragraphs}
 
   <p style="margin: 24px 0 8px; line-height: 1.7; color: #333;">Best,</p>
-  <p style="margin: 0; font-weight: 600; color: #1a1a1a;">The VoxYZ Team</p>
-  <p style="margin: 4px 0 0; color: #666; font-size: 13px;">AI-powered development agency · <a href="https://voxyz.space" style="color: #f59e0b; text-decoration: none;">voxyz.space</a></p>
+  <table style="border-collapse: collapse; margin: 0;">
+    <tr>
+      <td style="padding-right: 14px; border-right: 3px solid #f59e0b; vertical-align: top;">
+        <div style="font-weight: 700; font-size: 15px; color: #1a1a1a; margin: 0;">Kevin</div>
+        <div style="font-size: 12px; color: #888; margin: 2px 0 6px;">Founder · The Hive</div>
+        <div style="font-size: 12px;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}" style="color: #f59e0b; text-decoration: none; font-weight: 600;">thehive.ai</a>
+          &nbsp;·&nbsp;
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}/hire" style="color: #10b981; text-decoration: none;">Book a call →</a>
+        </div>
+      </td>
+      <td style="padding-left: 14px; vertical-align: top; font-size: 11px; color: #999; line-height: 1.6;">
+        AI-assisted dev · Next.js · Flutter<br>
+        Projects from $1,500 · Reply in 24h
+      </td>
+    </tr>
+  </table>
 
-  <hr style="border: none; border-top: 1px solid #eee; margin: 32px 0 16px;">
-  <p style="font-size: 11px; color: #999; margin: 0;">
-    You're receiving this because we found your project listing online.
-    <a href="mailto:hello@voxyz.space?subject=Unsubscribe" style="color: #999;">Unsubscribe</a>
+  <hr style="border: none; border-top: 1px solid #eee; margin: 28px 0 12px;">
+  <p style="font-size: 11px; color: #bbb; margin: 0; line-height: 1.6;">
+    Found your listing online and thought we could help. Not interested?
+    Just reply "stop" and I'll remove you immediately — no hard feelings.
   </p>
 </body>
 </html>`;
@@ -414,4 +433,29 @@ export async function startProspectOutreach(prospect: Prospect): Promise<void> {
   } catch (err) {
     console.error("[outreach-service] startProspectOutreach error:", err);
   }
+}
+
+// ── Telegram: notify Kevin when a cold email is sent ─────────────────────────
+async function notifyFounder(company: string, email: string, subject: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat  = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return;
+
+  const text = [
+    `📤 *Cold email sent by Forge!*`,
+    ``,
+    `*To:* ${company}`,
+    `*Email:* ${email}`,
+    `*Subject:* ${subject}`,
+    ``,
+    `✅ If they reply → lands in your Gmail (klenin795@gmail.com)`,
+    `📊 Track in /acquire dashboard`,
+  ].join("\n");
+
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method:  "POST",
+    headers: { "Content-Type": "application/json" },
+    body:    JSON.stringify({ chat_id: chat, text, parse_mode: "Markdown" }),
+    signal:  AbortSignal.timeout(8000),
+  }).catch(() => {}); // never throw — notification is best-effort
 }

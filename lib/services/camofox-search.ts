@@ -149,3 +149,39 @@ export async function upworkSearch(skills: string): Promise<string> {
     return `[Could not reach Upwork — camofox may not be running]`;
   }
 }
+
+/**
+ * Extract email address from a website using Camofox.
+ * Browses the homepage + /contact page and looks for email patterns.
+ * Used by Hunter to find emails for prospects who didn't list one in their post.
+ */
+export async function extractEmailFromWebsite(websiteUrl: string): Promise<string | null> {
+  // Normalize URL
+  const base = websiteUrl.startsWith("http") ? websiteUrl : `https://${websiteUrl}`;
+  const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
+
+  // Pages to check: homepage + /contact + /about
+  const pagesToCheck = [
+    base,
+    base.replace(/\/$/, "") + "/contact",
+    base.replace(/\/$/, "") + "/about",
+  ];
+
+  for (const page of pagesToCheck) {
+    try {
+      const snapshot = await browseUrl(page);
+      const matches  = snapshot.match(EMAIL_RE) || [];
+      // Filter out common non-contact emails (noreply, support spam etc.)
+      const valid = matches.find(e =>
+        !e.includes("noreply") &&
+        !e.includes("no-reply") &&
+        !e.includes("example.com") &&
+        !e.includes("sentry") &&
+        !e.includes("cloudflare")
+      );
+      if (valid) return valid;
+    } catch { /* page not found or camofox failed — try next */ }
+  }
+
+  return null;
+}

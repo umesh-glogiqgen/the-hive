@@ -104,6 +104,45 @@ const SOCIAL_GUIDE: Record<string, { label: string; url: string; steps: string[]
     time: '5 min',
     cost: 'Free',
   },
+  devto: {
+    label: 'Dev.to',
+    url: 'https://dev.to/settings/extensions',
+    steps: [
+      '1. Create account at dev.to (sign in with GitHub)',
+      '2. Go to Settings → Extensions',
+      '3. Scroll to "DEV Community API Keys"',
+      '4. Generate API key → name it "TheHive"',
+      '5. Set DEVTO_API_KEY = your key',
+    ],
+    time: '2 min',
+    cost: 'Free forever',
+  },
+  medium: {
+    label: 'Medium',
+    url: 'https://medium.com/me/settings/security',
+    steps: [
+      '1. Go to medium.com → your profile → Settings',
+      '2. Click "Security and apps" → "Integration tokens"',
+      '3. Enter description "TheHive" → Get integration token',
+      '4. Set MEDIUM_INTEGRATION_TOKEN = your token',
+      '5. Posts will publish under your Medium account',
+    ],
+    time: '3 min',
+    cost: 'Free (3 articles/month free)',
+  },
+  hashnode: {
+    label: 'Hashnode',
+    url: 'https://hashnode.com/settings/developer',
+    steps: [
+      '1. Create account at hashnode.com',
+      '2. Create a blog (get a publication ID)',
+      '3. Go to hashnode.com/settings/developer → Generate token',
+      '4. Get Publication ID: go to your blog → Settings → copy ID from URL',
+      '5. Set HASHNODE_TOKEN + HASHNODE_PUBLICATION_ID',
+    ],
+    time: '5 min',
+    cost: 'Free forever',
+  },
 }
 
 const AI_GUIDE: Record<string, { label: string; url: string; free: string }> = {
@@ -212,6 +251,9 @@ export default function SettingsPage() {
                             {key === 'linkedin' && `LINKEDIN_ACCESS_TOKEN=your_token`}
                             {key === 'mastodon' && `MASTODON_INSTANCE=mastodon.social\nMASTODON_ACCESS_TOKEN=your_token`}
                             {key === 'reddit' && `REDDIT_CLIENT_ID=...\nREDDIT_CLIENT_SECRET=...\nREDDIT_USERNAME=...\nREDDIT_PASSWORD=...\nREDDIT_SUBREDDIT=artificial`}
+                            {key === 'devto' && `DEVTO_API_KEY=your_api_key`}
+                            {key === 'medium' && `MEDIUM_INTEGRATION_TOKEN=your_token`}
+                            {key === 'hashnode' && `HASHNODE_TOKEN=your_token\nHASHNODE_PUBLICATION_ID=your_pub_id`}
                           </div>
                           <p className="mt-2 text-xs text-white/25">Add these to Vercel Environment Variables → Redeploy</p>
                         </div>

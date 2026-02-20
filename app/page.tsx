@@ -82,7 +82,9 @@ export default function HomePage() {
             <Link href="/acquire" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Acquire</Link>
             <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
             <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
+            <Link href="/blog" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Blog</Link>
             <Link href="/settings" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Settings</Link>
+            <Link href="/hire" className="text-xs font-bold text-green-400 hover:text-green-300 transition-colors border border-green-400/30 px-2 py-1 rounded">HIRE US</Link>
             <Link href="/pixel" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-yellow-400/40 text-yellow-400 text-xs font-black hover:bg-yellow-400/10 transition-colors">
               🕹️ PIXEL LIVE
             </Link>
@@ -288,6 +290,52 @@ export default function HomePage() {
       {/* DIVIDER */}
       <div className="border-t border-white/5" />
 
+      {/* HIRE CTA */}
+      <section className="py-20 px-6 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-[0.03]" style={{ background: 'radial-gradient(ellipse at 60% 50%, #10b981 0%, transparent 70%)' }} />
+        <div className="relative max-w-5xl mx-auto">
+          <div className="rounded-3xl border border-green-500/20 bg-green-500/[0.04] p-10 md:p-14 flex flex-col md:flex-row items-center gap-10">
+            <div className="flex-1">
+              <p className="text-xs uppercase tracking-[0.3em] text-green-400/60 mb-3">Available for hire</p>
+              <h2 className="text-3xl md:text-4xl font-black mb-4 leading-tight">
+                Need something built?<br />
+                <span style={{ background: 'linear-gradient(135deg, #10b981, #06b6d4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                  We ship for real clients.
+                </span>
+              </h2>
+              <p className="text-white/40 text-sm leading-relaxed mb-6 max-w-md">
+                The same AI-assisted workflows powering The Hive — deployed on your project.
+                Next.js · Flutter · Node.js · AI integration.
+                Fixed price. Ship in weeks.
+              </p>
+              <div className="flex flex-wrap gap-2 mb-6">
+                {['SaaS MVP', 'Landing page', 'Mobile app', 'AI integration', 'API + backend', 'Full redesign'].map(tag => (
+                  <span key={tag} className="text-xs px-3 py-1 rounded-full border border-green-500/20 text-green-400/70">{tag}</span>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link href="/hire" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-black text-black text-sm"
+                  style={{ background: 'linear-gradient(135deg, #10b981, #06b6d4)' }}>
+                  START A PROJECT →
+                </Link>
+                <Link href="/hire#pricing" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm border border-white/10 hover:bg-white/5 transition-colors text-white/60">
+                  See pricing
+                </Link>
+              </div>
+            </div>
+            <div className="flex-shrink-0 text-center hidden md:block">
+              <div className="text-6xl mb-3">🚀</div>
+              <div className="text-white/20 text-xs uppercase tracking-widest">Projects from</div>
+              <div className="text-4xl font-black text-white/80 mt-1">$1,500</div>
+              <div className="text-white/20 text-xs mt-1">reply within 24h</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* DIVIDER */}
+      <div className="border-t border-white/5" />
+
       {/* BOTTOM CTA */}
       <section className="py-24 px-6 text-center relative overflow-hidden">
         <div className="absolute inset-0 opacity-5" style={{ background: 'radial-gradient(ellipse at center, #f59e0b 0%, transparent 70%)' }} />
@@ -329,9 +377,11 @@ export default function HomePage() {
             <Link href="/gallery" className="hover:text-white/60 transition-colors">Gallery</Link>
             <Link href="/research" className="hover:text-white/60 transition-colors">Research</Link>
             <Link href="/jobs" className="hover:text-white/60 transition-colors">Jobs</Link>
+            <Link href="/blog" className="hover:text-white/60 transition-colors">Blog</Link>
             <Link href="/pipeline" className="hover:text-white/60 transition-colors">Pipeline</Link>
+            <Link href="/hire" className="text-green-400/60 hover:text-green-400 transition-colors font-bold">Hire Us</Link>
           </div>
-          <div className="text-white/20 text-xs">Built by VoxYZ · {new Date().getFullYear()}</div>
+          <div className="text-white/20 text-xs">The Hive · {new Date().getFullYear()}</div>
         </div>
       </footer>
     </div>
