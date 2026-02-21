@@ -684,6 +684,50 @@ async function postBlueskyPhoto(text, imageUrl) {
 // ── TWITTER/X — OAuth 1.0a with image upload ──────────────────────────
 // Uses crosspost-compatible manual OAuth 1.0a signing
 
+// ── TWITTER THREAD PARSER ─────────────────────────────────────────────
+// Splits AI-generated thread content into individual tweet segments.
+// Handles formats: "Tweet N:", "N/", "[N]", or plain double-newline blocks.
+function parseThreadTweets(content, maxChars = 270) {
+  const text = content.trim();
+
+  // "Tweet N:" format (most common from AI prompts)
+  if (/^Tweet\s*\d+\s*:/im.test(text)) {
+    const parts = text.split(/\n*Tweet\s*\d+\s*:\s*/i).filter(t => t.trim());
+    if (parts.length >= 2) return parts.map(t => t.trim().slice(0, maxChars));
+  }
+
+  // "N/" format (Twitter convention — e.g. "1/ Hook")
+  if (/^\d+\//m.test(text)) {
+    const parts = text.split(/\n*\d+\/\s*/m).filter(t => t.trim());
+    if (parts.length >= 2) return parts.map(t => t.trim().slice(0, maxChars));
+  }
+
+  // "[N]" format
+  if (/^\[\d+\]/m.test(text)) {
+    const parts = text.split(/\n*\[\d+\]\s*/m).filter(t => t.trim());
+    if (parts.length >= 2) return parts.map(t => t.trim().slice(0, maxChars));
+  }
+
+  // Fallback: split on double newlines, merge short blocks, cap at 8 tweets
+  const paras = text.split(/\n\n+/).filter(p => p.trim());
+  if (paras.length <= 1) return [text.slice(0, maxChars)];
+
+  const tweets = [];
+  let current = "";
+  for (const para of paras) {
+    const line = para.trim();
+    const merged = current ? current + "\n\n" + line : line;
+    if (current && merged.length > maxChars) {
+      tweets.push(current.slice(0, maxChars));
+      current = line;
+    } else {
+      current = merged;
+    }
+  }
+  if (current) tweets.push(current.slice(0, maxChars));
+  return tweets.slice(0, 8);
+}
+
 async function postTwitter(text, imageUrl) {
   if (!TWITTER_API_KEY || !TWITTER_API_SECRET || !TWITTER_ACCESS_TOKEN || !TWITTER_ACCESS_SECRET) {
     return skip("Twitter/X");
@@ -705,7 +749,6 @@ async function postTwitter(text, imageUrl) {
     ).join("&");
     const base = `${method}&${encodeURIComponent(url)}&${encodeURIComponent(sorted)}`;
     const signingKey = `${encodeURIComponent(TWITTER_API_SECRET)}&${encodeURIComponent(TWITTER_ACCESS_SECRET)}`;
-
     const signature = createHmac("sha256", signingKey).update(base).digest("base64");
     oauthParams.oauth_signature = signature;
     return "OAuth " + Object.keys(oauthParams).sort().map(k =>
@@ -714,46 +757,59 @@ async function postTwitter(text, imageUrl) {
   }
 
   try {
+    // Upload image for the first tweet
     let mediaId = null;
-
-    // Upload image if provided
     if (imageUrl) {
       try {
         const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(15000) });
         if (imgRes.ok) {
-          const imgBuf = await imgRes.arrayBuffer();
-          const b64 = Buffer.from(imgBuf).toString("base64");
+          const b64 = Buffer.from(await imgRes.arrayBuffer()).toString("base64");
           const uploadUrl = "https://upload.twitter.com/1.1/media/upload.json";
-          const authHeader = buildOAuthHeader("POST", uploadUrl);
           const uploadRes = await fetch(uploadUrl, {
-            method: "POST",
-            headers: { Authorization: authHeader, "Content-Type": "application/x-www-form-urlencoded" },
-            body: `media_data=${encodeURIComponent(b64)}`,
+            method:  "POST",
+            headers: { Authorization: buildOAuthHeader("POST", uploadUrl), "Content-Type": "application/x-www-form-urlencoded" },
+            body:    `media_data=${encodeURIComponent(b64)}`,
           });
-          if (uploadRes.ok) {
-            const { media_id_string } = await uploadRes.json();
-            mediaId = media_id_string;
-          }
+          if (uploadRes.ok) mediaId = (await uploadRes.json()).media_id_string;
         }
-      } catch { /* image upload optional — post without it */ }
+      } catch { /* image upload optional */ }
     }
 
-    // Post tweet via v2 API
     const tweetUrl = "https://api.twitter.com/2/tweets";
-    const authHeader = buildOAuthHeader("POST", tweetUrl);
-    const body = { text: text.slice(0, 280) };
-    if (mediaId) body.media = { media_ids: [mediaId] };
+    const tweets   = parseThreadTweets(text);
 
-    const res = await fetch(tweetUrl, {
-      method: "POST",
-      headers: { Authorization: authHeader, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    // Post first tweet (with image)
+    const firstBody = { text: tweets[0] };
+    if (mediaId) firstBody.media = { media_ids: [mediaId] };
+
+    const firstRes = await fetch(tweetUrl, {
+      method:  "POST",
+      headers: { Authorization: buildOAuthHeader("POST", tweetUrl), "Content-Type": "application/json" },
+      body:    JSON.stringify(firstBody),
     });
+    if (!firstRes.ok) return result("Twitter/X", false, await firstRes.text());
 
-    if (!res.ok) return result("Twitter/X", false, await res.text());
-    const data = await res.json();
-    const tweetId = data?.data?.id;
-    return result("Twitter/X", true, null, tweetId ? `https://x.com/i/web/status/${tweetId}` : null);
+    const firstId = (await firstRes.json())?.data?.id;
+    if (!firstId) return result("Twitter/X", false, "No tweet ID returned");
+
+    // Reply chain for remaining tweets
+    let lastId = firstId;
+    for (const tweet of tweets.slice(1)) {
+      await new Promise(r => setTimeout(r, 1500)); // brief pause between replies
+      const replyBody = { text: tweet, reply: { in_reply_to_tweet_id: lastId } };
+      const replyRes  = await fetch(tweetUrl, {
+        method:  "POST",
+        headers: { Authorization: buildOAuthHeader("POST", tweetUrl), "Content-Type": "application/json" },
+        body:    JSON.stringify(replyBody),
+      });
+      if (replyRes.ok) {
+        lastId = (await replyRes.json())?.data?.id || lastId;
+      }
+      // Continue even if a reply fails — partial thread is better than nothing
+    }
+
+    const threadLen = tweets.length > 1 ? ` (${tweets.length}-tweet thread)` : "";
+    return result("Twitter/X", true, null, `https://x.com/i/web/status/${firstId}${threadLen}`);
   } catch (e) {
     return result("Twitter/X", false, e.message);
   }
@@ -1212,7 +1268,7 @@ async function main() {
     // ── Short-form (tweet/thread format) ───────────────────────────
     postTelegramPhoto(content, imageUrl),         // Full thread + image
     postBlueskyPhoto(firstPara, imageUrl),        // First paragraph + image
-    postTwitter(firstPara, imageUrl),             // First paragraph (280 chars)
+    postTwitter(content, imageUrl),               // Full thread (auto-split into reply chain)
     postDiscordEmbed(content, imageUrl),          // Full thread + image embed
     postMastodon(firstPara),                      // First paragraph (500 char limit)
     postLinkedIn(content.slice(0, 3000)),         // Full thread (3000 char limit)
