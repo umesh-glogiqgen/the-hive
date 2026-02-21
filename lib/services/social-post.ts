@@ -798,6 +798,50 @@ export async function postToRentry(title: string, content: string): Promise<Post
   }
 }
 
+// ── Nostr — Decentralised social (crypto + developer community) ───────
+// NOSTR_PRIVATE_KEY = hex private key (64 chars)
+
+export async function postToNostr(text: string): Promise<PostResult> {
+  const privKeyHex = process.env.NOSTR_PRIVATE_KEY;
+  if (!privKeyHex) return { platform: "nostr", success: false, draft: true, error: "NOSTR_PRIVATE_KEY not set" };
+
+  try {
+    const { finalizeEvent, getPublicKey } = await import("nostr-tools");
+    const { hexToBytes } = await import("@noble/hashes/utils");
+    const { SimplePool } = await import("nostr-tools/pool");
+
+    const privKey = hexToBytes(privKeyHex);
+    const pubKey  = getPublicKey(privKey);
+
+    const event = finalizeEvent({
+      kind:       1,
+      created_at: Math.floor(Date.now() / 1000),
+      tags:       [["t", "ai"], ["t", "buildinpublic"], ["t", "autonomousai"]],
+      content:    text.slice(0, 800),
+      pubkey:     pubKey,
+    }, privKey);
+
+    const relays = [
+      "wss://relay.damus.io",
+      "wss://nos.lol",
+      "wss://relay.nostr.band",
+      "wss://nostr.wine",
+    ];
+
+    const pool = new SimplePool();
+    await Promise.allSettled(pool.publish(relays, event));
+    pool.close(relays);
+
+    return {
+      platform: "nostr",
+      success:  true,
+      postUrl:  `https://nostr.band/${event.id}`,
+    };
+  } catch (err) {
+    return { platform: "nostr", success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 // ── Post to all configured platforms ─────────────────────────────────
 
 export async function postToAllConfigured(
@@ -833,6 +877,8 @@ export async function postToAllConfigured(
     postToPinterest(title, text, imageUrl),
     // Tumblr — needs credentials but massive creative/tech audience
     postToTumblr(title, text),
+    // Nostr — decentralised, crypto + developer community
+    postToNostr(text.slice(0, 800)),
   ]);
 
   const results: PostResult[] = [];
@@ -864,6 +910,7 @@ export async function postToSocial(platform: string, text: string, imageUrl?: st
     case "gist":       return postToGist(title, text);
     case "pinterest":  return postToPinterest(title, text, imageUrl);
     case "tumblr":     return postToTumblr(title, text);
+    case "nostr":      return postToNostr(text);
     default: return { platform, success: false, draft: true, error: `${platform} not supported` };
   }
 }
