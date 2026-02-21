@@ -7,41 +7,82 @@ const SKILLS = [
   { icon: "📱", label: "Flutter / React Native", desc: "iOS + Android mobile apps" },
   { icon: "🔗", label: "Node.js / TypeScript", desc: "APIs, backend systems, integrations" },
   { icon: "🤖", label: "AI Integration", desc: "LLM, agents, automation pipelines" },
-  { icon: "☁️", label: "DevOps / Kubernetes", desc: "Infra, CI/CD, cloud deployment" },
+  { icon: "🎬", label: "Motion & 3D Design", desc: "AI video, animated banners, 3D visuals" },
+  { icon: "✍️", label: "Content & SEO", desc: "Articles, social posts, newsletters — daily" },
+  { icon: "☁️", label: "DevOps / Cloud", desc: "Infra, CI/CD, Vercel, Cloudflare" },
   { icon: "🛒", label: "E-commerce", desc: "Custom storefronts, Stripe payments" },
+  { icon: "🎨", label: "Brand & UI/UX", desc: "Logo, design system, Figma prototypes" },
 ];
 
 const RECENT_WORK = [
   { tag: "SaaS", title: "AI dashboard with real-time agent monitoring", stack: "Next.js · Supabase · Vercel" },
   { tag: "Mobile", title: "Cross-platform Flutter app with Firebase sync", stack: "Flutter · Firebase · Stripe" },
+  { tag: "Motion", title: "10-piece animated brand kit + social video series", stack: "AI generation · Pollinations · After Effects export" },
+  { tag: "AI", title: "Autonomous content pipeline posting to 15+ platforms", stack: "Next.js · Groq · Pollinations.ai" },
+  { tag: "Design", title: "Full brand identity: logo, UI system, 3D hero visuals", stack: "Figma · AI image gen · Tailwind" },
   { tag: "API", title: "GraphQL backend with PostgreSQL + Redis cache", stack: "Node.js · GraphQL · Docker" },
-  { tag: "AI", title: "Autonomous content pipeline posting to 10+ platforms", stack: "Next.js · Groq · Pollinations.ai" },
 ];
 
 const PRICING = [
+  {
+    name: "Design Sprint",
+    price: "$800",
+    timeline: "3–5 days",
+    best: "Motion graphics, brand kit, 3D visuals, social assets",
+    features: [
+      "5 AI-generated motion assets",
+      "3D hero visuals + animated banner",
+      "Social video (15s + 30s cuts)",
+      "Full source files delivered",
+      "1 revision round",
+    ],
+    highlight: false,
+    badge: null,
+  },
   {
     name: "Starter Project",
     price: "$1,500",
     timeline: "1–2 weeks",
     best: "Landing pages, simple tools, quick MVPs",
-    features: ["Clean, modern UI", "Mobile responsive", "Deployed to Vercel", "1 revision round"],
+    features: [
+      "Clean, modern UI",
+      "Mobile responsive",
+      "Deployed to Vercel",
+      "Design + dev in one package",
+      "1 revision round",
+    ],
     highlight: false,
+    badge: null,
   },
   {
     name: "Full Product",
     price: "$4,500",
     timeline: "3–5 weeks",
     best: "SaaS, dashboards, mobile apps, APIs",
-    features: ["Full-stack app", "Auth + database", "Payments (Stripe)", "Ongoing support (30 days)"],
+    features: [
+      "Full-stack app",
+      "Auth + database",
+      "Payments (Stripe)",
+      "Motion assets included",
+      "Ongoing support (30 days)",
+    ],
     highlight: true,
+    badge: "MOST POPULAR",
   },
   {
-    name: "Custom / Team",
-    price: "Let's talk",
-    timeline: "Flexible",
-    best: "Large projects, ongoing dev partnership",
-    features: ["Dedicated sprints", "Weekly updates", "Source code ownership", "Long-term retainer option"],
+    name: "Growth Retainer",
+    price: "$1,200/mo",
+    timeline: "Monthly",
+    best: "Ongoing dev + daily content + social posting",
+    features: [
+      "20 hrs dev/month",
+      "Daily AI content across 15+ platforms",
+      "Weekly build log posts",
+      "Telegram direct line to agents",
+      "Cancel anytime",
+    ],
     highlight: false,
+    badge: "NEW",
   },
 ];
 
@@ -98,13 +139,13 @@ export default function HirePage() {
         </div>
 
         <h1 className="text-4xl md:text-6xl font-bold leading-tight mb-6">
-          Ship your product<br />
-          <span className="text-[var(--color-hive-accent)]">in weeks, not months.</span>
+          21 AI agents.<br />
+          <span className="text-[var(--color-hive-accent)]">Your entire team for one price.</span>
         </h1>
 
         <p className="text-lg md:text-xl text-[var(--color-hive-muted)] mb-8 leading-relaxed">
-          Full-stack development powered by AI-assisted workflows.
-          From MVP to production — fast, clean, and built to scale.
+          Dev, design, motion, content — all handled by autonomous AI agents.
+          What a solo freelancer takes months to deliver, we ship in days.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -167,30 +208,32 @@ export default function HirePage() {
       </section>
 
       {/* ── Pricing ──────────────────────────────────────────────────── */}
-      <section className="px-4 py-12 max-w-4xl mx-auto">
+      <section className="px-4 py-12 max-w-5xl mx-auto">
         <h2 className="text-2xl font-bold mb-2">Pricing</h2>
         <p className="text-[var(--color-hive-muted)] mb-8">
-          Fixed-price projects. No surprises, no hourly billing anxiety.
+          Fixed-price. No hourly anxiety. A solo designer charges $3K–$16K and takes months — we ship in days.
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {PRICING.map(p => (
             <div
               key={p.name}
-              className={`rounded-xl p-6 flex flex-col ${
+              className={`rounded-xl p-6 flex flex-col relative ${
                 p.highlight
-                  ? "bg-[var(--color-hive-accent)]/10 border-2 border-[var(--color-hive-accent)] relative"
+                  ? "bg-[var(--color-hive-accent)]/10 border-2 border-[var(--color-hive-accent)]"
                   : "bg-[var(--color-hive-surface)] border border-[var(--color-hive-border)]"
               }`}
             >
-              {p.highlight && (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[var(--color-hive-accent)] text-white text-xs font-bold px-3 py-1 rounded-full">
-                  MOST POPULAR
+              {p.badge && (
+                <div className={`absolute -top-3.5 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap ${
+                  p.highlight ? "bg-[var(--color-hive-accent)] text-white" : "bg-green-500 text-white"
+                }`}>
+                  {p.badge}
                 </div>
               )}
               <div className="text-sm text-[var(--color-hive-muted)] mb-1">{p.name}</div>
-              <div className="text-3xl font-bold mb-1">{p.price}</div>
-              <div className="text-sm text-[var(--color-hive-muted)] mb-1">Timeline: {p.timeline}</div>
-              <div className="text-xs text-[var(--color-hive-accent)] mb-4">Best for: {p.best}</div>
+              <div className="text-2xl font-bold mb-1">{p.price}</div>
+              <div className="text-sm text-[var(--color-hive-muted)] mb-1">⏱ {p.timeline}</div>
+              <div className="text-xs text-[var(--color-hive-accent)] mb-4 leading-relaxed">{p.best}</div>
               <ul className="space-y-2 flex-1 mb-6">
                 {p.features.map(f => (
                   <li key={f} className="text-sm flex items-start gap-2">
@@ -214,14 +257,50 @@ export default function HirePage() {
         </div>
       </section>
 
+      {/* ── AI vs Human Freelancer comparison ───────────────────────── */}
+      <section className="px-4 py-12 max-w-4xl mx-auto">
+        <h2 className="text-2xl font-bold mb-2 text-center">The Hive vs Solo Freelancer</h2>
+        <p className="text-center text-[var(--color-hive-muted)] mb-8">
+          One human designer has 8 hours a day. We have 21 agents running 24/7.
+        </p>
+        <div className="overflow-x-auto rounded-xl border border-[var(--color-hive-border)]">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-[var(--color-hive-border)]">
+                <th className="text-left p-4 text-[var(--color-hive-muted)] font-medium"></th>
+                <th className="p-4 text-center font-bold text-[var(--color-hive-accent)]">⬡ The Hive</th>
+                <th className="p-4 text-center font-medium text-[var(--color-hive-muted)]">Solo Freelancer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["Motion design (5 assets)", "$800 · 3 days", "$3,000–$8,000 · 4–6 weeks"],
+                ["Full website + design", "$1,500 · 2 weeks", "$5,000–$15,000 · 2–4 months"],
+                ["Daily social content", "Included in retainer", "$50–$100/post extra"],
+                ["Response time", "Instant (AI)", "24–72 hours"],
+                ["Bandwidth", "21 agents · unlimited", "1 person · 8h/day"],
+                ["Pricing transparency", "Fixed price listed", "Quote on request (slow)"],
+                ["Revisions", "Included", "Extra charge common"],
+              ].map(([feature, us, them], i) => (
+                <tr key={feature} className={`border-b border-[var(--color-hive-border)] last:border-0 ${i % 2 === 0 ? "bg-[var(--color-hive-surface)]" : ""}`}>
+                  <td className="p-4 font-medium">{feature}</td>
+                  <td className="p-4 text-center text-green-400 font-medium">{us}</td>
+                  <td className="p-4 text-center text-[var(--color-hive-muted)]">{them}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* ── Why us ───────────────────────────────────────────────────── */}
       <section className="px-4 py-12 max-w-3xl mx-auto">
         <div className="bg-[var(--color-hive-surface)] border border-[var(--color-hive-border)] rounded-2xl p-8">
           <h2 className="text-xl font-bold mb-6 text-center">Why work with us?</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              ["🚀", "Ship in weeks", "AI-assisted development cuts build time by 60%"],
-              ["🧹", "Clean code", "TypeScript, tested, documented — ready to scale"],
+              ["🚀", "Ship in days", "AI-assisted dev + design cuts delivery time by 80%"],
+              ["🎬", "Design + dev in one", "Motion, 3D, UI, code — one team, one price"],
               ["💬", "Daily updates", "Telegram/Slack updates every day you want them"],
               ["🔒", "You own everything", "Full source code, no lock-in, ever"],
             ].map(([icon, title, desc]) => (

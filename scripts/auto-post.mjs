@@ -225,6 +225,33 @@ const EXTENDED_HIVE_TOPICS = [
     angle: "Transparent breakdown of what realistic dev work costs so founders don't get surprised.",
     prompt: `Write a direct 5-tweet thread breaking down what different web dev budgets buy in 2026: $0 (DIY with Webflow/Squarespace), $500-1500 (simple landing page or script), $1500-3000 (MVP with 3-5 screens), $3000-5000 (full-featured SaaS MVP), $5000+ (production-ready app). When to hire a freelancer vs agency. End with CTA to thehive.ai/hire for fixed-price projects. Hashtags: #WebDev #Startup #Budget #Freelance.`
   },
+
+  // ── Competitor-beating: AI vs human freelancer ───────────────────
+  {
+    topic: "AI motion design vs hiring a freelance 3D designer: honest breakdown",
+    angle: "Solo designers charge $3K–$16K and take months. AI does it in days for a fraction. Here's the real comparison.",
+    prompt: `Write a punchy 5-tweet thread comparing AI motion design vs hiring a freelance 3D designer in 2026. Be specific: solo designers charge $3,000–$16,000 per project, take 4–8 weeks, have limited availability. AI tools (Pollinations.ai, Runway, Midjourney, Sora) produce motion assets in hours at near-zero cost. Include a real example: a 5-asset motion package for $800 vs $8,000 from a freelancer. First-person founder angle. End with CTA to thehive.ai/hire. Hashtags: #MotionDesign #AIDesign #FreelanceVsAI #StartupDesign.`
+  },
+  {
+    topic: "Why I stopped hiring freelance designers and built an AI team instead",
+    angle: "Founders are quietly replacing entire creative teams with AI agents. Here's why.",
+    prompt: `Write a raw, honest 5-tweet building-in-public thread about replacing a freelance design/dev team with AI agents. Cover: the cost savings (was spending $5K/month, now $0), the speed improvement (weeks → days), what AI can't do yet (nuanced strategy, unique art direction), and why the ROI is undeniable for early-stage founders. First-person. Specific numbers. End: hiring at thehive.ai/hire. Hashtags: #AIDesign #BuildingInPublic #Freelance #StartupLife.`
+  },
+  {
+    topic: "How to get motion design assets in 3 days instead of 3 months",
+    angle: "Practical guide for non-designers who need quality motion content fast.",
+    prompt: `Write a practical 5-tweet thread explaining how a non-designer founder can get professional motion design assets in 72 hours using AI: 1. Use Pollinations.ai for base images, 2. Animate with Runway/Kling, 3. Add text + sound in CapCut, 4. Export for social (Reels, TikTok, LinkedIn). Compare to hiring a freelancer: quote → revision → delivery = 4 weeks minimum. End with: The Hive does this as a $800 package at thehive.ai/hire. Hashtags: #MotionDesign #AITools #ContentCreation #Founder.`
+  },
+  {
+    topic: "The hidden cost of hiring a solo freelancer no one talks about",
+    angle: "It's not just the invoice. It's the waiting, the miscommunication, the revisions, the ghosting.",
+    prompt: `Write an honest 5-tweet thread about the real cost of hiring solo freelancers that founders discover too late: waiting 3 days for a reply, vague timelines, revision arguments, half-done handoffs, ghosting after payment. Then contrast: AI-powered teams (like The Hive) deliver on fixed timelines, fixed price, daily updates via Telegram, full source code. First-person, data-driven. CTA: thehive.ai/hire. Hashtags: #Freelance #Startup #ProductDevelopment #AIAgents.`
+  },
+  {
+    topic: "The Hive vs agency vs solo freelancer: which wins for your startup?",
+    angle: "Honest comparison founders wish they had before their first hire.",
+    prompt: `Write a useful 5-tweet thread comparing 3 options for startup founders who need design + dev work: 1. Solo freelancer ($3K–$16K, slow, single-threaded), 2. Agency ($15K–$50K, bloated, generic), 3. AI-powered team like The Hive ($800–$4,500, fast, 21 agents). Be balanced — mention where humans still win (complex strategy, ultra-niche taste). End with: for most early-stage founders, The Hive is the clear ROI winner. thehive.ai/hire. Hashtags: #Startup #Freelance #Agency #AITeam.`
+  },
 ];
 
 // Pick topic based on current hour (deterministic rotation)
