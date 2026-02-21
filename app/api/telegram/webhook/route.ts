@@ -1,0 +1,358 @@
+/**
+ * Telegram Command Bot — Control The Hive from your phone
+ *
+ * Commands:
+ *   /status       — All agents + recent activity
+ *   /content      — Run content pipeline (Scout→Quill→Canvas→Buzz)
+ *   /dev          — Run dev pipeline
+ *   /business     — Run business pipeline (find jobs + proposals)
+ *   /research     — Run research pipeline
+ *   /ops          — Run ops pipeline
+ *   /post <topic> — Create + post content on a custom topic
+ *   /agents       — List all 21 agents and status
+ *   /signals      — Last 10 activity signals
+ *   /hire         — Recent hire inquiries
+ *   /stats        — Task completion stats
+ *   /help         — Show all commands
+ *
+ * Setup (one-time):
+ *   curl -X POST "https://api.telegram.org/bot{TOKEN}/setWebhook?url=https://your-app.vercel.app/api/telegram/webhook"
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const BOT_TOKEN  = process.env.TELEGRAM_BOT_TOKEN!;
+const CHAT_ID    = process.env.TELEGRAM_CHAT_ID!;
+const APP_URL    = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+
+// ── Send a Telegram message ──────────────────────────────────────────────────
+async function sendMessage(chatId: string | number, text: string, parseMode = "Markdown") {
+  await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id:    chatId,
+      text,
+      parse_mode: parseMode,
+      disable_web_page_preview: true,
+    }),
+  }).catch(() => {});
+}
+
+// ── Trigger a pipeline via the autopilot API ─────────────────────────────────
+async function triggerPipeline(team: string): Promise<string> {
+  try {
+    const res = await fetch(`${APP_URL}/api/cron/${team}`, {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return `✅ ${team} pipeline started — ${JSON.stringify(data).slice(0, 100)}`;
+    }
+    return `⚠️ Pipeline error: HTTP ${res.status}`;
+  } catch (e) {
+    return `❌ Failed to trigger pipeline: ${String(e).slice(0, 100)}`;
+  }
+}
+
+// ── /status command ──────────────────────────────────────────────────────────
+async function handleStatus(): Promise<string> {
+  const [agentsRes, signalsRes, tasksRes] = await Promise.all([
+    supabaseAdmin.from("agents").select("name, status, tasks_completed, team").order("tasks_completed", { ascending: false }),
+    supabaseAdmin.from("signals").select("message, type, created_at").order("created_at", { ascending: false }).limit(3),
+    supabaseAdmin.from("tasks").select("status").eq("status", "running"),
+  ]);
+
+  const agents = agentsRes.data || [];
+  const signals = signalsRes.data || [];
+  const runningCount = tasksRes.data?.length || 0;
+
+  const working = agents.filter(a => a.status === "working").map(a => `🟡 ${a.name}`).join(", ") || "none";
+  const totalDone = agents.reduce((s, a) => s + (a.tasks_completed || 0), 0);
+
+  const recentSignals = signals.map(s =>
+    `• ${s.message?.slice(0, 60) || "..."}`
+  ).join("\n");
+
+  return `*⬡ THE HIVE — Status*
+
+🤖 *Running tasks:* ${runningCount}
+✅ *Total completed:* ${totalDone}
+🔥 *Active agents:* ${working}
+
+*Recent activity:*
+${recentSignals || "No recent signals"}
+
+[Open Dashboard](${APP_URL})`;
+}
+
+// ── /agents command ──────────────────────────────────────────────────────────
+async function handleAgents(): Promise<string> {
+  const { data } = await supabaseAdmin
+    .from("agents")
+    .select("name, status, team, tasks_completed")
+    .order("team");
+
+  if (!data || data.length === 0) return "No agents found in database.";
+
+  const byTeam: Record<string, typeof data> = {};
+  for (const a of data) {
+    const t = a.team || "other";
+    if (!byTeam[t]) byTeam[t] = [];
+    byTeam[t].push(a);
+  }
+
+  const lines = Object.entries(byTeam).map(([team, agents]) => {
+    const rows = agents.map(a => {
+      const dot = a.status === "working" ? "🟡" : a.status === "idle" ? "⚪" : "🔵";
+      return `  ${dot} ${a.name} (${a.tasks_completed || 0} done)`;
+    }).join("\n");
+    return `*${team.toUpperCase()}*\n${rows}`;
+  });
+
+  return `*⬡ All Agents (21)*\n\n${lines.join("\n\n")}`;
+}
+
+// ── /signals command ─────────────────────────────────────────────────────────
+async function handleSignals(): Promise<string> {
+  const { data } = await supabaseAdmin
+    .from("signals")
+    .select("agent_id, type, message, created_at")
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (!data || data.length === 0) return "No signals yet.";
+
+  const lines = data.map(s => {
+    const time = new Date(s.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    return `[${time}] *${s.agent_id}* → ${s.message?.slice(0, 70) || s.type}`;
+  });
+
+  return `*⬡ Last 10 Signals*\n\n${lines.join("\n")}`;
+}
+
+// ── /stats command ───────────────────────────────────────────────────────────
+async function handleStats(): Promise<string> {
+  const [tasksRes, agentsRes, postsRes, subsRes] = await Promise.all([
+    supabaseAdmin.from("tasks").select("status"),
+    supabaseAdmin.from("agents").select("tasks_completed"),
+    supabaseAdmin.from("posts").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("newsletter_subscribers").select("id", { count: "exact", head: true }),
+  ]);
+
+  const tasks = tasksRes.data || [];
+  const completed = tasks.filter(t => t.status === "completed").length;
+  const running   = tasks.filter(t => t.status === "running").length;
+  const pending   = tasks.filter(t => t.status === "pending").length;
+  const totalByAgents = (agentsRes.data || []).reduce((s, a) => s + (a.tasks_completed || 0), 0);
+
+  return `*⬡ Hive Stats*
+
+📋 *Tasks:* ${completed} done · ${running} running · ${pending} queued
+🤖 *Agent actions:* ${totalByAgents} total
+📝 *Blog posts:* ${postsRes.count || 0}
+📧 *Subscribers:* ${subsRes.count || 0}
+
+[View Dashboard](${APP_URL})`;
+}
+
+// ── /hire command ────────────────────────────────────────────────────────────
+async function handleHire(): Promise<string> {
+  const { data } = await supabaseAdmin
+    .from("signals")
+    .select("message, created_at")
+    .ilike("message", "%hire%")
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  if (!data || data.length === 0) {
+    return `*⬡ Hire Inquiries*\n\nNo recent inquiries yet.\n\n[See Hire Page](${APP_URL}/hire)`;
+  }
+
+  const lines = data.map(s => {
+    const time = new Date(s.created_at).toLocaleDateString();
+    return `[${time}] ${s.message?.slice(0, 80)}`;
+  });
+
+  return `*⬡ Recent Hire Inquiries*\n\n${lines.join("\n\n")}\n\n[See Hire Page](${APP_URL}/hire)`;
+}
+
+// ── /post <topic> command ────────────────────────────────────────────────────
+async function handleCustomPost(topic: string): Promise<string> {
+  if (!topic.trim()) return "Usage: /post <your topic>\nExample: /post Why AI agents will replace VAs by 2027";
+
+  try {
+    // Create a content task for Quill with the custom topic
+    const res = await fetch(`${APP_URL}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId: "quill",
+        title: `Write article: ${topic}`,
+        description: `Write a high-quality article about: ${topic}. Include insights, examples, and a CTA to hire The Hive.`,
+        priority: "high",
+      }),
+    });
+
+    if (res.ok) {
+      // Also trigger content pipeline to process it
+      fetch(`${APP_URL}/api/engine/autopilot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team: "content" }),
+      }).catch(() => {});
+
+      return `✅ *Post queued!*\n\nTopic: "${topic}"\nAgent: Quill (Content Writer)\n\nWill write + post to all platforms. Check signals for updates.`;
+    }
+    return `⚠️ Could not queue post — HTTP ${res.status}`;
+  } catch (e) {
+    return `❌ Error: ${String(e).slice(0, 100)}`;
+  }
+}
+
+// ── Main command router ──────────────────────────────────────────────────────
+async function handleCommand(text: string, chatId: number): Promise<void> {
+  const [cmd, ...rest] = text.trim().split(" ");
+  const args = rest.join(" ");
+
+  // Security: only respond to your own chat
+  if (String(chatId) !== String(CHAT_ID)) {
+    await sendMessage(chatId, "⛔ Unauthorized.");
+    return;
+  }
+
+  let reply = "";
+
+  switch (cmd.toLowerCase()) {
+    case "/status":
+      reply = await handleStatus();
+      break;
+
+    case "/agents":
+      reply = await handleAgents();
+      break;
+
+    case "/signals":
+      reply = await handleSignals();
+      break;
+
+    case "/stats":
+      reply = await handleStats();
+      break;
+
+    case "/hire":
+      reply = await handleHire();
+      break;
+
+    case "/content":
+      await sendMessage(chatId, "🔄 Starting content pipeline...");
+      reply = await triggerPipeline("content");
+      break;
+
+    case "/dev":
+      await sendMessage(chatId, "🔄 Starting dev pipeline...");
+      reply = await triggerPipeline("dev");
+      break;
+
+    case "/business":
+      await sendMessage(chatId, "🔄 Starting business pipeline (job hunt + proposals)...");
+      reply = await triggerPipeline("business");
+      break;
+
+    case "/research":
+      await sendMessage(chatId, "🔄 Starting research pipeline...");
+      reply = await triggerPipeline("research");
+      break;
+
+    case "/ops":
+      await sendMessage(chatId, "🔄 Starting ops pipeline...");
+      reply = await triggerPipeline("ops");
+      break;
+
+    case "/post":
+      reply = await handleCustomPost(args);
+      break;
+
+    case "/help":
+    case "/start":
+      reply = `*⬡ The Hive — Command Center*
+
+*Pipeline Commands:*
+/content — Content pipeline (write + post)
+/dev — Dev pipeline (build websites)
+/business — Find jobs + send proposals
+/research — Market research
+/ops — Health check + coordination
+
+*Info Commands:*
+/status — Agent status + recent activity
+/agents — All 21 agents overview
+/signals — Last 10 actions taken
+/stats — Numbers (tasks, posts, subscribers)
+/hire — Recent hire inquiries
+
+*Custom:*
+/post <topic> — Write + post on any topic
+
+*Example:*
+\`/post Why every startup needs AI agents in 2026\``;
+      break;
+
+    default:
+      if (text.startsWith("/")) {
+        reply = `Unknown command: ${cmd}\n\nType /help for all commands.`;
+      }
+      // Ignore non-command messages
+      return;
+  }
+
+  if (reply) {
+    await sendMessage(chatId, reply);
+  }
+}
+
+// ── Webhook endpoint ─────────────────────────────────────────────────────────
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    const message = body?.message || body?.edited_message;
+    if (!message?.text) {
+      return NextResponse.json({ ok: true });
+    }
+
+    const text   = message.text as string;
+    const chatId = message.chat?.id as number;
+
+    // Handle command in background (don't block Telegram's 5s timeout)
+    handleCommand(text, chatId).catch(console.error);
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: true });
+  }
+}
+
+// ── GET: Webhook setup helper ────────────────────────────────────────────────
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const setup = searchParams.get("setup");
+
+  if (setup === "1") {
+    const webhookUrl = `${APP_URL}/api/telegram/webhook`;
+    const res = await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/setWebhook?url=${encodeURIComponent(webhookUrl)}`
+    );
+    const data = await res.json();
+    return NextResponse.json({ webhook_set: data, url: webhookUrl });
+  }
+
+  // Check current webhook
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getWebhookInfo`);
+  const data = await res.json();
+  return NextResponse.json(data);
+}
