@@ -18,7 +18,11 @@ export async function register() {
   // Don't auto-run during Vercel builds
   if (process.env.VERCEL_ENV === "preview") return;
 
-  const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  // NEXT_PUBLIC_APP_URL must be set in Vercel dashboard (e.g. https://your-app.vercel.app)
+  // VERCEL_URL is auto-set by Vercel to the deployment URL (no https:// prefix)
+  const BASE_URL =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
   const INTERVAL_HOURS = 2;
   const INTERVAL_MS = INTERVAL_HOURS * 60 * 60 * 1000;
 

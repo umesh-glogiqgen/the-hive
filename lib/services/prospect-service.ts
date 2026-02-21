@@ -631,7 +631,11 @@ async function searchHNHiringThread(): Promise<NewProspect[]> {
     const commentIds: number[] = (thread.kids || []).slice(0, 60); // top 60 company posts
 
     // 3. Fetch each comment (company posting) in batches of 10
+    // Also extract emails directly from raw HTML (don't rely on AI for this)
+    const EMAIL_RE_HN = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
     const commentTexts: string[] = [];
+    const directEmails: Map<string, string> = new Map(); // company → email
+
     for (let i = 0; i < commentIds.length; i += 10) {
       const batch = commentIds.slice(i, i + 10);
       const batchResults = await Promise.allSettled(
@@ -643,14 +647,25 @@ async function searchHNHiringThread(): Promise<NewProspect[]> {
       );
       for (const r of batchResults) {
         if (r.status === "fulfilled" && r.value?.text) {
-          const clean = String(r.value.text)
+          const raw   = String(r.value.text);
+          const clean = raw
             .replace(/<[^>]*>/g, " ")
             .replace(/&#x27;/g, "'")
             .replace(/&amp;/g, "&")
+            .replace(/&#64;/g, "@")     // HTML-encoded @ sign
             .replace(/\s+/g, " ")
             .slice(0, 600);
           const author = String(r.value.by || "");
-          commentTexts.push(`Author: ${author}\n${clean}\nHN: https://news.ycombinator.com/user?id=${author}`);
+
+          // Extract emails directly — HN posters often include them plainly
+          const emails = [...clean.matchAll(EMAIL_RE_HN)]
+            .map(m => m[0])
+            .filter(e => !/(noreply|no-reply|example|sentry)/i.test(e));
+          if (emails.length > 0 && author) {
+            directEmails.set(author, emails[0]);
+          }
+
+          commentTexts.push(`Author: ${author}\nEmail: ${emails[0] || "not listed"}\n${clean}\nHN: https://news.ycombinator.com/user?id=${author}`);
         }
       }
       await new Promise(r => setTimeout(r, 300));
@@ -764,46 +779,77 @@ async function searchRemotiveDirect(): Promise<NewProspect[]> {
   return prospects;
 }
 
-// ── Lightweight email extractor — no Camofox, just fetch + regex ─────────────
-// Tries company's /contact and /about pages looking for email addresses.
-// Respects robots, times out fast, never blocks the main pipeline.
+// ── Email extractor — tries 8 pages, parses mailto: links, JSON-LD, regex ────
+// Works on Vercel without Camofox. Times out fast. Never blocks the pipeline.
 async function extractEmailFromWebsiteDirect(websiteUrl: string): Promise<string | null> {
   if (!websiteUrl || !websiteUrl.startsWith("http")) return null;
 
-  // Extract base domain from the URL
   let domain: string;
   try {
-    domain = new URL(websiteUrl).origin; // e.g. "https://company.com"
+    domain = new URL(websiteUrl).origin;
   } catch {
     return null;
   }
 
-  // Skip job board domains — they won't have the company's contact email
-  const skipDomains = ["remoteok.io", "arbeitnow.com", "remotive.com", "lever.co",
-    "greenhouse.io", "workday.com", "indeed.com", "linkedin.com", "glassdoor.com",
-    "reddit.com", "news.ycombinator.com", "twitter.com", "x.com"];
+  const skipDomains = [
+    "remoteok.io", "arbeitnow.com", "remotive.com", "lever.co",
+    "greenhouse.io", "workday.com", "indeed.com", "linkedin.com",
+    "glassdoor.com", "reddit.com", "news.ycombinator.com", "twitter.com",
+    "x.com", "github.com", "npmjs.com", "producthunt.com",
+  ];
   if (skipDomains.some(d => domain.includes(d))) return null;
 
   const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
-  const SKIP_PATTERNS = [/noreply/i, /no-reply/i, /\.png$/i, /\.jpg$/i, /@sentry/i,
-    /example\./i, /test@/i, /user@/i, /email@/i];
+  const SKIP_RE  = [/noreply/i, /no-reply/i, /\.png/i, /\.jpg/i, /\.gif/i,
+    /@sentry/i, /example\./i, /test@/i, /user@/i, /email@/i, /schema\.org/i,
+    /wixpress/i, /squarespace/i, /wordpress/i];
 
-  function extractFromHtml(html: string): string | null {
-    const all = [...html.matchAll(EMAIL_RE)].map(m => m[0]).filter(
-      e => !SKIP_PATTERNS.some(p => p.test(e))
-    );
-    // Prefer contact/hello/hire emails — high signal of reachable humans
-    return all.find(e => /^(contact|hello|hi|hire|business|work|team|support|founders?)@/i.test(e))
-      || all.find(e => !e.startsWith("noreply") && !e.startsWith("no-reply"))
-      || null;
+  function score(email: string): number {
+    if (/^(contact|hello|hi|hey|info|team|business|work|jobs|hire|apply|founders?)@/i.test(email)) return 3;
+    if (/^[a-z]+@/i.test(email)) return 2;
+    return 1;
   }
 
-  const pagesToTry = [`${domain}/contact`, `${domain}/about`, domain];
+  function extractFromHtml(html: string): string | null {
+    // 1. Parse mailto: href links — most reliable source
+    const mailtoLinks = [...html.matchAll(/href\s*=\s*["']mailto:([^"'?\s]+)/gi)]
+      .map(m => m[1].trim())
+      .filter(e => e.includes("@") && !SKIP_RE.some(p => p.test(e)));
+
+    // 2. Extract JSON-LD email fields
+    const jsonldEmails: string[] = [];
+    for (const m of html.matchAll(/"email"\s*:\s*"([^"]+@[^"]+)"/gi)) {
+      if (!SKIP_RE.some(p => p.test(m[1]))) jsonldEmails.push(m[1]);
+    }
+
+    // 3. General regex scan
+    const regexEmails = [...html.matchAll(EMAIL_RE)]
+      .map(m => m[0])
+      .filter(e => !SKIP_RE.some(p => p.test(e)));
+
+    const all = [...new Set([...mailtoLinks, ...jsonldEmails, ...regexEmails])];
+    if (all.length === 0) return null;
+
+    // Return highest-scored email
+    return all.sort((a, b) => score(b) - score(a))[0] || null;
+  }
+
+  const pagesToTry = [
+    `${domain}/contact`,
+    `${domain}/contact-us`,
+    `${domain}/about`,
+    `${domain}/team`,
+    `${domain}/about-us`,
+    `${domain}/get-in-touch`,
+    domain,
+    `${domain}/reach-us`,
+  ];
+
   for (const url of pagesToTry) {
     try {
       const res = await fetch(url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(7_000),
         redirect: "follow",
       });
       if (!res.ok) continue;

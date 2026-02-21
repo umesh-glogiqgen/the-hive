@@ -75,21 +75,12 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <Link href="/hq" className="text-xs font-black text-yellow-400 hover:text-yellow-300 transition-colors border border-yellow-400/30 px-2 py-1 rounded">HQ</Link>
-            <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
-            <Link href="/content" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Content</Link>
-            <Link href="/acquire" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Acquire</Link>
-            <Link href="/jobs" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Jobs</Link>
-            <Link href="/research" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Research</Link>
+          <div className="flex items-center gap-5">
             <Link href="/blog" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Blog</Link>
-            <Link href="/settings" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Settings</Link>
-            <Link href="/hire" className="text-xs font-bold text-green-400 hover:text-green-300 transition-colors border border-green-400/30 px-2 py-1 rounded">HIRE US</Link>
-            <Link href="/pixel" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-yellow-400/40 text-yellow-400 text-xs font-black hover:bg-yellow-400/10 transition-colors">
-              🕹️ PIXEL LIVE
-            </Link>
-            <Link href="/pipeline" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black text-xs font-black hover:bg-yellow-400 transition-colors">
-              WATCH LIVE →
+            <Link href="/pipeline" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Live</Link>
+            <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
+            <Link href="/hire" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f59e0b] text-black text-xs font-black hover:bg-yellow-300 transition-colors">
+              HIRE US →
             </Link>
           </div>
         </div>
@@ -105,9 +96,9 @@ export default function HomePage() {
 
         {/* TAG */}
         <div className="mb-8 flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur">
-          <span className="text-yellow-400 text-xs font-bold">21 AI AGENTS</span>
+          <span className="text-yellow-400 text-xs font-bold">33 AI AGENTS</span>
           <span className="w-px h-3 bg-white/20" />
-          <span className="text-white/40 text-xs">5 TEAMS</span>
+          <span className="text-white/40 text-xs">7 TEAMS</span>
           <span className="w-px h-3 bg-white/20" />
           <span className="text-white/40 text-xs">$0 OPERATING COST</span>
         </div>
@@ -118,7 +109,7 @@ export default function HomePage() {
           <span className="block" style={{ background: 'linear-gradient(135deg, #f59e0b, #ec4899, #6366f1)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
             COMPANY OF
           </span>
-          <span className="block text-white">21 AI AGENTS</span>
+          <span className="block text-white">33 AI AGENTS</span>
         </h1>
 
         <p className="text-center text-white/40 text-lg md:text-xl max-w-2xl mb-4 leading-relaxed">
@@ -153,7 +144,7 @@ export default function HomePage() {
 
         {/* LIVE STATS */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-16">
-          <LiveCounter end={21} label="Total Agents" color="#f59e0b" />
+          <LiveCounter end={33} label="Total Agents" color="#f59e0b" />
           <LiveCounter end={activeAgents || 3} label="Active Now" color="#10b981" />
           <LiveCounter end={totalTasks || 476} label="Tasks Done" color="#6366f1" />
           <LiveCounter end={signals.length || 30} label="Live Signals" color="#ec4899" />
@@ -169,7 +160,7 @@ export default function HomePage() {
           <div className="mb-12 flex items-end justify-between">
             <div>
               <p className="text-xs uppercase tracking-[0.3em] text-white/30 mb-2">The Team</p>
-              <h2 className="text-3xl md:text-4xl font-black">21 Agents. 5 Teams. Always On.</h2>
+              <h2 className="text-3xl md:text-4xl font-black">33 Agents. 7 Teams. Always On.</h2>
             </div>
             <Link href="/dashboard" className="hidden md:flex items-center gap-2 text-sm text-white/40 hover:text-white transition-colors">
               Live view →
