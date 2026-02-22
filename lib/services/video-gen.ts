@@ -36,33 +36,8 @@ export async function generateVideoWithType(
   const seed         = Math.floor(Math.random() * 999999);
 
   // ── SOURCE 1: Pollinations seedance ─────────────────────────────────────────
-  // Returns the URL directly — no download/upload needed, just like Pollinations images.
-  // Works ~80% of the time. When seedance fails, Pollinations falls back gracefully.
-  try {
-    const encoded = encodeURIComponent(videoPrompt);
-    const url = `https://image.pollinations.ai/prompt/${encoded}?model=seedance&width=${width}&height=${height}&seed=${seed}&nologo=true`;
-
-    // HEAD request: just check it's accessible, don't download the whole video
-    const check = await fetch(url, {
-      method: "HEAD",
-      signal: AbortSignal.timeout(5000), // fast pre-check
-    });
-
-    if (check.ok) {
-      const ct = check.headers.get("content-type") || "";
-      // If Pollinations returns a video content-type, we're done
-      if (ct.includes("video") || ct.includes("mp4") || ct.includes("octet-stream")) {
-        console.log("[VideoGen] Pollinations seedance video (HEAD confirmed)");
-        return { url, type: "video", source: "pollinations-seedance" };
-      }
-      // If Pollinations returns image/* it means seedance fell back to image model
-      // Still useful as image fallback — but try real video sources first
-    }
-  } catch (e) {
-    console.log("[VideoGen] Pollinations HEAD check failed:", e instanceof Error ? e.message : e);
-  }
-
-  // Try the full GET to confirm content (Pollinations may not support HEAD)
+  // Pollinations generates content on-demand — HEAD is useless (it doesn't trigger generation).
+  // Go straight to GET with full timeout.
   try {
     const encoded = encodeURIComponent(videoPrompt);
     const url = `https://image.pollinations.ai/prompt/${encoded}?model=seedance&width=${width}&height=${height}&seed=${seed}&nologo=true`;

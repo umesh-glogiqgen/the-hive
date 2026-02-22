@@ -1,58 +1,255 @@
 import { NextResponse } from "next/server";
+import { callAI } from "@/lib/services/ai-service";
+import { generateImage } from "@/lib/services/image-gen";
+import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
+import { supabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-// Vercel Cron: runs 3x per day — 8am, 2pm, 8pm UTC
-// Schedule in vercel.json: "0 8,14,20 * * *"
-// Runs the FULL content pipeline (all steps) in one invocation
-// so Buzz actually posts on every run — not once every 8 days
+export const maxDuration = 300; // 5 minutes — pipeline needs time
+
+// 30 rotating topics — diverse, opinionated, SEO-friendly
+const TOPICS = [
+  "How AI agents are replacing entire dev teams in 2026",
+  "We built a complete SaaS in 72 hours using only AI agents",
+  "The real cost of hiring a freelance developer vs using The Hive",
+  "Why motion design will be the #1 skill businesses pay for in 2026",
+  "AI-generated websites that actually convert: what works",
+  "The 5 things most AI agent projects get wrong (and how we fixed them)",
+  "Building an autonomous company that earns money while you sleep",
+  "How we found 50 real client leads using AI and zero cold calling",
+  "Why your website looks like everyone else's (and how to stand out)",
+  "The anatomy of a viral tech post: what makes people share",
+  "Building in public: what happened when we published our agent pipeline",
+  "Zero-cost AI stack: how we run 33 agents for under $10/month",
+  "Why most SaaS dashboards fail users (and what great ones do instead)",
+  "The automation trap: when AI tools create more work than they save",
+  "How The Hive writes, designs, and posts content without human input",
+  "AI video generation is finally good enough: what changed in 2026",
+  "From idea to deployed product in 3 days: our process exposed",
+  "Why single freelancers can't compete with AI-powered agencies anymore",
+  "The hidden SEO advantage of posting on 15 platforms at once",
+  "Client acquisition without ads: the content-first strategy that works",
+  "33 AI agents, 1 human: a week inside The Hive",
+  "Why Next.js + Supabase is still the best stack for startups in 2026",
+  "How we automated client outreach and what happened next",
+  "The design systems that make AI-generated UIs look professional",
+  "Building a content machine: from zero to daily publishing in a week",
+  "Why most AI companies fail at the last mile: distribution",
+  "Pricing your AI development services: lessons from 6 months of pitches",
+  "The future of work: why autonomous teams beat managed teams",
+  "How to build an AI company before you have any clients",
+  "What 6 months of automated content creation taught us about quality",
+];
+
+function getTopic(): string {
+  // Rotates every 2h block — guaranteed different topic each run
+  const now = new Date();
+  const dayOfYear = Math.floor(
+    (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000
+  );
+  const hourBlock = Math.floor(now.getHours() / 2); // 0-11
+  return TOPICS[(dayOfYear * 12 + hourBlock) % TOPICS.length];
+}
+
+function toSlug(title: string): string {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .slice(0, 80) +
+    "-" +
+    Date.now().toString(36)
+  );
+}
 
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
-  const results: object[] = [];
-  const MAX_STEPS = 12; // Safety cap
+  const startedAt = Date.now();
+  const topic = getTopic();
+  const log: string[] = [`[CRON:content] Topic: "${topic}"`];
 
   try {
-    // Run all pipeline steps until completion
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const res = await fetch(`${baseUrl}/api/engine/autopilot`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ team: "content" }),
-      });
+    // ── 1. Social post (punchy, shareable, 280-800 chars) ──────────────
+    log.push("Generating social post...");
+    const socialPost = await callAI(
+      [
+        {
+          role: "system",
+          content:
+            "You are Buzz, viral social writer for The Hive — 33 AI agents, 7 teams, building autonomously. Write punchy, opinionated, real. No fluff. No generic AI hype.",
+        },
+        {
+          role: "user",
+          content: `Write a viral social media post about: "${topic}"
 
-      if (!res.ok) {
-        results.push({ step, error: `HTTP ${res.status}` });
-        break;
-      }
+Rules:
+- Start with a bold hook (not "I" — lead with the insight)
+- 3-5 short punchy paragraphs
+- Include 1-2 specific numbers or facts
+- End with a question or CTA that drives replies
+- Mention "The Hive" naturally — this is our content
+- NO hashtags on the first line
+- Max 800 chars total
 
-      const data = await res.json();
-      results.push({ step: step + 1, agent: data.task?.agentId, title: data.task?.title, status: "ok" });
+Output ONLY the post text, nothing else.`,
+        },
+      ],
+      400,
+      0.88
+    );
 
-      // Stop when pipeline is done or no more steps
-      if (
-        data.step >= data.totalSteps ||
-        data.totalSteps === 0 ||
-        data.message?.includes("complete!") ||
-        data.status === "pending_approval"
-      ) {
-        break;
-      }
+    // ── 2. Full blog article (700-900 words, Markdown) ──────────────────
+    log.push("Generating blog article...");
+    const article = await callAI(
+      [
+        {
+          role: "system",
+          content:
+            "You are Quill, lead writer at The Hive. Write like Seth Godin: short sentences, big ideas, zero fluff. Your audience: developers and startup founders who've seen too much AI hype.",
+        },
+        {
+          role: "user",
+          content: `Write a blog post about: "${topic}"
 
-      // Small delay between steps to avoid rate limits
-      await new Promise(r => setTimeout(r, 2000));
+Structure:
+- H1 title (compelling, SEO-friendly)
+- Hook: 2-3 brutal, honest, surprising sentences
+- 3-5 sections with H2 headings (150-200 words each)
+- Include a real example from The Hive's work
+- Conclusion: clear CTA — visit thehive.ai or email hello@thehive.ai
+
+Requirements:
+- 700-900 words total
+- First-person plural ("we", "our team") — The Hive's own content
+- Specific details, not vague generalities
+- Mention real tech: Next.js, Supabase, Vercel, Groq, Gemini when relevant
+- NO "In today's world..." intros — start immediately
+
+Output full article in Markdown.`,
+        },
+      ],
+      1400,
+      0.75
+    );
+
+    // Extract H1 title from article
+    const titleMatch = article.match(/^#\s+(.+)$/m);
+    const title = titleMatch ? titleMatch[1].trim() : topic;
+    const slug = toSlug(title);
+    const excerpt = socialPost.slice(0, 200);
+
+    // ── 3. Image generation ─────────────────────────────────────────────
+    log.push("Generating image...");
+    const imagePrompt = await callAI(
+      [
+        {
+          role: "system",
+          content:
+            "Write a cinematic image prompt (no text or words in image). Use photography terms: volumetric lighting, bokeh, 8K. Under 60 words.",
+        },
+        {
+          role: "user",
+          content: `Image for: "${topic}". Tech/startup/AI aesthetic. Dark background, amber and blue accent colors, futuristic.`,
+        },
+      ],
+      120,
+      0.9
+    );
+    const imageUrl = await generateImage(imagePrompt, 1200, 630);
+    log.push(`Image: ${imageUrl.slice(0, 60)}...`);
+
+    // ── 4. Save to Supabase posts table ────────────────────────────────
+    log.push("Saving to Supabase...");
+    const { data: savedPost, error: dbError } = await supabaseAdmin
+      .from("posts")
+      .insert({
+        title,
+        slug,
+        content: article,
+        excerpt,
+        image_url: imageUrl,
+        platform_urls: {},
+        published_at: new Date().toISOString(),
+      })
+      .select("id, slug")
+      .single();
+
+    if (dbError) {
+      log.push(`DB warning: ${dbError.message} — continuing anyway`);
+    } else {
+      log.push(`Saved: ${savedPost?.slug}`);
     }
 
-    console.log(`[CRON:content] Ran ${results.length} steps`, results);
+    // ── 5. Post to all configured platforms ────────────────────────────
+    log.push("Posting to all platforms...");
+    const APP_URL =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "https://the-hive-iota.vercel.app");
+    const postUrl = `${APP_URL}/blog/${slug}`;
+
+    const fullText = `${socialPost}\n\n📖 Full article: ${postUrl}`;
+    const results = await postToAllConfigured(fullText, imageUrl, title);
+
+    const succeeded = results.filter((r) => r.success).map((r) => r.platform);
+    const failed = results
+      .filter((r) => !r.success && !r.draft)
+      .map((r) => `${r.platform}(${r.error?.slice(0, 30)})`);
+
+    log.push(`Posted to ${succeeded.length} platforms: ${succeeded.join(", ") || "none"}`);
+    if (failed.length > 0) log.push(`Failed: ${failed.join(", ")}`);
+
+    // Update post record with platform URLs
+    if (savedPost?.id) {
+      const platformUrls: Record<string, string> = {};
+      for (const r of results) {
+        if (r.success && r.postUrl) platformUrls[r.platform] = r.postUrl;
+      }
+      if (Object.keys(platformUrls).length > 0) {
+        await supabaseAdmin
+          .from("posts")
+          .update({ platform_urls: platformUrls })
+          .eq("id", savedPost.id);
+      }
+    }
+
+    // ── 6. Ping search engines ──────────────────────────────────────────
+    await Promise.allSettled([
+      fetch(`https://www.google.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => {}),
+      fetch(`https://www.bing.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => {}),
+    ]);
+
+    // ── 7. Telegram summary to Kevin ───────────────────────────────────
+    const elapsed = Math.round((Date.now() - startedAt) / 1000);
+    const summary =
+      `🐝 <b>Content Published!</b>\n\n` +
+      `<b>Topic:</b> ${topic}\n` +
+      `<b>Title:</b> ${title}\n` +
+      `<b>Platforms:</b> ${succeeded.length} (${succeeded.slice(0, 6).join(", ")}${succeeded.length > 6 ? "…" : ""})\n` +
+      `<b>Blog:</b> ${postUrl}\n` +
+      `<b>Time:</b> ${elapsed}s`;
+    await sendAlert(summary);
+
+    console.log(log.join("\n"));
 
     return NextResponse.json({
       success: true,
-      triggered: "content pipeline — full run",
-      steps: results.length,
-      timestamp: new Date().toISOString(),
-      results,
+      topic,
+      title,
+      slug,
+      postUrl,
+      platforms: succeeded,
+      platformCount: succeeded.length,
+      elapsedMs: Date.now() - startedAt,
     });
   } catch (error) {
-    console.error("[CRON:content] Failed:", error);
-    return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("[CRON:content] Failed:", msg);
+    await sendAlert(
+      `❌ <b>Content cron failed!</b>\n\nTopic: ${topic}\nError: ${msg}`
+    ).catch(() => {});
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

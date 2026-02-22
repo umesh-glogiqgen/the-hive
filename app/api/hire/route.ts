@@ -34,12 +34,13 @@ export async function POST(req: NextRequest) {
     const notes = [company ? `Company: ${company}` : "", budget ? `Budget: ${budget}` : ""].filter(Boolean).join(" · ");
 
     // Save prospect
-    supabase.from("prospects").insert({
+    const { error: dbErr } = await supabase.from("prospects").insert({
       company_name: company || name, contact_name: name, email, website: "",
       platform: "hire-page", source_url: "/hire", need: project.slice(0, 500),
       budget: budget || "", industry: "inbound-inquiry", location: "",
       score: 95, notes, found_by: "hunter", status: "replied",
-    }).then(() => {}).catch(() => {});
+    });
+    if (dbErr) console.error("[hire] DB insert failed:", dbErr.message);
 
     // Generate proposal
     const proposal = await generateProposal(name, company || "", project, budget || "");
@@ -106,20 +107,49 @@ export async function POST(req: NextRequest) {
 </div>
 </body></html>`;
 
-      fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${resendKey}` },
-        body: JSON.stringify({
-          from: `${process.env.EMAIL_FROM_NAME || "Kevin @ The Hive"} <${process.env.EMAIL_FROM || "hello@thehive.ai"}>`,
-          to: [email],
-          reply_to: process.env.FOUNDER_EMAIL || "klenin795@gmail.com",
-          subject: `Got your message, ${name.split(" ")[0]} — we'll reply within 24h`,
-          html,
-        }),
-      }).catch(() => {});
+      let emailSent = false;
+      let emailError = "";
+      try {
+        const emailRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${resendKey}` },
+          body: JSON.stringify({
+            from: `${process.env.EMAIL_FROM_NAME || "Kevin @ The Hive"} <${process.env.EMAIL_FROM || "hello@thehive.ai"}>`,
+            to: [email],
+            reply_to: process.env.FOUNDER_EMAIL || "klenin795@gmail.com",
+            subject: `Got your message, ${name.split(" ")[0]} — we'll reply within 24h`,
+            html,
+          }),
+        });
+        if (emailRes.ok) {
+          emailSent = true;
+          console.log(`[hire] Confirmation email sent to ${email}`);
+        } else {
+          emailError = await emailRes.text();
+          console.error(`[hire] Email failed (${emailRes.status}):`, emailError);
+          // Alert Kevin via Telegram so he can follow up manually
+          const tToken = process.env.TELEGRAM_BOT_TOKEN;
+          const tChat = process.env.TELEGRAM_CHAT_ID;
+          if (tToken && tChat) {
+            fetch(`https://api.telegram.org/bot${tToken}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chat_id: tChat,
+                text: `⚠️ Hire form: email to ${email} failed!\nError: ${emailError.slice(0, 200)}\n\nManually follow up with ${name}.`,
+              }),
+            }).catch(() => {});
+          }
+        }
+      } catch (e) {
+        emailError = e instanceof Error ? e.message : String(e);
+        console.error("[hire] Email exception:", emailError);
+      }
+
+      return NextResponse.json({ ok: true, emailSent, emailError: emailError || undefined });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, emailSent: false, emailError: "RESEND_API_KEY not set" });
   } catch (err) {
     console.error("[hire] error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
