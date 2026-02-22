@@ -1,59 +1,47 @@
 // /api/cron/master — Daily master pipeline (Vercel Hobby: 1 cron/day max)
 // Runs every day at 8:00 UTC via vercel.json
-// Sequences all pipelines so the single daily cron does everything
+//
+// Strategy: fire every pipeline as a SEPARATE Vercel invocation (parallel).
+// Each sub-route has its own serverless function + timeout.
+// Master returns immediately after firing — doesn't wait for results.
 
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 5 min max on Vercel
+export const maxDuration = 30; // just fires requests — returns fast
 
-const BASE = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
-async function run(name: string, path: string): Promise<{ name: string; ok: boolean; detail: string }> {
-  try {
-    const res = await fetch(`${BASE}${path}`, {
-      signal: AbortSignal.timeout(240_000), // 4 min per step
-    });
-    const text = await res.text().catch(() => "");
-    return { name, ok: res.ok, detail: res.ok ? "ok" : `HTTP ${res.status}: ${text.slice(0, 100)}` };
-  } catch (e) {
-    return { name, ok: false, detail: String(e).slice(0, 100) };
-  }
+// Fire a request without waiting (true fire-and-forget)
+function fire(path: string): void {
+  fetch(`${BASE}${path}`, {
+    headers: { "User-Agent": "TheHive-Master-Cron/1.0" },
+  }).catch(() => {}); // each route logs itself
 }
 
 export async function GET() {
-  const start = Date.now();
-  const results: { name: string; ok: boolean; detail: string }[] = [];
+  const pipelines: [string, string][] = [
+    ["briefing",  "/api/cron/briefing"],   // morning Telegram summary
+    ["content",   "/api/cron/content"],    // generate + post AI content
+    ["outreach",  "/api/cron/outreach"],   // email un-contacted prospects
+    ["followup",  "/api/cron/followup"],   // drip follow-ups
+    ["business",  "/api/cron/business"],   // Hunter finds leads + Forge proposals
+    ["research",  "/api/cron/research"],   // Scout + Sage research
+    ["buildlog",  "/api/cron/buildlog"],   // "building in public" post
+  ];
 
-  // 1. Briefing first — Kevin gets morning summary
-  results.push(await run("briefing", "/api/cron/briefing"));
-
-  // 2. Content — generate + post 1 piece of content
-  results.push(await run("content", "/api/cron/content"));
-
-  // 3. Outreach — email un-contacted prospects
-  results.push(await run("outreach", "/api/cron/outreach"));
-
-  // 4. Business — Hunter finds new leads + Forge writes proposals
-  results.push(await run("business", "/api/cron/business"));
-
-  // 5. Research — Scout scans + Sage analyzes
-  results.push(await run("research", "/api/cron/research"));
-
-  // 6. Dev pipeline — Spark + Flux + Minion
-  results.push(await run("dev", "/api/cron/dev"));
-
-  // 7. Ops — Sentinel health check + Tempo scheduling
-  results.push(await run("ops", "/api/cron/ops"));
-
-  const ok = results.filter(r => r.ok).length;
-  const failed = results.filter(r => !r.ok).length;
+  // Fire all in parallel — each runs as its own serverless invocation with its own timeout
+  const triggered: string[] = [];
+  for (const [name, path] of pipelines) {
+    fire(path);
+    triggered.push(name);
+  }
 
   return NextResponse.json({
-    summary: `${ok}/${results.length} pipelines succeeded`,
-    failed,
-    elapsedMs: Date.now() - start,
-    results,
+    status: "fired",
+    triggered,
+    count: triggered.length,
+    note: "Each pipeline runs independently as its own serverless invocation",
     timestamp: new Date().toISOString(),
   });
 }
