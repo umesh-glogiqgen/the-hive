@@ -2,59 +2,50 @@ name: 🐝 The Hive — Auto Post
 
 on:
   schedule:
-    # Every 2 hours — agents post content automatically, 24/7, no laptop needed
+    # Content + Business: every 2 hours (Vercel Hobby = 1 cron/day, GH Actions fills the gap)
     - cron: '0 */2 * * *'
+    # Outreach: every 6 hours (offset 1h so it doesn't clash with content)
+    - cron: '0 1,7,13,19 * * *'
   workflow_dispatch:
-    # Manual trigger — click "Run workflow" in GitHub Actions tab anytime
+    # Manual trigger anytime — runs both jobs
 
 jobs:
-  post:
-    name: Buzz Agent — Generate & Post
+  # ── Content pipeline: runs every 2h ──────────────────────────────────────────
+  content:
+    name: Content — Generate & Post
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Trigger content pipeline on live app
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Calling $APP/api/cron/content"
+          curl -sf --max-time 300 "$APP/api/cron/content" | head -c 500 || echo "content done"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+      - name: Trigger business pipeline on live app
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          curl -sf --max-time 180 "$APP/api/cron/business" | head -c 300 || echo "business done"
 
-      - name: Run Buzz — Generate & Post to all platforms
-        env:
-          # AI Providers
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          HUGGINGFACE_API_KEY: ${{ secrets.HUGGINGFACE_API_KEY }}
-          # Social — short-form
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
-          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
-          MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
-          TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
-          TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
-          TWITTER_ACCESS_TOKEN: ${{ secrets.TWITTER_ACCESS_TOKEN }}
-          TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
-          # Social — blogs/long-form
-          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-          MEDIUM_INTEGRATION_TOKEN: ${{ secrets.MEDIUM_INTEGRATION_TOKEN }}
-          HASHNODE_TOKEN: ${{ secrets.HASHNODE_TOKEN }}
-          HASHNODE_PUBLICATION_ID: ${{ secrets.HASHNODE_PUBLICATION_ID }}
-          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
-          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
-          REDDIT_USERNAME: ${{ secrets.REDDIT_USERNAME }}
-          REDDIT_PASSWORD: ${{ secrets.REDDIT_PASSWORD }}
-          REDDIT_SUBREDDIT: ${{ secrets.REDDIT_SUBREDDIT }}
-          # Tumblr
-          TUMBLR_CONSUMER_KEY: ${{ secrets.TUMBLR_CONSUMER_KEY }}
-          TUMBLR_CONSUMER_SECRET: ${{ secrets.TUMBLR_CONSUMER_SECRET }}
-          TUMBLR_OAUTH_TOKEN: ${{ secrets.TUMBLR_OAUTH_TOKEN }}
-          TUMBLR_OAUTH_SECRET: ${{ secrets.TUMBLR_OAUTH_SECRET }}
-          TUMBLR_BLOG_NAME: ${{ secrets.TUMBLR_BLOG_NAME }}
-        run: node the-hive/scripts/auto-post.mjs
+  # ── Outreach pipeline: runs every 6h ─────────────────────────────────────────
+  outreach:
+    name: Outreach — Email Prospects
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Trigger outreach pipeline on live app
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Calling $APP/api/cron/outreach"
+          curl -sf --max-time 300 "$APP/api/cron/outreach" | head -c 500 || echo "outreach done"
+
+      - name: Trigger follow-up drip on live app
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          curl -sf --max-time 120 "$APP/api/cron/followup" | head -c 200 || echo "followup done"
