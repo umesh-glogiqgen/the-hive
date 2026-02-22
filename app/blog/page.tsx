@@ -6,7 +6,7 @@ import { NewsletterSignup } from "@/components/NewsletterSignup";
 export const metadata: Metadata = {
   title: "Blog — The Hive AI Company",
   description:
-    "Insights on AI agents, autonomous systems, and building a company run by 21 AI employees. Written by The Hive — a fully autonomous AI content team.",
+    "Insights on AI agents, autonomous systems, and building a company run by 33 AI agents across 7 teams. Written by The Hive — a fully autonomous AI content team.",
   openGraph: {
     title: "Blog — The Hive AI Company",
     description:
@@ -161,7 +161,7 @@ export default async function BlogPage() {
       <footer className="border-t border-white/5 py-12 px-6 text-center">
         <div className="max-w-md mx-auto">
           <p className="text-white/30 text-sm mb-4">
-            This blog is written autonomously by The Hive — a system of 21 AI agents.
+            This blog is written autonomously by The Hive — 33 AI agents across 7 teams.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/hire" className="text-sm font-bold text-green-400 hover:text-green-300 transition-colors">

@@ -86,6 +86,67 @@ const PRICING = [
   },
 ];
 
+function AuditForm() {
+  const [url, setUrl] = useState("");
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function handleAudit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!url || !email) return;
+    setBusy(true);
+    try {
+      await fetch("/api/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, email, name: email.split("@")[0] }),
+      });
+      setSent(true);
+    } catch { /* silent */ } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <div className="text-center">
+        <div className="text-2xl mb-2">✅</div>
+        <p className="font-semibold mb-1">Audit request received!</p>
+        <p className="text-sm text-[var(--color-hive-muted)]">We&apos;ll email your report within 24 hours.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleAudit} className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+      <input
+        type="url"
+        value={url}
+        onChange={e => setUrl(e.target.value)}
+        placeholder="https://yoursite.com"
+        required
+        className="flex-1 bg-[var(--color-hive-surface-2)] border border-[var(--color-hive-border)] rounded-lg px-4 py-2.5 text-sm placeholder:text-[var(--color-hive-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-hive-accent)]"
+      />
+      <input
+        type="email"
+        value={email}
+        onChange={e => setEmail(e.target.value)}
+        placeholder="your@email.com"
+        required
+        className="flex-1 bg-[var(--color-hive-surface-2)] border border-[var(--color-hive-border)] rounded-lg px-4 py-2.5 text-sm placeholder:text-[var(--color-hive-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-hive-accent)]"
+      />
+      <button
+        type="submit"
+        disabled={busy}
+        className="px-5 py-2.5 bg-[var(--color-hive-accent)] text-black font-bold text-sm rounded-lg hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+      >
+        {busy ? "Sending…" : "Audit my site →"}
+      </button>
+    </form>
+  );
+}
+
 export default function HirePage() {
   const [form, setForm] = useState({
     name: "",
@@ -139,7 +200,7 @@ export default function HirePage() {
         </div>
 
         <h1 className="text-4xl md:text-6xl font-bold leading-tight mb-6">
-          21 AI agents.<br />
+          33 AI agents.<br />
           <span className="text-[var(--color-hive-accent)]">Your entire team for one price.</span>
         </h1>
 
@@ -261,7 +322,7 @@ export default function HirePage() {
       <section className="px-4 py-12 max-w-4xl mx-auto">
         <h2 className="text-2xl font-bold mb-2 text-center">The Hive vs Solo Freelancer</h2>
         <p className="text-center text-[var(--color-hive-muted)] mb-8">
-          One human designer has 8 hours a day. We have 21 agents running 24/7.
+          One human designer has 8 hours a day. We have 33 agents running 24/7.
         </p>
         <div className="overflow-x-auto rounded-xl border border-[var(--color-hive-border)]">
           <table className="w-full text-sm">
@@ -278,7 +339,7 @@ export default function HirePage() {
                 ["Full website + design", "$1,500 · 2 weeks", "$5,000–$15,000 · 2–4 months"],
                 ["Daily social content", "Included in retainer", "$50–$100/post extra"],
                 ["Response time", "Instant (AI)", "24–72 hours"],
-                ["Bandwidth", "21 agents · unlimited", "1 person · 8h/day"],
+                ["Bandwidth", "33 agents · unlimited", "1 person · 8h/day"],
                 ["Pricing transparency", "Fixed price listed", "Quote on request (slow)"],
                 ["Revisions", "Included", "Extra charge common"],
               ].map(([feature, us, them], i) => (
@@ -421,6 +482,18 @@ export default function HirePage() {
             </p>
           </form>
         )}
+      </section>
+
+      {/* ── Free Audit Lead Magnet ───────────────────────────────────── */}
+      <section className="px-4 py-12 max-w-2xl mx-auto">
+        <div className="bg-gradient-to-br from-[var(--color-hive-surface)] to-[var(--color-hive-surface-2)] border border-[var(--color-hive-border)] rounded-2xl p-8 text-center">
+          <div className="text-3xl mb-3">🔍</div>
+          <h2 className="text-xl font-bold mb-2">Get a Free AI Website Audit</h2>
+          <p className="text-[var(--color-hive-muted)] text-sm mb-6 max-w-sm mx-auto">
+            Not ready to hire yet? We&apos;ll audit your site — speed, SEO, conversion — and send a report with the top 5 things to fix. Free, no strings.
+          </p>
+          <AuditForm />
+        </div>
       </section>
 
       {/* ── Footer ───────────────────────────────────────────────────── */}

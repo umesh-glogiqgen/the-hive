@@ -19,19 +19,20 @@ export async function GET() {
   try {
     // ── Gather 24h stats in parallel ─────────────────────────────────────────
     const [
-      signalsResult,
+      postsResult,
       prospectsResult,
       emailedResult,
       repliedResult,
       hireResult,
+      prospectsWithEmailResult,
+      totalPostsResult,
     ] = await Promise.allSettled([
-      // Content posts logged as signals
+      // Blog posts actually published to DB in last 24h
       supabase
-        .from("signals")
-        .select("id, type, message, agent_id")
-        .gte("created_at", since)
-        .in("type", ["completed", "started"])
-        .in("agent_id", ["buzz", "quill", "pixel", "canvas"]),
+        .from("posts")
+        .select("id, title, slug, platform_urls, published_at")
+        .gte("published_at", since)
+        .order("published_at", { ascending: false }),
 
       // New prospects found
       supabase
@@ -60,15 +61,28 @@ export async function GET() {
         .select("id, company_name, email, need")
         .gte("created_at", since)
         .eq("platform", "hire-page"),
+
+      // Total prospects with emails (outreach health)
+      supabase
+        .from("prospects")
+        .select("id", { count: "exact", head: true })
+        .neq("email", ""),
+
+      // Total blog posts ever
+      supabase
+        .from("posts")
+        .select("id", { count: "exact", head: true }),
     ]);
 
-    const signals   = signalsResult.status === "fulfilled" ? (signalsResult.value.data ?? [])   : [];
-    const prospects = prospectsResult.status === "fulfilled" ? (prospectsResult.value.data ?? []) : [];
-    const emailed   = emailedResult.status === "fulfilled" ? (emailedResult.value.data ?? [])   : [];
-    const replied   = repliedResult.status === "fulfilled" ? (repliedResult.value.data ?? [])   : [];
-    const hireLeads = hireResult.status === "fulfilled" ? (hireResult.value.data ?? [])         : [];
+    const recentPosts  = postsResult.status === "fulfilled" ? (postsResult.value.data ?? []) : [];
+    const prospects    = prospectsResult.status === "fulfilled" ? (prospectsResult.value.data ?? []) : [];
+    const emailed      = emailedResult.status === "fulfilled" ? (emailedResult.value.data ?? [])   : [];
+    const replied      = repliedResult.status === "fulfilled" ? (repliedResult.value.data ?? [])   : [];
+    const hireLeads    = hireResult.status === "fulfilled" ? (hireResult.value.data ?? [])         : [];
+    const emailCount   = prospectsWithEmailResult.status === "fulfilled" ? (prospectsWithEmailResult.value.count ?? 0) : 0;
+    const totalPosts   = totalPostsResult.status === "fulfilled" ? (totalPostsResult.value.count ?? 0) : 0;
 
-    const postsPublished = signals.filter(s => s.type === "completed").length;
+    const postsPublished = recentPosts.length;
     const prospectsFound = prospects.length;
     const emailsSent     = emailed.length;
     const clientReplies  = replied.length;
@@ -100,35 +114,59 @@ export async function GET() {
       lines.push("");
     }
 
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+
     // Yesterday's results
-    lines.push("📊 *Yesterday's Results (last 24h):*");
-    lines.push(`  📝 Posts published: ${postsPublished}`);
-    lines.push(`  🔍 Prospects found: ${prospectsFound}`);
+    lines.push("📊 *Last 24h results:*");
+    lines.push(`  📝 Blog posts published: ${postsPublished} (${totalPosts} total ever)`);
+    lines.push(`  🔍 Prospects found: ${prospectsFound} (${emailCount} total with email)`);
     lines.push(`  📧 Emails sent: ${emailsSent}`);
     lines.push(`  💬 Client replies: ${clientReplies}`);
+
+    // Recent posts with platform breakdown
+    if (recentPosts.length > 0) {
+      lines.push("");
+      lines.push("📰 *Recent posts:*");
+      recentPosts.slice(0, 2).forEach((p: { title: string; platform_urls: Record<string, string> }) => {
+        const platforms = Object.keys(p.platform_urls || {}).slice(0, 4).join(", ") || "no platforms";
+        lines.push(`  → ${p.title.slice(0, 50)}... [${platforms}]`);
+      });
+    }
 
     // Top prospects found
     if (prospectsFound > 0) {
       lines.push("");
-      lines.push("🎯 *Top prospects found:*");
+      lines.push("🎯 *Top prospects:*");
       prospects.slice(0, 3).forEach((p: { company_name: string; platform: string; score: number; email: string }) => {
-        const emailIcon = p.email ? "✉️" : "🔍";
-        lines.push(`  ${emailIcon} ${p.company_name} (${p.platform}, score ${p.score})`);
+        const emailIcon = p.email ? "✉️" : "❌";
+        lines.push(`  ${emailIcon} ${p.company_name} (${p.platform})`);
       });
     }
 
-    // Today's schedule
-    const hour = now.getUTCHours();
-    const nextRun = 2 - (hour % 2);
+    // System health warnings
     lines.push("");
-    lines.push("⏰ *Today's schedule:*");
-    lines.push(`  🤖 Next content post: in ~${nextRun}h`);
-    lines.push(`  🏹 Next prospect hunt: in ~${2 - (hour % 2)}h`);
-    lines.push(`  📨 Next follow-up check: in ~${12 - (hour % 12)}h`);
+    const appUrlIsLocal = appUrl.includes("localhost");
+    const noEmailProspects = emailCount === 0;
+    const noPostsEver = totalPosts === 0;
+
+    if (appUrlIsLocal || noEmailProspects || noPostsEver) {
+      lines.push("⚠️ *Issues to fix:*");
+      if (appUrlIsLocal) lines.push("  ❌ NEXT_PUBLIC_APP_URL is localhost — fix in Vercel env vars");
+      if (noEmailProspects) lines.push("  ❌ 0 prospects have emails — outreach sends nothing");
+      if (noPostsEver) lines.push("  ❌ 0 blog posts in DB — check content cron is running");
+    } else {
+      lines.push("✅ *System healthy*");
+    }
+
+    // Daily action items for Kevin (manual tasks agents can't do)
     lines.push("");
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
-    lines.push(`🔗 Dashboard → ${appUrl}/acquire`);
-    lines.push(`💼 New clients → ${appUrl}/hire`);
+    lines.push("📋 *Your 3 tasks today:*");
+    lines.push("  1️⃣ Post 1 thing on LinkedIn linking to /hire");
+    lines.push("  2️⃣ Reply to 3 posts on X/Twitter from people needing web dev");
+    lines.push("  3️⃣ DM 2 people on LinkedIn who need AI/web work");
+    lines.push("");
+    lines.push(`💼 Hire page → ${appUrl}/hire`);
+    lines.push(`🔗 Health check → ${appUrl}/api/health`);
 
     const text = lines.join("\n");
 
