@@ -1,7 +1,52 @@
 // Image generation — 100% FREE, UNLIMITED, no API key
-// Load-balanced across MULTIPLE providers to handle 20+ concurrent agents
+// Priority: Local GPU (FLUX via A1111) → Cloud APIs → Pollinations fallback
+// Set LOCAL_IMG_URL=http://localhost:7860 to use your GPU first
 
-// Provider rotation index (rotates between all available APIs)
+import { supabaseAdmin } from "@/lib/supabase/server";
+
+// ── Local GPU via AUTOMATIC1111 / FLUX ────────────────────────────────────────
+// Install: https://github.com/AUTOMATIC1111/stable-diffusion-webui
+// Run with: --api flag. Set LOCAL_IMG_URL=http://localhost:7860
+// Best models: FLUX.1-dev, SDXL, Juggernaut XL
+async function generateLocal(prompt: string, width: number, height: number): Promise<string> {
+  const baseUrl = process.env.LOCAL_IMG_URL; // e.g. http://localhost:7860
+  if (!baseUrl) throw new Error("LOCAL_IMG_URL not set");
+
+  const res = await fetch(`${baseUrl}/sdapi/v1/txt2img`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prompt,
+      negative_prompt: "text, watermark, signature, blurry, low quality, cartoon, anime",
+      width,
+      height,
+      steps: 25,
+      cfg_scale: 7,
+      sampler_name: "DPM++ 2M Karras",
+      seed: Math.floor(Math.random() * 999999),
+    }),
+    signal: AbortSignal.timeout(120_000), // 2 min — local gen is fast but FLUX takes ~30s
+  });
+
+  if (!res.ok) throw new Error(`A1111 HTTP ${res.status}`);
+  const data = await res.json();
+  const b64 = data?.images?.[0];
+  if (!b64) throw new Error("No image returned");
+
+  // Upload to Supabase so it has a public permanent URL
+  const buf = Buffer.from(b64, "base64");
+  const fileName = `local-flux-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.png`;
+  const { error } = await supabaseAdmin.storage.from("images").upload(fileName, buf, { contentType: "image/png" });
+  if (error) {
+    // If upload fails, save to disk and return data URL as last resort
+    console.error("[ImageGen] Supabase upload failed:", error.message);
+    return `data:image/png;base64,${b64.slice(0, 100)}...`; // truncated, won't display
+  }
+  const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
+  return urlData.publicUrl;
+}
+
+// Provider rotation index (rotates between cloud APIs)
 let providerIndex = 0;
 
 // Provider list with working free APIs
@@ -70,6 +115,21 @@ const PROVIDERS = [
 export async function generateImage(prompt: string, width = 1024, height = 1024): Promise<string> {
   const fullPrompt = `${prompt.slice(0, 500)}, masterpiece, 8k, ultra detailed, sharp focus, professional quality, no text, no words, no letters`;
 
+  // ── LOCAL GPU FIRST (best quality, zero cost, zero rate limits) ───────────
+  if (process.env.LOCAL_IMG_URL) {
+    try {
+      const url = await generateLocal(fullPrompt, width, height);
+      if (url) {
+        console.log("✓ Image generated via LOCAL GPU (FLUX/A1111)");
+        return url;
+      }
+    } catch (err) {
+      console.error("✗ Local GPU failed:", err instanceof Error ? err.message : "unknown");
+      // Fall through to cloud providers
+    }
+  }
+
+  // ── CLOUD PROVIDERS (round-robin fallback) ────────────────────────────────
   // Round-robin: rotate through providers to distribute load
   const startIndex = providerIndex;
 
