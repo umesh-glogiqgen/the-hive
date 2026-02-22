@@ -1,0 +1,219 @@
+# THE HIVE — 24/7 VPS Companion Stack
+# Runs alongside The Hive (deployed on Vercel)
+# All services talk to The Hive at HIVE_URL
+#
+# Requirements: VPS with 2GB+ RAM (Hetzner CX21 ~$6/mo, Contabo, DigitalOcean $12/mo)
+# Deploy: bash setup.sh → done in 3 minutes
+#
+# Services:
+#   1. TinyClaw     — Telegram + Discord + WhatsApp bots (24/7 sales & support)
+#   2. NanoBot      — Python AI agent with MCP, memory, scheduled tasks
+#   3. n8n          — Workflow automation (email sequences, webhook triggers)
+#   4. SearXNG      — Free private search (powers Scout/Sage agents)
+#   5. agenticSeek  — Autonomous web browser (local, no API key)
+#   6. Restreamer   — Live stream agents working to YouTube/Twitch
+#   7. Caddy        — HTTPS reverse proxy (auto TLS via Let's Encrypt)
+#   8. Watchtower   — Auto-updates containers when new images are pushed
+
+services:
+
+  # ─── REVERSE PROXY (HTTPS, auto-renews certs) ────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - HIVE_DOMAIN=${HIVE_DOMAIN:-hive-server.example.com}
+    networks: [hive]
+
+  # ─── TINYCLAW — Multi-channel 24/7 bot ───────────────────────────────────
+  # Telegram: handles inbound sales leads, status queries, commands
+  # Discord:  community server — free value → converts to clients
+  # WhatsApp: enterprise sales channel (scan QR once, stays logged in)
+  tinyclaw:
+    build:
+      context: ../../tinyclaw
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # AI Provider (pick one — Groq is free)
+      - AI_PROVIDER=${AI_PROVIDER:-groq}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      # Telegram
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      # Discord
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - DISCORD_GUILD_ID=${DISCORD_GUILD_ID}
+      # WhatsApp (scan QR at http://your-server/whatsapp)
+      - WHATSAPP_ENABLED=${WHATSAPP_ENABLED:-false}
+      # The Hive connection
+      - HIVE_URL=${HIVE_URL:-https://the-hive-iota.vercel.app}
+      - HIVE_API_KEY=${HIVE_API_KEY}
+      # Bot personality
+      - BOT_NAME=HiveBot
+      - BOT_ROLE=sales_and_support
+    volumes:
+      - tinyclaw_data:/app/.tinyclaw
+      - whatsapp_data:/app/.wwebjs_auth
+    networks: [hive]
+    depends_on:
+      - searxng
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health', r => process.exit(r.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      retries: 3
+
+  # ─── NANOBOT — Python AI agent (lightweight, MCP support) ────────────────
+  # Personal AI assistant for Kevin to control The Hive by voice/text
+  # Connects to Slack, Email, Discord
+  # Runs scheduled tasks (daily reports, alerts, data pulls)
+  nanobot:
+    build:
+      context: ../../_repos/nanobot
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - NANOBOT_PROVIDER=${AI_PROVIDER:-groq}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      # Channels: connect nanobot to Telegram for Kevin's personal use
+      - TELEGRAM_BOT_TOKEN=${NANOBOT_TELEGRAM_BOT_TOKEN:-${TELEGRAM_BOT_TOKEN}}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      # Memory & tasks
+      - NANOBOT_MEMORY_PATH=/data/memory
+      - NANOBOT_TASKS_PATH=/data/tasks
+      # The Hive tools via MCP
+      - HIVE_URL=${HIVE_URL:-https://the-hive-iota.vercel.app}
+    volumes:
+      - nanobot_data:/data
+    networks: [hive]
+    profiles: [nanobot]   # opt-in: docker compose --profile nanobot up
+
+  # ─── N8N — Workflow automation ────────────────────────────────────────────
+  # Pre-built workflows in ../n8n-workflows/:
+  #   - gmail-to-task.json       → client email → agent task
+  #   - social-monitoring.json   → brand mentions → alerts
+  #   - hr-jobs-pipeline.json    → job listings → Hunter agent
+  #   - discord-to-hive.json     → Discord commands → The Hive API
+  #   - slack-commands.json      → Slack → agent tasks
+  #   - pdf-to-quill.json        → PDF upload → Quill summarizes
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=${HIVE_DOMAIN:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-https}
+      - WEBHOOK_URL=https://${HIVE_DOMAIN:-localhost}/n8n/
+      - N8N_PATH=/n8n/
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      # Hive connection for HTTP Request nodes
+      - HIVE_URL=${HIVE_URL:-https://the-hive-iota.vercel.app}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ../n8n-workflows:/workflows:ro
+    networks: [hive]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+
+  # ─── SEARXNG — Private search engine ─────────────────────────────────────
+  # Powers Scout and Sage agents — replaces Brave/Google API
+  # No API key needed. Free. Unlimited queries.
+  # The Hive calls: http://searxng:8080/search?q=...&format=json
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080/
+      - SEARXNG_SECRET_KEY=${SEARXNG_SECRET:-$(openssl rand -hex 32)}
+    volumes:
+      - searxng_data:/etc/searxng
+    networks: [hive]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/search?q=test&format=json"]
+      interval: 60s
+
+  # ─── AGENTICSEE K — Autonomous local web browser ──────────────────────────
+  # Local Perplexity. No API cost. Used by Scout/Sage for deep research.
+  # Connects to SearXNG + Ollama (optional — falls back to Groq)
+  agenticseek:
+    build:
+      context: ../../_repos/agenticSeek
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    volumes:
+      - agenticseek_data:/app/data
+    networks: [hive]
+    depends_on:
+      searxng:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    profiles: [research]   # opt-in: docker compose --profile research up
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      start_period: 60s
+
+  # ─── RESTREAMER — Live streaming to YouTube/Twitch ───────────────────────
+  # Streams agents working LIVE → massive social proof → viral reach
+  # Setup: point your screen capture to rtmp://your-server:1935/live
+  # Then stream to YouTube/Twitch from the Restreamer UI
+  restreamer:
+    image: datarhei/restreamer:latest
+    restart: unless-stopped
+    environment:
+      - RS_LOGLEVEL=3
+      - RS_STORAGE_DISK_MAXSIZEMBYTES=1024
+    volumes:
+      - restreamer_data:/core/config
+      - restreamer_data:/core/data
+    ports:
+      - "1935:1935"   # RTMP input (for OBS/screen capture)
+      - "1936:1936"   # RTMPS input (secure)
+    networks: [hive]
+    profiles: [streaming]  # opt-in: docker compose --profile streaming up
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api"]
+      interval: 30s
+
+  # ─── WATCHTOWER — Auto-update containers ─────────────────────────────────
+  # Checks for new Docker images every 24h, updates without downtime
+  watchtower:
+    image: containrrr/watchtower:latest
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 86400 --cleanup
+    networks: [hive]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  tinyclaw_data:
+  whatsapp_data:
+  nanobot_data:
+  n8n_data:
+  searxng_data:
+  agenticseek_data:
+  restreamer_data:
+
+networks:
+  hive:
+    driver: bridge

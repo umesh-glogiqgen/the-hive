@@ -1,0 +1,38 @@
+# Caddy reverse proxy for The Hive VPS
+# Auto-HTTPS via Let's Encrypt (just set your domain + DNS → server IP)
+
+{env.HIVE_DOMAIN} {
+
+  # n8n workflows at /n8n/
+  handle /n8n/* {
+    reverse_proxy n8n:5678
+  }
+
+  # Restreamer dashboard at /stream/
+  handle /stream/* {
+    uri strip_prefix /stream
+    reverse_proxy restreamer:8080
+  }
+
+  # SearXNG at /search/ (internal — restrict to VPS only)
+  handle /search/* {
+    uri strip_prefix /search
+    reverse_proxy searxng:8080
+  }
+
+  # Health check
+  handle /health {
+    respond "OK" 200
+  }
+
+  # Everything else → The Hive (Vercel)
+  handle {
+    reverse_proxy {env.HIVE_URL}
+  }
+
+  # Logging
+  log {
+    output file /var/log/caddy/access.log
+    format single_field common_log
+  }
+}

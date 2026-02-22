@@ -1,0 +1,65 @@
+{
+  "workspace": {
+    "path": "/app/workspace",
+    "name": "the-hive-workspace"
+  },
+  "models": {
+    "provider": "groq",
+    "groq": {
+      "model": "llama-3.3-70b-versatile"
+    }
+  },
+  "agents": {
+    "sales": {
+      "name": "HiveBot Sales",
+      "provider": "groq",
+      "model": "llama-3.3-70b-versatile",
+      "working_directory": "/app/workspace/sales",
+      "system_prompt": "You are HiveBot, the AI sales assistant for The Hive — the world's first autonomous AI agency. We have 33 AI agents in 7 teams running 24/7. Packages: Starter Sprint $800, Growth $1500, Full Agency $4500. Always be helpful, concise, and guide prospects to book a call or visit /packages. Free audit at /analyze. Live demo at /live."
+    },
+    "support": {
+      "name": "HiveBot Support",
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "working_directory": "/app/workspace/support",
+      "system_prompt": "You are HiveBot Support. Help existing clients check their project status, deliverables, and ask questions about The Hive's 33 AI agents. Be helpful, fast, and professional. Direct clients to their portal at /portal for full access."
+    },
+    "ops": {
+      "name": "Hivemind Ops",
+      "provider": "groq",
+      "model": "llama-3.1-8b-instant",
+      "working_directory": "/app/workspace/ops",
+      "system_prompt": "You are Hivemind, the operations coordinator for The Hive. You can trigger agent pipelines, check system status, and run automations. When asked to run a pipeline, call the appropriate /api/cron/* endpoint on The Hive. Report status clearly."
+    }
+  },
+  "teams": {
+    "hive": {
+      "name": "The Hive Team",
+      "agents": ["sales", "support", "ops"],
+      "description": "Sales, support and operations for The Hive autonomous AI agency"
+    }
+  },
+  "channels": {
+    "telegram": {
+      "enabled": true,
+      "default_agent": "sales",
+      "routing": {
+        "support": ["portal", "client", "status", "deliverable", "help"],
+        "ops": ["run", "trigger", "pipeline", "start", "fire"]
+      }
+    },
+    "discord": {
+      "enabled": true,
+      "default_agent": "sales",
+      "channels": {
+        "sales": "sales",
+        "support": "support",
+        "ops-team": "ops"
+      }
+    },
+    "whatsapp": {
+      "enabled": false,
+      "default_agent": "sales"
+    }
+  }
+}
