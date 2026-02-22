@@ -818,7 +818,6 @@ export async function postToNostr(text: string): Promise<PostResult> {
       created_at: Math.floor(Date.now() / 1000),
       tags:       [["t", "ai"], ["t", "buildinpublic"], ["t", "autonomousai"]],
       content:    text.slice(0, 800),
-      pubkey:     pubKey,
     }, privKey);
 
     const relays = [
