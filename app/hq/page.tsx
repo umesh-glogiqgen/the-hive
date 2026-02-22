@@ -4,7 +4,7 @@
  * THE HIVE — COMPANY HQ
  * One unified war room showing everything the company is doing.
  * Better than any other autonomous company dashboard out there.
- * 21 agents. 5 teams. Real-time. All in one page.
+ * 33 agents. 7 teams. Real-time. All in one page.
  */
 
 import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
@@ -342,7 +342,7 @@ export default function HQPage() {
           <div className="text-[11px] text-white/30 font-mono">{now.toLocaleString()}</div>
 
           <div className="flex items-center gap-2">
-            {[['/', 'Home'], ['/pixel', '🕹 Pixel'], ['/gallery', 'Gallery'], ['/research', 'Research'], ['/results', 'Outputs']].map(([h, l]) => (
+            {[['/', 'Home'], ['/workspace', '⚡ Workspace'], ['/pixel', '🕹 Pixel'], ['/gallery', 'Gallery'], ['/research', 'Research'], ['/results', 'Outputs']].map(([h, l]) => (
               <Link key={h} href={h} className="text-[11px] text-white/40 hover:text-white/80 transition-colors px-2">{l}</Link>
             ))}
           </div>
@@ -353,7 +353,7 @@ export default function HQPage() {
 
         {/* ── ROW 1: STATS ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-3">
-          <StatCard label="Agents Active" value={activeAgents} sub={`of 21 total`} color="#22c55e" icon="🟢" />
+          <StatCard label="Agents Active" value={activeAgents} sub={`of 33 total`} color="#22c55e" icon="🟢" />
           <StatCard label="Tasks Completed" value={totalTasks} sub="all time" color="#f59e0b" icon="✅" />
           <StatCard label="Completed Today" value={completedToday} sub="24h window" color="#6366f1" icon="📊" />
           <StatCard label="Live Signals" value={signals.length} sub="realtime stream" color="#ec4899" icon="📡" />
@@ -367,7 +367,7 @@ export default function HQPage() {
           {/* Teams */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40">5 Teams · 21 Agents</h2>
+              <h2 className="text-xs font-black uppercase tracking-[0.2em] text-white/40">7 Teams · 33 Agents</h2>
               <button
                 onClick={runAll}
                 disabled={!!running}

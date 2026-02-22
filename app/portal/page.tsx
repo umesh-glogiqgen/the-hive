@@ -65,13 +65,7 @@ const STATUS_LABELS: Record<string, string> = {
   lost:          '❌ Closed',
 }
 
-// ── Mock deliverables (replace with real task outputs) ───────────────────────
-const MOCK_DELIVERABLES: Deliverable[] = [
-  { id: '1', title: 'AI Market Analysis Report', type: 'report', preview: 'Comprehensive analysis of AI agent market trends for Q1 2026. Includes competitor landscape, opportunity mapping, and 6-month forecast...', createdAt: new Date(Date.now() - 86400000).toISOString(), agentName: 'Sage', downloadUrl: '#' },
-  { id: '2', title: 'Landing Page Hero Copy', type: 'article', preview: '"Stop losing leads. Start closing deals automatically." — Homepage headline and subheadline with full copywriting suite for your SaaS landing page...', createdAt: new Date(Date.now() - 172800000).toISOString(), agentName: 'Quill' },
-  { id: '3', title: 'Brand Identity Visuals', type: 'image', preview: '5 custom AI-generated brand visuals in your color palette. 1920×1080 + 1080×1080 social sizes included.', createdAt: new Date(Date.now() - 259200000).toISOString(), agentName: 'Canvas', downloadUrl: '#' },
-  { id: '4', title: 'LinkedIn Outreach Sequence', type: 'social', preview: '7-step LinkedIn connection + DM sequence for B2B lead generation. Personalized templates with 3 follow-up variants.', createdAt: new Date(Date.now() - 345600000).toISOString(), agentName: 'Forge' },
-]
+// MOCK_DELIVERABLES removed — real deliverables loaded from Supabase posts table
 
 // ── Type icons ────────────────────────────────────────────────────────────────
 const TYPE_ICON: Record<string, string> = {
@@ -87,7 +81,8 @@ export default function ClientPortalPage() {
   const [loading, setLoading] = useState(false)
   const [requestText, setRequestText] = useState('')
   const [requestSent, setRequestSent] = useState(false)
-  const [deliverables] = useState<Deliverable[]>(MOCK_DELIVERABLES)
+  const [deliverables, setDeliverables] = useState<Deliverable[]>([])
+  const [deliverablesLoading, setDeliverablesLoading] = useState(false)
 
   // Check for saved session
   useEffect(() => {
@@ -131,6 +126,7 @@ export default function ClientPortalPage() {
           setClient(mockClient)
           localStorage.setItem('portal_token', t)
           setView('dashboard')
+          loadDeliverables()
         } else {
           setError('Invalid access token. Please check your welcome email.')
         }
@@ -153,10 +149,47 @@ export default function ClientPortalPage() {
       })
       localStorage.setItem('portal_token', t)
       setView('dashboard')
+      loadDeliverables()
     } catch {
       setError('Connection error. Please try again.')
     }
     setLoading(false)
+  }
+
+  // Load real deliverables from Supabase posts table
+  async function loadDeliverables() {
+    setDeliverablesLoading(true)
+    try {
+      const { data } = await supabase
+        .from('posts')
+        .select('id, title, slug, body, image_url, platform_urls, published_at, agent')
+        .order('published_at', { ascending: false })
+        .limit(20)
+
+      if (data) {
+        const mapped: Deliverable[] = data.map((p: Record<string, unknown>) => ({
+          id: p.id as string,
+          title: (p.title as string) || 'Untitled',
+          type: (() => {
+            const title = ((p.title as string) || '').toLowerCase()
+            if (title.includes('image') || title.includes('design') || title.includes('visual')) return 'image'
+            if (title.includes('video')) return 'video'
+            if (title.includes('report') || title.includes('research') || title.includes('analysis')) return 'report'
+            if (title.includes('code') || title.includes('build') || title.includes('dev')) return 'code'
+            if (title.includes('tweet') || title.includes('post') || title.includes('social')) return 'social'
+            return 'article'
+          })() as Deliverable['type'],
+          preview: ((p.body as string) || '').slice(0, 200).replace(/[#*]/g, '').trim(),
+          createdAt: (p.published_at as string) || new Date().toISOString(),
+          agentName: (p.agent as string) || 'AI Agent',
+          downloadUrl: (p.image_url as string) || undefined,
+        }))
+        setDeliverables(mapped)
+      }
+    } catch {
+      setDeliverables([])
+    }
+    setDeliverablesLoading(false)
   }
 
   function handleLogout() {
@@ -164,6 +197,7 @@ export default function ClientPortalPage() {
     setClient(null)
     setToken('')
     setView('login')
+    setDeliverables([])
   }
 
   async function submitRequest() {
@@ -405,6 +439,14 @@ export default function ClientPortalPage() {
             </div>
 
             <div className="grid gap-4">
+              {deliverablesLoading && (
+                <div className="text-center py-8 text-slate-500 text-sm">Loading deliverables…</div>
+              )}
+              {!deliverablesLoading && deliverables.length === 0 && (
+                <div className="text-center py-8 text-slate-500 text-sm">
+                  No deliverables yet — agents are working on your project.
+                </div>
+              )}
               {deliverables.map(d => (
                 <div key={d.id} className="bg-white/[0.03] border border-white/8 rounded-xl p-5 hover:border-white/15 transition-colors">
                   <div className="flex items-start justify-between gap-4">
