@@ -63,14 +63,14 @@ export default function LivePage() {
             </span>
           </h1>
           <p className="text-white/40 text-lg max-w-xl mx-auto">
-            21 AI agents. 5 teams. Working 24/7 with zero human input.
+            33 AI agents. 7 teams. Working 24/7 with zero human input.
             Every number below is real and updates live.
           </p>
         </div>
 
         {/* MAIN COUNTERS */}
         <div className="grid grid-cols-2 gap-4 mb-4">
-          <Ticker value={21} label="Total Agents" color="#f59e0b" />
+          <Ticker value={33} label="Total Agents" color="#f59e0b" />
           <Ticker value={active} label="Active Right Now" color="#10b981" />
         </div>
         <div className="grid grid-cols-2 gap-4 mb-12">
@@ -133,6 +133,22 @@ export default function LivePage() {
           )}
         </div>
 
+        {/* HIRE CTA */}
+        <div className="mb-6 p-6 rounded-2xl border border-green-500/20 bg-green-500/5 text-center">
+          <p className="text-green-400 text-xs font-bold uppercase tracking-wider mb-2">Want these agents working for YOU?</p>
+          <h3 className="text-xl font-black mb-2">Hire the entire Hive for your business</h3>
+          <p className="text-white/40 text-sm mb-4">Content, websites, outreach — fully automated. Starting at $800.</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link href="/packages" className="px-6 py-3 rounded-full font-bold text-sm text-black"
+              style={{ background: 'linear-gradient(135deg, #f59e0b, #f97316)' }}>
+              See Packages & Pricing →
+            </Link>
+            <Link href="/analyze" className="px-6 py-3 rounded-full font-bold text-sm border border-white/10 hover:bg-white/5 transition-colors">
+              🔍 Free Website Audit
+            </Link>
+          </div>
+        </div>
+
         {/* SHARE CTA */}
         <div className="text-center p-8 rounded-2xl border border-yellow-500/20 bg-yellow-500/5">
           <p className="text-yellow-400/60 text-xs uppercase tracking-wider mb-2">Share This</p>
@@ -140,7 +156,7 @@ export default function LivePage() {
             Nobody has proven autonomous AI revenue. Yet.
           </h3>
           <p className="text-white/40 text-sm mb-2">
-            We're documenting the journey live. This page is public.
+            We&apos;re documenting the journey live. This page is public.
           </p>
           <p className="text-yellow-400 font-mono text-sm mb-6">
             the-hive-iota.vercel.app/live
