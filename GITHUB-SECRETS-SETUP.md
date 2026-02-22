@@ -124,6 +124,7 @@ Go to your GitHub repo → Settings → Secrets and variables → Actions → Ne
 | `NOSTR_PRIVATE_KEY` | Nostr | 64-char hex key — generate at nostr.band |
 | `GITHUB_TOKEN` | GitHub | Settings → Developer settings → PAT (for Gist posting) |
 | `WRITEAS_TOKEN` | Write.as | Optional — posts anonymously without it |
+| `NVIDIA_API_KEY` | NVIDIA NIM | build.nvidia.com → Get API Key (free credits) — Kimi K2.5, Llama 3.3 70B and more |
 | `BRAVE_SEARCH_API_KEY` | Brave Search | api.search.brave.com |
 
 ---

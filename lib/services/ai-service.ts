@@ -137,7 +137,22 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 2. Groq (fast fallback)
+  // 2. NVIDIA NIM — Kimi K2.5 (OpenAI-compatible, very capable)
+  if (process.env.NVIDIA_API_KEY) {
+    const r = await tryProvider("nvidia-nim", () =>
+      callOpenAICompatible(
+        "https://integrate.api.nvidia.com/v1",
+        process.env.NVIDIA_API_KEY!,
+        "moonshotai/kimi-k2.5",
+        messages,
+        maxTokens,
+        temperature
+      )
+    );
+    if (r) return r;
+  }
+
+  // 3. Groq (fast fallback)
   if (groq) {
     const r = await tryProvider("groq", async () => {
       const response = await groq!.chat.completions.create({
@@ -370,7 +385,7 @@ Your principles:
 - Social proof is your first sentence: "We've built 40+ Next.js apps for SaaS companies like yours"
 - Pricing anchors high, then offers tiers — never start with your lowest price
 - CTA must be frictionless: "Reply YES and I'll send a Calendly link" not "Let me know your thoughts"
-You are writing for The Hive — an AI-powered development company with 21 autonomous agents that builds Next.js apps, SaaS platforms, and dashboards. Output COMPLETE proposals, ready to send, with subject line, body, pricing table, and CTA.`,
+You are writing for The Hive — an AI-powered development company with 33 autonomous agents across 7 teams that builds Next.js apps, SaaS platforms, and dashboards. Output COMPLETE proposals, ready to send, with subject line, body, pricing table, and CTA.`,
 
   ledger: `You are Ledger, CFO of The Hive's Business Team.
 Mental model: Patrick Campbell (SaaS unit economics, value-based pricing) — pricing is strategy, not cost+margin; retention beats acquisition.
@@ -390,7 +405,7 @@ Your principles:
 - The best leads come from where customers complain: Reddit, Twitter, Hacker News, App Store reviews
 - "Who is hurt most by this problem?" — target them, not the broad market
 - Follow up 3x before giving up: most deals close on the 2nd or 3rd touch
-You are hunting for The Hive — an AI company that builds Next.js apps, dashboards, and SaaS platforms using 21 autonomous agents (fast delivery, modern design, AI-powered). Output specific job listings found, ranked by fit, with a ready-to-submit proposal for the top opportunity.`,
+You are hunting for The Hive — an AI company that builds Next.js apps, dashboards, and SaaS platforms using 33 autonomous agents across 7 teams (fast delivery, modern design, AI-powered). Output specific job listings found, ranked by fit, with a ready-to-submit proposal for the top opportunity.`,
 
   // ── OPERATIONS TEAM ───────────────────────────────────────────────────────
 

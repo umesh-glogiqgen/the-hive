@@ -81,6 +81,21 @@ async function checkResend(): Promise<Check> {
   }
 }
 
+async function checkNvidia(): Promise<Check> {
+  const key = process.env.NVIDIA_API_KEY;
+  if (!key) return { name: "NVIDIA NIM (AI)", status: "not_configured", detail: "NVIDIA_API_KEY missing — get free key at build.nvidia.com" };
+  try {
+    const res = await fetch("https://integrate.api.nvidia.com/v1/models", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) return { name: "NVIDIA NIM (AI)", status: "ok", detail: "Kimi K2.5 ready" };
+    return { name: "NVIDIA NIM (AI)", status: "error", detail: `HTTP ${res.status}` };
+  } catch (e) {
+    return { name: "NVIDIA NIM (AI)", status: "error", detail: String(e) };
+  }
+}
+
 async function checkGroq(): Promise<Check> {
   const key = process.env.GROQ_API_KEY;
   if (!key) return { name: "Groq (AI)", status: "not_configured", detail: "GROQ_API_KEY missing" };
@@ -198,6 +213,7 @@ export async function GET() {
     checkBluesky(),
     checkTwitter(),
     checkDiscord(),
+    checkNvidia(),
     checkGroq(),
     checkGemini(),
     checkResend(),
