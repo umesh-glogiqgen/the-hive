@@ -43,19 +43,22 @@ export async function deployProject(
 ): Promise<Deployment> {
   const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 50);
 
-  // Try platforms in order: Vercel → Cloudflare → Netlify → Surge → local fallback
+  // Try platforms in order: Surge (free, email/pass) → Vercel → Cloudflare → Netlify → local fallback
   let deployment: Deployment;
 
-  if (process.env.VERCEL_TOKEN) {
+  if (process.env.SURGE_EMAIL && process.env.SURGE_PASSWORD) {
+    // Surge: free, no token needed — just email + password
+    deployment = await deployToSurge(slug, htmlContent, taskId, agentId);
+  } else if (process.env.SURGE_TOKEN) {
+    deployment = await deployToSurge(slug, htmlContent, taskId, agentId);
+  } else if (process.env.VERCEL_TOKEN) {
     deployment = await deployToVercel(slug, htmlContent, taskId, agentId);
   } else if (process.env.CLOUDFLARE_API_TOKEN) {
     deployment = await deployToCloudflare(slug, htmlContent, taskId, agentId);
   } else if (process.env.NETLIFY_TOKEN) {
     deployment = await deployToNetlify(slug, htmlContent, taskId, agentId);
-  } else if (process.env.SURGE_TOKEN) {
-    deployment = await deployToSurge(slug, htmlContent, taskId, agentId);
   } else {
-    // No deployment tokens — save to Supabase storage for manual deploy
+    // No deployment credentials — save to Supabase storage for manual deploy
     deployment = await saveForManualDeploy(slug, htmlContent, taskId, agentId);
   }
 
@@ -288,23 +291,38 @@ async function deployToNetlify(
 }
 
 // Deploy to Surge.sh (free: .surge.sh subdomain, unlimited bandwidth)
+// Supports SURGE_TOKEN OR SURGE_EMAIL + SURGE_PASSWORD (auto-exchanges for token)
 async function deployToSurge(
   slug: string,
   htmlContent: string,
   taskId: string,
   agentId: string
 ): Promise<Deployment> {
-  const token = process.env.SURGE_TOKEN!;
-  const domain = `hive-${slug}.surge.sh`;
+  const domain = `hive-${slug}-${Date.now()}.surge.sh`;
 
   try {
     await createSignal(agentId as "xalt", "started", `Deploying ${slug} to Surge.sh...`);
 
+    // Get token: either pre-configured or exchange email/password for one
+    let token = process.env.SURGE_TOKEN;
+    if (!token) {
+      const email    = process.env.SURGE_EMAIL!;
+      const password = process.env.SURGE_PASSWORD!;
+      const loginRes = await fetch(
+        `https://surge.surge.sh/?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`
+      );
+      if (!loginRes.ok) throw new Error(`Surge login failed: ${await loginRes.text()}`);
+      const loginData = await loginRes.json();
+      token = loginData.token as string;
+      if (!token) throw new Error("Surge login returned no token");
+    }
+
     const res = await fetch(`https://surge.surge.sh/${domain}`, {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: token,
         "Content-Type": "application/octet-stream",
+        "surge-login": process.env.SURGE_EMAIL || "",
       },
       body: new Uint8Array(buildSimpleZip(htmlContent)),
     });
