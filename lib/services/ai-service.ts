@@ -131,9 +131,17 @@ export async function callAI(
     }
   }
 
-  // 1. Gemini FIRST (free tier, BEST code generation quality)
-  if (process.env.GEMINI_API_KEY) {
-    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+  // 1. Groq FIRST (free, fast, reliable — Gemini key is currently suspended)
+  if (groq) {
+    const r = await tryProvider("groq", async () => {
+      const response = await groq!.chat.completions.create({
+        model: "llama-3.3-70b-versatile",
+        messages,
+        max_tokens: maxTokens,
+        temperature,
+      });
+      return response.choices[0]?.message?.content ?? "No output generated.";
+    });
     if (r) return r;
   }
 
@@ -149,20 +157,6 @@ export async function callAI(
         temperature
       )
     );
-    if (r) return r;
-  }
-
-  // 3. Groq (fast fallback)
-  if (groq) {
-    const r = await tryProvider("groq", async () => {
-      const response = await groq!.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
-        messages,
-        max_tokens: maxTokens,
-        temperature,
-      });
-      return response.choices[0]?.message?.content ?? "No output generated.";
-    });
     if (r) return r;
   }
 
@@ -228,6 +222,12 @@ export async function callAI(
     return await callOpenAICompatible(`${host}/v1`, "ollama", model, messages, maxTokens, temperature);
   } catch (e) {
     errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  // 10. Gemini LAST (key may be suspended — replace key in Vercel env if needed)
+  if (process.env.GEMINI_API_KEY) {
+    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+    if (r) return r;
   }
 
   throw new Error(`All AI providers failed: ${errors.join("; ")}`);

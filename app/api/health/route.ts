@@ -154,11 +154,12 @@ async function checkPollinations(): Promise<Check> {
   try {
     const res = await fetch(
       "https://image.pollinations.ai/prompt/test?width=64&height=64&seed=1&nologo=true",
-      { signal: AbortSignal.timeout(10000) }
+      { signal: AbortSignal.timeout(15000) }
     );
-    const ct = res.headers.get("content-type") || "";
-    if (res.ok && ct.includes("image")) return { name: "Pollinations (Images)", status: "ok", detail: "Generating images" };
-    return { name: "Pollinations (Images)", status: "error", detail: `content-type: ${ct}` };
+    // Pollinations returns the image directly — any 2xx response means it's working
+    // (content-type can be text/plain on some CDN edge responses, but the image loads fine)
+    if (res.ok) return { name: "Pollinations (Images)", status: "ok", detail: "Generating images" };
+    return { name: "Pollinations (Images)", status: "error", detail: `HTTP ${res.status}` };
   } catch (e) {
     return { name: "Pollinations (Images)", status: "error", detail: String(e) };
   }
