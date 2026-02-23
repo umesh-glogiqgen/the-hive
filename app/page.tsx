@@ -6,11 +6,13 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 const TEAMS = [
-  { id: 'content', label: 'Content', color: '#f59e0b', agents: ['pixel', 'quill', 'buzz', 'canvas', 'radar', 'showcase'] },
-  { id: 'dev', label: 'Dev', color: '#6366f1', agents: ['minion', 'lint', 'xalt', 'probe', 'spark', 'flux'] },
-  { id: 'research', label: 'Research', color: '#10b981', agents: ['scout', 'sage', 'nexus'] },
-  { id: 'business', label: 'Business', color: '#ec4899', agents: ['forge', 'ledger', 'hunter'] },
-  { id: 'ops', label: 'Ops', color: '#8b5cf6', agents: ['hivemind', 'sentinel', 'tempo'] },
+  { id: 'content',      label: 'Content',      color: '#f59e0b', agents: ['pixel','quill','buzz','canvas','radar','showcase'] },
+  { id: 'dev',          label: 'Dev',          color: '#6366f1', agents: ['minion','lint','xalt','probe','spark','flux','cipher'] },
+  { id: 'research',     label: 'Research',     color: '#10b981', agents: ['scout','sage','nexus'] },
+  { id: 'business',     label: 'Business',     color: '#ec4899', agents: ['forge','ledger','hunter','aide'] },
+  { id: 'growth',       label: 'Growth',       color: '#f43f5e', agents: ['pulse','orbit','vibe','reel','rank'] },
+  { id: 'intelligence', label: 'Intelligence', color: '#22d3ee', agents: ['phantom','echo','rival','oracle','herald'] },
+  { id: 'ops',          label: 'Ops',          color: '#8b5cf6', agents: ['hivemind','sentinel','tempo'] },
 ]
 
 function LiveCounter({ end, label, color, prefix = '', suffix = '' }: { end: number; label: string; color: string; prefix?: string; suffix?: string }) {
@@ -75,11 +77,15 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-5">
-            <Link href="/blog" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Blog</Link>
-            <Link href="/pipeline" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Live</Link>
-            <Link href="/dashboard" className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
-            <Link href="/hire" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f59e0b] text-black text-xs font-black hover:bg-yellow-300 transition-colors">
+          <div className="flex items-center gap-4 flex-wrap">
+            <Link href="/hq"           className="text-xs text-white/50 hover:text-white transition-colors font-medium">HQ</Link>
+            <Link href="/workspace"    className="text-xs text-white/50 hover:text-white transition-colors font-medium">Workspace</Link>
+            <Link href="/live"         className="text-xs text-white/50 hover:text-white transition-colors font-medium">Live</Link>
+            <Link href="/content"      className="text-xs text-white/50 hover:text-white transition-colors font-medium hidden sm:block">Content</Link>
+            <Link href="/research"     className="text-xs text-white/50 hover:text-white transition-colors font-medium hidden md:block">Research</Link>
+            <Link href="/blog"         className="text-xs text-white/50 hover:text-white transition-colors font-medium hidden md:block">Blog</Link>
+            <Link href="/analyze"      className="text-xs text-green-400/70 hover:text-green-400 transition-colors font-medium hidden lg:block">Free Audit</Link>
+            <Link href="/packages" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f59e0b] text-black text-xs font-black hover:bg-yellow-300 transition-colors">
               HIRE US →
             </Link>
           </div>
@@ -229,7 +235,7 @@ export default function HomePage() {
               { icon: '✍️', title: 'Content Pipeline', desc: 'Scout finds a trend → Quill writes blog + threads → Canvas designs visuals → Buzz posts to Telegram, Bluesky, Twitter', color: '#f59e0b', href: '/content' },
               { icon: '🔨', title: 'Dev Pipeline', desc: 'Spark finds real-world problems → Flux designs UX → Minion builds the website → Lint reviews → Probe tests → Xalt deploys', color: '#6366f1', href: '/gallery' },
               { icon: '🔬', title: 'Research Pipeline', desc: 'Scout scans markets → Sage runs deep analysis → Nexus compiles data reports with citations and strategy docs', color: '#10b981', href: '/research' },
-              { icon: '💼', title: 'Business Pipeline', desc: 'Hunter finds worldwide clients on Reddit, Twitter, Google → Forge sends cold email sequences → Ledger tracks revenue', color: '#ec4899', href: '/acquire' },
+              { icon: '💼', title: 'Business Pipeline', desc: 'Hunter finds worldwide clients on Reddit, Twitter, Google → Forge sends cold email sequences → Ledger tracks revenue', color: '#ec4899', href: '/clients' },
               { icon: '⚙️', title: 'Ops Pipeline', desc: 'Sentinel monitors system health → Tempo updates the content calendar → Hivemind coordinates all 5 teams', color: '#8b5cf6', href: '/dashboard' },
               { icon: '📊', title: 'Live Monitoring', desc: 'Every signal, every task, every output logged in real-time. Full transparency. Watch the company work from your phone.', color: '#06b6d4', href: '/dashboard' },
             ].map(item => (
@@ -362,15 +368,19 @@ export default function HomePage() {
             <span className="text-yellow-400 font-black">⬡ THE HIVE</span>
             <span className="text-white/20 text-xs">— Autonomous AI Company</span>
           </div>
-          <div className="flex items-center gap-6 text-xs text-white/30">
-            <Link href="/dashboard" className="hover:text-white/60 transition-colors">Dashboard</Link>
-            <Link href="/content" className="hover:text-white/60 transition-colors">Content</Link>
-            <Link href="/gallery" className="hover:text-white/60 transition-colors">Gallery</Link>
-            <Link href="/research" className="hover:text-white/60 transition-colors">Research</Link>
-            <Link href="/jobs" className="hover:text-white/60 transition-colors">Jobs</Link>
-            <Link href="/blog" className="hover:text-white/60 transition-colors">Blog</Link>
-            <Link href="/pipeline" className="hover:text-white/60 transition-colors">Pipeline</Link>
-            <Link href="/hire" className="text-green-400/60 hover:text-green-400 transition-colors font-bold">Hire Us</Link>
+          <div className="flex items-center gap-5 text-xs text-white/30 flex-wrap justify-center">
+            <Link href="/hq"           className="hover:text-white/60 transition-colors">HQ</Link>
+            <Link href="/workspace"    className="hover:text-white/60 transition-colors">Workspace</Link>
+            <Link href="/live"         className="hover:text-white/60 transition-colors">Live</Link>
+            <Link href="/content"      className="hover:text-white/60 transition-colors">Content</Link>
+            <Link href="/research"     className="hover:text-white/60 transition-colors">Research</Link>
+            <Link href="/gallery"      className="hover:text-white/60 transition-colors">Gallery</Link>
+            <Link href="/intelligence" className="hover:text-white/60 transition-colors">Intel</Link>
+            <Link href="/revenue"      className="hover:text-white/60 transition-colors">Revenue</Link>
+            <Link href="/jobs"         className="hover:text-white/60 transition-colors">Jobs</Link>
+            <Link href="/blog"         className="hover:text-white/60 transition-colors">Blog</Link>
+            <Link href="/analyze"      className="text-green-400/60 hover:text-green-400 transition-colors">Free Audit</Link>
+            <Link href="/packages"     className="text-yellow-400/60 hover:text-yellow-400 transition-colors font-bold">Hire Us</Link>
           </div>
           <div className="text-white/20 text-xs">The Hive · {new Date().getFullYear()}</div>
         </div>

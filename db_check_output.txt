@@ -1,0 +1,17 @@
+D:\ship-faster\the-hive\node_modules\@supabase\supabase-js\src\lib\helpers.ts:86
+    throw new Error('supabaseUrl is required.')
+          ^
+
+Error: supabaseUrl is required.
+    at validateSupabaseUrl (D:\ship-faster\the-hive\node_modules\@supabase\supabase-js\src\lib\helpers.ts:86:11)
+    at new SupabaseClient (D:\ship-faster\the-hive\node_modules\@supabase\supabase-js\src\SupabaseClient.ts:117:21)
+    at createClient (D:\ship-faster\the-hive\node_modules\@supabase\supabase-js\src\index.ts:60:10)
+    at <anonymous> (D:\ship-faster\the-hive\scripts\check-db.ts:4:18)
+    at Object.<anonymous> (D:\ship-faster\the-hive\scripts\check-db.ts:26:28)
+    at Module._compile (node:internal/modules/cjs/loader:1803:14)
+    at Object.transformer (C:\Users\HP\AppData\Local\npm-cache\_npx\fd45a72a545557e9\node_modules\tsx\dist\register-D46fvsV_.cjs:3:1104)
+    at Module.load (node:internal/modules/cjs/loader:1524:32)
+    at Module._load (node:internal/modules/cjs/loader:1326:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+
+Node.js v25.4.0

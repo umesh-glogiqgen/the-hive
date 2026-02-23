@@ -44,37 +44,24 @@ export function Dashboard() {
             <Stat value={totalTasks} label="Done" color="#3b82f6" />
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/content"
-              className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"
-            >
-              Content
-            </Link>
-            <Link
-              href="/gallery"
-              className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-[#facc15]/5 border border-[#facc15]/20 hover:bg-[#facc15]/10 text-[#facc15] transition-colors"
-            >
-              Gallery
-            </Link>
-            <Link
-              href="/deployments"
-              className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-[#8b5cf6]/5 border border-[#8b5cf6]/20 hover:bg-[#8b5cf6]/10 text-[#8b5cf6] transition-colors"
-            >
-              Deployments
-            </Link>
-            <Link
-              href="/research"
-              className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-[#22c55e]/5 border border-[#22c55e]/20 hover:bg-[#22c55e]/10 text-[#22c55e] transition-colors"
-            >
-              Research
-            </Link>
-            <Link
-              href="/revenue"
-              className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-[#f97316]/5 border border-[#f97316]/20 hover:bg-[#f97316]/10 text-[#f97316] transition-colors"
-            >
-              Revenue
-            </Link>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Command center */}
+            <Link href="/hq"           className="nav-pill nav-pill-gold">⬡ HQ</Link>
+            <Link href="/workspace"    className="nav-pill nav-pill-amber">⚡ WS</Link>
+            <Link href="/live"         className="nav-pill nav-pill-red">🔴 Live</Link>
+            {/* Content + Research */}
+            <Link href="/content"      className="nav-pill">Content</Link>
+            <Link href="/research"     className="nav-pill nav-pill-green">Research</Link>
+            <Link href="/intelligence" className="nav-pill nav-pill-cyan">Intel</Link>
+            {/* Revenue */}
+            <Link href="/revenue"      className="nav-pill nav-pill-orange">Revenue</Link>
+            <Link href="/clients"      className="nav-pill nav-pill-pink">Clients</Link>
+            <Link href="/jobs"         className="nav-pill nav-pill-violet">Jobs</Link>
+            <Link href="/packages"     className="nav-pill nav-pill-gold">Packages</Link>
+            {/* Dev */}
+            <Link href="/gallery"      className="nav-pill nav-pill-purple">Gallery</Link>
+            <Link href="/deployments"  className="nav-pill nav-pill-violet">Deploy</Link>
+            <Link href="/company"      className="nav-pill nav-pill-muted">Co</Link>
             <StopButton
               allStopped={allStopped}
               onStop={() => { setAllStopped(true); window.dispatchEvent(new CustomEvent("hive-stop-all")); }}

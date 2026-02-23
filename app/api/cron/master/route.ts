@@ -28,6 +28,8 @@ export async function GET() {
     ["business",  "/api/cron/business"],   // Hunter finds leads + Forge proposals
     ["research",  "/api/cron/research"],   // Scout + Sage research
     ["buildlog",  "/api/cron/buildlog"],   // "building in public" post
+    ["dev",       "/api/cron/dev"],        // Spark → Flux → Minion → Lint → Probe → Xalt
+    ["ops",       "/api/cron/ops"],        // Sentinel → Tempo → Hivemind
   ];
 
   // Fire all in parallel — each runs as its own serverless invocation with its own timeout

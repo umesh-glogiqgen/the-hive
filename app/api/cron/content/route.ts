@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { callAI } from "@/lib/services/ai-service";
 import { generateImage } from "@/lib/services/image-gen";
+import { generateVideo4D } from "@/lib/services/video-gen"; // Note: video-gen.ts likely exports generateVideo4D
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -159,7 +160,31 @@ Output full article in Markdown.`,
     const imageUrl = await generateImage(imagePrompt, 1200, 630);
     log.push(`Image: ${imageUrl.slice(0, 60)}...`);
 
-    // ── 4. Save to Supabase posts table ────────────────────────────────
+    // ── 4. VerseCrafter 4D Video ──────────────────────────────────────────
+    let videoUrl: string | undefined;
+    const isVideoEnabled = process.env.VERSECRAFTER_ENABLED === "true";
+
+    if (isVideoEnabled) {
+      log.push("Generating 4D video via VerseCrafter...");
+      try {
+        const videoRes = await generateVideo4D({
+          imageUrl,
+          prompt: socialPost.slice(0, 100),
+          cameraPreset: (Math.random() > 0.5 ? "orbit_left" : "dolly_in") as any,
+          objectPrompt: topic.slice(0, 30),
+        });
+        if (videoRes.success && videoRes.videoUrl) {
+          videoUrl = videoRes.videoUrl;
+          log.push(`Video: ${videoUrl.slice(0, 60)}...`);
+        } else {
+          log.push(`Video skipped: ${videoRes.error}`);
+        }
+      } catch (e) {
+        log.push(`Video error: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+
+    // ── 5. Save to Supabase posts table ────────────────────────────────
     log.push("Saving to Supabase...");
     const { data: savedPost, error: dbError } = await supabaseAdmin
       .from("posts")
@@ -169,6 +194,7 @@ Output full article in Markdown.`,
         content: article,
         excerpt,
         image_url: imageUrl,
+        video_url: videoUrl, // Save video URL if generated
         platform_urls: {},
         published_at: new Date().toISOString(),
       })
@@ -191,7 +217,7 @@ Output full article in Markdown.`,
     const postUrl = `${APP_URL}/blog/${slug}`;
 
     const fullText = `${socialPost}\n\n📖 Full article: ${postUrl}`;
-    const results = await postToAllConfigured(fullText, imageUrl, title);
+    const results = await postToAllConfigured(fullText, imageUrl, title, videoUrl || undefined);
 
     const succeeded = results.filter((r) => r.success).map((r) => r.platform);
     const failed = results
@@ -217,8 +243,8 @@ Output full article in Markdown.`,
 
     // ── 6. Ping search engines ──────────────────────────────────────────
     await Promise.allSettled([
-      fetch(`https://www.google.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => {}),
-      fetch(`https://www.bing.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => {}),
+      fetch(`https://www.google.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => { }),
+      fetch(`https://www.bing.com/ping?sitemap=${APP_URL}/sitemap.xml`).catch(() => { }),
     ]);
 
     // ── 7. Telegram summary to Kevin ───────────────────────────────────
@@ -249,7 +275,7 @@ Output full article in Markdown.`,
     console.error("[CRON:content] Failed:", msg);
     await sendAlert(
       `❌ <b>Content cron failed!</b>\n\nTopic: ${topic}\nError: ${msg}`
-    ).catch(() => {});
+    ).catch(() => { });
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

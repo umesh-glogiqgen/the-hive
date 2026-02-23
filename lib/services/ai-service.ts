@@ -206,7 +206,22 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 8. Ollama local (unlimited, runs on your laptop — never circuit-broken)
+  // 8. airllm local (70B on 4GB VRAM — run wrapper: cd _repos/airllm && python api_wrapper.py)
+  if (process.env.AIRLLM_URL) {
+    const r = await tryProvider("airllm", () =>
+      callOpenAICompatible(
+        process.env.AIRLLM_URL!.replace(/\/$/, ""),
+        process.env.AIRLLM_API_KEY || "airllm",
+        process.env.AIRLLM_MODEL || "airllm",
+        messages,
+        maxTokens,
+        temperature
+      )
+    );
+    if (r) return r;
+  }
+
+  // 9. Ollama local (unlimited, runs on your laptop — never circuit-broken)
   try {
     const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
     const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";

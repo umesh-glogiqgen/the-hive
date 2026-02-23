@@ -1,6 +1,7 @@
 // Video generation — 100% FREE
 //
-// Source order (fastest/most reliable first):
+// Source order (highest quality first):
+//   0. VerseCrafter — 4D geometric video with camera control (GPU local, optional)
 //   1. Pollinations seedance — return URL directly, no upload needed (most reliable)
 //   2. HuggingFace damo-vilab — real MP4, needs Supabase upload
 //   3. HuggingFace zeroscope — real MP4, needs Supabase upload
@@ -9,15 +10,17 @@
 //   6. High-quality cinematic image (ALWAYS works — never returns nothing)
 
 import { createClient } from "@supabase/supabase-js";
+export { generateVideo4D, isVerseCrafterRunning } from "./versecrafter-service";
+import { generateVideo4D, isVerseCrafterRunning } from "./versecrafter-service";
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL  || "https://placeholder.supabase.co",
+  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
   process.env.SUPABASE_SERVICE_ROLE_KEY || "placeholder-key"
 );
 
 export interface VideoResult {
-  url:    string;
-  type:   "video" | "image";  // honest — video = real playable video, image = still frame
+  url: string;
+  type: "video" | "image";  // honest — video = real playable video, image = still frame
   source: string;
 }
 
@@ -27,13 +30,42 @@ export async function generateVideo(prompt: string, width = 1280, height = 720):
 
 export async function generateVideoWithType(
   prompt: string,
-  width  = 1280,
+  width = 1280,
   height = 720
 ): Promise<VideoResult> {
-  const cleanPrompt  = prompt.slice(0, 280);
-  const videoPrompt  = `${cleanPrompt}, cinematic, smooth motion, professional quality`;
-  const imagePrompt  = `${cleanPrompt}, cinematic still frame, professional photography, dramatic lighting, 4K`;
-  const seed         = Math.floor(Math.random() * 999999);
+  const cleanPrompt = prompt.slice(0, 280);
+  const videoPrompt = `${cleanPrompt}, cinematic, smooth motion, professional quality`;
+  const imagePrompt = `${cleanPrompt}, cinematic still frame, professional photography, dramatic lighting, 4K`;
+  const seed = Math.floor(Math.random() * 999999);
+
+  // ── SOURCE 0: VerseCrafter — 4D geometric video (GPU local) ──────────────────
+  // Only used if VERSECRAFTER_ENABLED=true and server is running
+  if (process.env.VERSECRAFTER_ENABLED === "true") {
+    try {
+      const vcRunning = await isVerseCrafterRunning();
+      if (vcRunning) {
+        // Generate a source image first via Pollinations, then make it 4D
+        const imgPrompt = encodeURIComponent(`${cleanPrompt}, cinematic, photorealistic, 4K`);
+        const imgUrl = `https://image.pollinations.ai/prompt/${imgPrompt}?width=${width}&height=${height}&model=flux&seed=${seed}&nologo=true`;
+
+        const vcResult = await generateVideo4D({
+          imageUrl: imgUrl,
+          prompt: videoPrompt,
+          cameraPreset: "dolly_in", // default cinematic preset
+          fps: 16,
+          steps: 30,
+          seed,
+        });
+
+        if (vcResult.success && vcResult.videoUrl) {
+          console.log("[VideoGen] VerseCrafter 4D video:", vcResult.videoUrl);
+          return { url: vcResult.videoUrl, type: "video", source: "versecrafter-4d" };
+        }
+      }
+    } catch (e) {
+      console.log("[VideoGen] VerseCrafter failed:", e instanceof Error ? e.message : e);
+    }
+  }
 
   // ── SOURCE 1: Pollinations seedance ─────────────────────────────────────────
   // Pollinations generates content on-demand — HEAD is useless (it doesn't trigger generation).
@@ -44,13 +76,13 @@ export async function generateVideoWithType(
     const res = await fetch(url, { signal: AbortSignal.timeout(90_000) }); // 90s — video gen is slow
 
     if (res.ok) {
-      const ct     = res.headers.get("content-type") || "";
+      const ct = res.headers.get("content-type") || "";
       const isVideo = ct.includes("video") || ct.includes("mp4") || ct.includes("octet-stream");
 
       if (isVideo) {
         // Try uploading to get permanent URL, fall back to direct URL
         try {
-          const buf    = await res.arrayBuffer();
+          const buf = await res.arrayBuffer();
           const stored = await uploadToStorage(Buffer.from(buf), "video/mp4", "mp4");
           if (stored) {
             console.log("[VideoGen] Pollinations seedance video (uploaded):", stored);
@@ -79,24 +111,24 @@ export async function generateVideoWithType(
     for (const model of hfModels) {
       try {
         const hfRes = await fetch(`https://api-inference.huggingface.co/models/${model}`, {
-          method:  "POST",
+          method: "POST",
           headers: {
-            "Authorization":    `Bearer ${hfToken}`,
-            "Content-Type":     "application/json",
+            "Authorization": `Bearer ${hfToken}`,
+            "Content-Type": "application/json",
             "x-wait-for-model": "true",  // wait for cold-start, avoids 503
           },
-          body:   JSON.stringify({ inputs: videoPrompt.slice(0, 200) }),
+          body: JSON.stringify({ inputs: videoPrompt.slice(0, 200) }),
           signal: AbortSignal.timeout(180_000), // 3 min — HF cold starts can be slow
         });
 
         if (hfRes.ok) {
-          const ct       = hfRes.headers.get("content-type") || "";
-          const isMedia  = ct.includes("video") || ct.includes("mp4") || ct.includes("octet-stream") || ct.includes("gif");
+          const ct = hfRes.headers.get("content-type") || "";
+          const isMedia = ct.includes("video") || ct.includes("mp4") || ct.includes("octet-stream") || ct.includes("gif");
 
           if (isMedia) {
-            const buf    = await hfRes.arrayBuffer();
-            const ext    = ct.includes("gif") ? "gif" : "mp4";
-            const mime   = ct.includes("gif") ? "image/gif" : "video/mp4";
+            const buf = await hfRes.arrayBuffer();
+            const ext = ct.includes("gif") ? "gif" : "mp4";
+            const mime = ct.includes("gif") ? "image/gif" : "video/mp4";
             const stored = await uploadToStorage(Buffer.from(buf), mime, ext);
 
             if (stored) {
@@ -120,19 +152,19 @@ export async function generateVideoWithType(
   // ── SOURCE 4: Kling AI via api.airforce ──────────────────────────────────────
   try {
     const res = await fetch("https://api.airforce/v1/video/generations", {
-      method:  "POST",
+      method: "POST",
       headers: {
-        "Content-Type":  "application/json",
+        "Content-Type": "application/json",
         "Authorization": "Bearer airforce",
-        "User-Agent":    "TheHive/1.0",
+        "User-Agent": "TheHive/1.0",
       },
-      body:   JSON.stringify({ model: "kling-v1", prompt: videoPrompt, duration: 5, aspect_ratio: "16:9" }),
+      body: JSON.stringify({ model: "kling-v1", prompt: videoPrompt, duration: 5, aspect_ratio: "16:9" }),
       signal: AbortSignal.timeout(60_000),
     });
 
     if (res.ok) {
       const data = await res.json();
-      const url  = data?.data?.[0]?.url || data?.url || data?.video_url || data?.output;
+      const url = data?.data?.[0]?.url || data?.url || data?.video_url || data?.output;
       if (url && typeof url === "string") {
         console.log("[VideoGen] Kling AI video:", url);
         return { url, type: "video", source: "kling" };
@@ -145,19 +177,19 @@ export async function generateVideoWithType(
   // ── SOURCE 5: MiniMax via api.airforce ────────────────────────────────────────
   try {
     const res = await fetch("https://api.airforce/v1/video/generations", {
-      method:  "POST",
+      method: "POST",
       headers: {
-        "Content-Type":  "application/json",
+        "Content-Type": "application/json",
         "Authorization": "Bearer airforce",
-        "User-Agent":    "TheHive/1.0",
+        "User-Agent": "TheHive/1.0",
       },
-      body:   JSON.stringify({ model: "minimax-video-01", prompt: videoPrompt }),
+      body: JSON.stringify({ model: "minimax-video-01", prompt: videoPrompt }),
       signal: AbortSignal.timeout(60_000),
     });
 
     if (res.ok) {
       const data = await res.json();
-      const url  = data?.data?.[0]?.url || data?.url || data?.video_url;
+      const url = data?.data?.[0]?.url || data?.url || data?.video_url;
       if (url && typeof url === "string") {
         console.log("[VideoGen] MiniMax video:", url);
         return { url, type: "video", source: "minimax" };
@@ -174,14 +206,14 @@ export async function generateVideoWithType(
 
   try {
     const encoded = encodeURIComponent(imagePrompt);
-    const imgUrl  = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&model=flux&seed=${seed}&nologo=true`;
-    const res     = await fetch(imgUrl, { signal: AbortSignal.timeout(30_000) });
+    const imgUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&model=flux&seed=${seed}&nologo=true`;
+    const res = await fetch(imgUrl, { signal: AbortSignal.timeout(30_000) });
 
     if (res.ok) {
       const ct = res.headers.get("content-type") || "";
       if (ct.includes("image")) {
         try {
-          const buf    = await res.arrayBuffer();
+          const buf = await res.arrayBuffer();
           const stored = await uploadToStorage(Buffer.from(buf), "image/jpeg", "jpg");
           if (stored) return { url: stored, type: "image", source: "pollinations-flux" };
         } catch { /* upload failed — return direct URL */ }
@@ -196,8 +228,8 @@ export async function generateVideoWithType(
 
   // Last resort — styled placeholder (extremely unlikely to reach here)
   return {
-    url:    `https://placehold.co/${width}x${height}/0a0a0a/f59e0b?text=The+Hive+AI&font=montserrat`,
-    type:   "image",
+    url: `https://placehold.co/${width}x${height}/0a0a0a/f59e0b?text=The+Hive+AI&font=montserrat`,
+    type: "image",
     source: "placeholder",
   };
 }
@@ -206,7 +238,7 @@ export async function generateVideoWithType(
 // Returns permanent public URL, or null if upload fails (caller falls through to next source)
 async function uploadToStorage(buffer: Buffer, contentType: string, ext: string): Promise<string | null> {
   try {
-    const bucket   = ext === "mp4" || ext === "gif" ? "videos" : "images";
+    const bucket = ext === "mp4" || ext === "gif" ? "videos" : "images";
     const fileName = `hive-${ext === "mp4" ? "video" : ext === "gif" ? "gif" : "image"}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
     // Try "videos" bucket for video files, "images" bucket for images

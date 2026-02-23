@@ -1,0 +1,154 @@
+# The Hive — Integration Services Docker Compose
+# Starts all companion services for The Hive superpower integrations
+#
+# Usage:
+#   docker-compose -f docker-compose.integrations.yml up -d
+#
+# After starting:
+#   WhatsApp: Scan QR at http://localhost:3001
+#   n8n:      Open http://localhost:5678 and import workflows from n8n-workflows/
+#   SearXNG:  Available at http://localhost:8081 (used by agenticSeek)
+#   Restreamer: Open http://localhost:8080 and configure RTMP sources
+#
+# Services start order: searxng → agenticseek → whatsapp, n8n, restreamer (parallel)
+
+version: "3.9"
+
+services:
+
+  # ── WhatsApp REST API ─────────────────────────────────────────────────
+  # Scan QR once at http://localhost:3001 — stays logged in
+  # Env: WHATSAPP_API_URL=http://localhost:3001
+  whatsapp:
+    image: aldinokemal2104/go-whatsapp-web-multidevice:latest
+    container_name: hive-whatsapp
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    volumes:
+      - whatsapp_data:/app/storages
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/app/devices"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── n8n Workflow Automation ──────────────────────────────────────────
+  # Import workflows from the-hive/n8n-workflows/ via the UI
+  # Env: N8N_WEBHOOK_URL=http://localhost:5678/webhook
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: hive-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── SearXNG — Private Search (used by agenticSeek) ───────────────────
+  # Provides search results without tracking/API keys
+  searxng:
+    image: searxng/searxng:latest
+    container_name: hive-searxng
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    volumes:
+      - searxng_data:/etc/searxng
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8081
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/search?q=test&format=json"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── agenticSeek — Local Autonomous Web Browser ───────────────────────
+  # Perplexity-like AI that browses the web locally (no API keys)
+  # Requires agenticSeek source in _repos/agenticSeek/
+  # Env: AGENTIC_SEEK_URL=http://localhost:8000, AGENTIC_SEEK_ENABLED=true
+  agenticseek:
+    build:
+      context: ../_repos/agenticSeek
+      dockerfile: Dockerfile
+    container_name: hive-agenticseek
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - OLLAMA_URL=http://host.docker.internal:11434
+    depends_on:
+      - searxng
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── Restreamer — Live Streaming to YouTube/Twitch/RTMP ───────────────
+  # RTMP input on port 1935, API + UI on port 8080 (HTTP) / 8181 (HTTPS)
+  # Env: RESTREAMER_URL=http://localhost:8080
+  restreamer:
+    image: datarhei/restreamer:latest
+    container_name: hive-restreamer
+    restart: unless-stopped
+    ports:
+      - "8082:8080"     # UI + API (using 8082 to avoid conflict with searxng)
+      - "8183:8181"     # HTTPS
+      - "1935:1935"     # RTMP input
+      - "1936:1936"     # RTMPS input
+    volumes:
+      - restreamer_data:/core/config
+      - restreamer_data:/core/data
+    environment:
+      - RS_LOGLEVEL=3
+      - RS_CORE_ADDRESS=:8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  whatsapp_data:
+  n8n_data:
+  searxng_data:
+  restreamer_data:
+
+# ── Quick Start Guide ─────────────────────────────────────────────────
+#
+# 1. Start all services:
+#    docker-compose -f docker-compose.integrations.yml up -d
+#
+# 2. WhatsApp setup (one-time):
+#    Open http://localhost:3001 → Scan QR with your phone
+#    Add to .env.local: WHATSAPP_API_URL=http://localhost:3001
+#
+# 3. n8n setup:
+#    Open http://localhost:5678 → Import JSON files from n8n-workflows/
+#    Add to .env.local: N8N_WEBHOOK_URL=http://localhost:5678/webhook
+#
+# 4. agenticSeek setup:
+#    Install Ollama: https://ollama.com → ollama pull llama3
+#    Add to .env.local: AGENTIC_SEEK_URL=http://localhost:8000
+#                       AGENTIC_SEEK_ENABLED=true
+#
+# 5. Restreamer setup (for live streaming):
+#    Open http://localhost:8082 → Follow setup wizard
+#    Add RTMP keys for YouTube/Twitch in the UI
+#    Add to .env.local: RESTREAMER_URL=http://localhost:8082

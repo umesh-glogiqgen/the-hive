@@ -17,6 +17,9 @@ import { startProspectOutreach } from "@/lib/services/outreach-service";
 import { updateConsensus } from "@/lib/services/consensus-service";
 import { sendProposalEmail, sendFounderAlert } from "@/lib/services/email-service";
 import { broadcastToTeam } from "@/lib/services/a2a-service";
+import { getAgentSkillContext } from "@/lib/services/skill-service";
+import { applyToLinkedInJob } from "@/lib/services/linkedin-apply-service";
+import { lookupUsername, formatOsintReport } from "@/lib/services/osint-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // Rotating color palettes — each task gets a unique look
@@ -108,7 +111,8 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
     await updateAgentStatus(agentId, "thinking", task.id);
     let memoryContext = "";
     try { memoryContext = await buildFullAgentContext(agentId); } catch { /* memories table may not exist yet */ }
-    const descriptionWithMemory = task.description + memoryContext;
+    const skillContext = getAgentSkillContext(agentId);
+    const descriptionWithMemory = task.description + memoryContext + skillContext;
 
     let output = "";
 
@@ -187,6 +191,27 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
         await createSignal(agentId, "found",
           `Hunter found ${listings.length} job listings in "${category}" — view at /jobs`
         );
+
+        // LinkedIn auto-apply — if enabled, apply to LinkedIn jobs found
+        if (process.env.LINKEDIN_APPLIER_ENABLED === "true") {
+          const linkedInJobs = listings.filter(l => l.platform === "linkedin" || l.link?.includes("linkedin.com"));
+          let applied = 0;
+          for (const job of linkedInJobs.slice(0, 5)) {
+            try {
+              const result = await applyToLinkedInJob({
+                jobUrl:      job.link,
+                jobTitle:    job.title,
+                company:     (job as any).company,
+                coverLetter: job.proposal,
+              });
+              if (result.success) applied++;
+            } catch { /* best-effort — never crash hunter */ }
+          }
+          if (applied > 0) {
+            await createSignal(agentId, "completed", `Hunter auto-applied to ${applied} LinkedIn jobs`);
+            output += `\n\n## LinkedIn Auto-Apply\nApplied to ${applied} jobs automatically.`;
+          }
+        }
       }
     } else if (agentId === "forge") {
       // ── FORGE: standard AI, then parse output for CRM ───────────────
@@ -249,6 +274,29 @@ Write a compelling press release or announcement. Include:
 - Contact info placeholder
 
 Keep it professional, newsworthy, and under 500 words.`);
+
+    } else if (agentId === "phantom") {
+      // ── PHANTOM: OSINT intelligence gathering ─────────────
+      await createSignal(agentId, "started", `Phantom scanning ${task.title} across 300+ networks...`);
+      const osintTarget = (task.input as Record<string, unknown>)?.target as string
+        || task.title.replace(/^osint[:\s]+/i, "").trim();
+
+      const report = await lookupUsername(osintTarget);
+      if (report) {
+        output = formatOsintReport(report);
+        await createSignal(agentId, "completed",
+          `Phantom found ${report.totalFound} profiles for "${osintTarget}" across ${report.totalChecked} networks`
+        );
+      } else {
+        // Fallback: AI-based OSINT analysis if API not running
+        output = await askAgent(agentId, task.title, `You are Phantom, The Hive's intelligence agent.
+Perform OSINT analysis on: ${osintTarget}
+Task: ${task.title}
+${task.description}
+
+Provide: known platforms, public profiles, digital footprint analysis, and any notable findings.
+Format as a structured intelligence report.`);
+      }
 
     } else if (agentId === "cipher") {
       // ── CIPHER: Security audit ────────────────────────────

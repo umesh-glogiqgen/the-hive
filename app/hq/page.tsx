@@ -14,11 +14,13 @@ import { useEffect, useState, useCallback } from 'react'
 
 // ── Team config ────────────────────────────────────────────
 const TEAMS = [
-  { id: 'content',  label: 'Content',  color: '#f59e0b', icon: '📝', agents: ['pixel','quill','buzz','canvas','radar','showcase'], pipeline: '/api/engine/autopilot' },
-  { id: 'dev',      label: 'Dev',      color: '#6366f1', icon: '💻', agents: ['minion','lint','xalt','probe','spark','flux'],       pipeline: '/api/engine/autopilot' },
-  { id: 'research', label: 'Research', color: '#10b981', icon: '🔭', agents: ['scout','sage','nexus'],                              pipeline: '/api/engine/autopilot' },
-  { id: 'business', label: 'Business', color: '#ec4899', icon: '💼', agents: ['forge','ledger','hunter'],                          pipeline: '/api/engine/autopilot' },
-  { id: 'ops',      label: 'Ops',      color: '#8b5cf6', icon: '⚙️',  agents: ['hivemind','sentinel','tempo'],                     pipeline: '/api/engine/autopilot' },
+  { id: 'content',      label: 'Content',      color: '#f59e0b', icon: '📝', agents: ['pixel','quill','buzz','canvas','radar','showcase'],            pipeline: '/api/cron/content' },
+  { id: 'dev',          label: 'Dev',          color: '#6366f1', icon: '💻', agents: ['minion','lint','xalt','probe','spark','flux','cipher'],         pipeline: '/api/cron/dev' },
+  { id: 'research',     label: 'Research',     color: '#10b981', icon: '🔭', agents: ['scout','sage','nexus'],                                         pipeline: '/api/cron/research' },
+  { id: 'business',     label: 'Business',     color: '#ec4899', icon: '💼', agents: ['forge','ledger','hunter','aide'],                               pipeline: '/api/cron/business' },
+  { id: 'growth',       label: 'Growth',       color: '#f43f5e', icon: '📈', agents: ['pulse','orbit','vibe','reel','rank'],                           pipeline: '/api/cron/outreach' },
+  { id: 'intelligence', label: 'Intelligence', color: '#22d3ee', icon: '🔍', agents: ['phantom','echo','rival','oracle','herald'],                     pipeline: '/api/cron/research' },
+  { id: 'ops',          label: 'Ops',          color: '#8b5cf6', icon: '⚙️', agents: ['hivemind','sentinel','tempo'],                                  pipeline: '/api/cron/ops' },
 ]
 
 const PLATFORMS = [
@@ -145,11 +147,20 @@ function TeamCard({ team, agentMap, onRunPipeline, running }: {
 
 function SignalFeed({ signals }: { signals: any[] }) {
   const agentColors: Record<string, string> = {
-    quill: '#f59e0b', buzz: '#f59e0b', pixel: '#f59e0b', canvas: '#f59e0b', radar: '#f59e0b', showcase: '#f59e0b',
-    minion: '#6366f1', lint: '#6366f1', xalt: '#6366f1', probe: '#6366f1', spark: '#6366f1', flux: '#6366f1',
+    // Content team
+    pixel: '#f59e0b', quill: '#f59e0b', buzz: '#f59e0b', canvas: '#f59e0b', radar: '#f59e0b', showcase: '#f59e0b',
+    // Dev team
+    minion: '#6366f1', lint: '#6366f1', xalt: '#6366f1', probe: '#6366f1', spark: '#6366f1', flux: '#6366f1', cipher: '#34d399',
+    // Research team
     scout: '#10b981', sage: '#10b981', nexus: '#10b981',
-    forge: '#ec4899', ledger: '#ec4899', hunter: '#ec4899',
-    hivemind: '#8b5cf6', sentinel: '#8b5cf6', tempo: '#8b5cf6',
+    // Business team
+    forge: '#ec4899', ledger: '#ec4899', hunter: '#ec4899', aide: '#93c5fd',
+    // Growth team
+    pulse: '#f43f5e', orbit: '#0ea5e9', vibe: '#a78bfa', reel: '#fb923c', rank: '#4ade80',
+    // Intelligence team
+    phantom: '#64748b', echo: '#22d3ee', rival: '#f87171', oracle: '#c084fc', herald: '#fbbf24',
+    // Ops team
+    hivemind: '#8b5cf6', sentinel: '#6366f1', tempo: '#38bdf8',
   }
   return (
     <div className="max-h-[280px] overflow-y-auto space-y-0" style={{ scrollbarWidth: 'thin', scrollbarColor: '#333 transparent' }}>
@@ -177,11 +188,13 @@ function SignalFeed({ signals }: { signals: any[] }) {
 
 function RecentOutput({ task }: { task: Task }) {
   const agentColors: Record<string, string> = {
-    quill: '#f59e0b', buzz: '#f59e0b', pixel: '#f59e0b', canvas: '#f59e0b',
-    minion: '#6366f1', lint: '#6366f1', spark: '#6366f1',
-    scout: '#10b981', sage: '#10b981',
-    forge: '#ec4899', hunter: '#ec4899',
-    hivemind: '#8b5cf6',
+    pixel: '#f59e0b', quill: '#f59e0b', buzz: '#f59e0b', canvas: '#f59e0b', radar: '#f59e0b', showcase: '#f59e0b',
+    minion: '#6366f1', lint: '#6366f1', xalt: '#6366f1', probe: '#6366f1', spark: '#6366f1', flux: '#6366f1', cipher: '#34d399',
+    scout: '#10b981', sage: '#10b981', nexus: '#10b981',
+    forge: '#ec4899', ledger: '#ec4899', hunter: '#ec4899', aide: '#93c5fd',
+    pulse: '#f43f5e', orbit: '#0ea5e9', vibe: '#a78bfa', reel: '#fb923c', rank: '#4ade80',
+    phantom: '#64748b', echo: '#22d3ee', rival: '#f87171', oracle: '#c084fc', herald: '#fbbf24',
+    hivemind: '#8b5cf6', sentinel: '#6366f1', tempo: '#38bdf8',
   }
   const color = agentColors[task.agent_id] ?? '#6366f1'
   const hasImage = task.output?.images && task.output.images.length > 0
@@ -287,7 +300,7 @@ export default function HQPage() {
 
   // Run ALL pipelines
   const runAll = async () => {
-    setRunLog(prev => [`[${new Date().toLocaleTimeString()}] 🚀 Running ALL 5 pipelines...`, ...prev])
+    setRunLog(prev => [`[${new Date().toLocaleTimeString()}] 🚀 Running ALL 7 pipelines...`, ...prev])
     for (const team of TEAMS) {
       await runPipeline(team.id)
       await new Promise(r => setTimeout(r, 2000))
@@ -341,8 +354,23 @@ export default function HQPage() {
 
           <div className="text-[11px] text-white/30 font-mono">{now.toLocaleString()}</div>
 
-          <div className="flex items-center gap-2">
-            {[['/', 'Home'], ['/workspace', '⚡ Workspace'], ['/pixel', '🕹 Pixel'], ['/gallery', 'Gallery'], ['/research', 'Research'], ['/results', 'Outputs']].map(([h, l]) => (
+          <div className="flex items-center gap-1 flex-wrap">
+            {[
+              ['/', '🏠'],
+              ['/workspace', '⚡ Workspace'],
+              ['/live', '🔴 Live'],
+              ['/content', 'Content'],
+              ['/research', 'Research'],
+              ['/intelligence', '🔍 Intel'],
+              ['/revenue', '💰 Revenue'],
+              ['/gallery', 'Gallery'],
+              ['/jobs', 'Jobs'],
+              ['/clients', 'Clients'],
+              ['/packages', '🛍 Packages'],
+              ['/analyze', '🔎 Audit'],
+              ['/portal', 'Portal'],
+              ['/results', 'Outputs'],
+            ].map(([h, l]) => (
               <Link key={h} href={h} className="text-[11px] text-white/40 hover:text-white/80 transition-colors px-2">{l}</Link>
             ))}
           </div>

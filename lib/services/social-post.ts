@@ -841,6 +841,55 @@ export async function postToNostr(text: string): Promise<PostResult> {
   }
 }
 
+// ── WhatsApp — go-whatsapp-web-multidevice REST API ──────────────────
+// Docker: docker run -d -p 3001:3000 aldinokemal2104/go-whatsapp-web-multidevice
+// Scan QR at http://localhost:3001 once, then it stays authenticated
+// Env vars: WHATSAPP_API_URL=http://localhost:3001, WHATSAPP_PHONE=628123456789
+
+export async function postToWhatsApp(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
+  const apiUrl = process.env.WHATSAPP_API_URL;
+  const phone  = process.env.WHATSAPP_PHONE;
+  const groupJID = process.env.WHATSAPP_GROUP_JID; // optional broadcast to group
+
+  if (!apiUrl || !phone) {
+    return { platform: "whatsapp", success: false, draft: true, error: "WHATSAPP_API_URL and WHATSAPP_PHONE required (run Docker: go-whatsapp-web-multidevice)" };
+  }
+
+  const recipient = groupJID || phone;
+
+  try {
+    let endpoint: string;
+    let body: Record<string, unknown>;
+
+    if (videoUrl) {
+      endpoint = `${apiUrl}/send/video`;
+      body = { phone: recipient, video: videoUrl, caption: text.slice(0, 1024), compress: false };
+    } else if (imageUrl) {
+      endpoint = `${apiUrl}/send/image`;
+      body = { phone: recipient, image: imageUrl, caption: text.slice(0, 1024) };
+    } else {
+      endpoint = `${apiUrl}/send/message`;
+      body = { phone: recipient, message: text.slice(0, 4096) };
+    }
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      return { platform: "whatsapp", success: false, error: `WhatsApp send failed: ${err.slice(0, 150)}` };
+    }
+
+    return { platform: "whatsapp", success: true };
+  } catch (err) {
+    return { platform: "whatsapp", success: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 // ── Post to all configured platforms ─────────────────────────────────
 
 export async function postToAllConfigured(
@@ -878,6 +927,8 @@ export async function postToAllConfigured(
     postToTumblr(title, text),
     // Nostr — decentralised, crypto + developer community
     postToNostr(text.slice(0, 800)),
+    // WhatsApp — 2B users, direct message + group broadcast
+    postToWhatsApp(text, imageUrl, videoUrl),
   ]);
 
   const results: PostResult[] = [];
@@ -910,6 +961,7 @@ export async function postToSocial(platform: string, text: string, imageUrl?: st
     case "pinterest":  return postToPinterest(title, text, imageUrl);
     case "tumblr":     return postToTumblr(title, text);
     case "nostr":      return postToNostr(text);
+    case "whatsapp":   return postToWhatsApp(text, imageUrl);
     default: return { platform, success: false, draft: true, error: `${platform} not supported` };
   }
 }
@@ -931,5 +983,6 @@ export function detectPlatform(title: string): string | null {
   if (lower.includes("rentry")) return "rentry";
   if (lower.includes("pinterest")) return "pinterest";
   if (lower.includes("gist") || lower.includes("github")) return "gist";
+  if (lower.includes("whatsapp") || lower.includes("whats app")) return "whatsapp";
   return null;
 }

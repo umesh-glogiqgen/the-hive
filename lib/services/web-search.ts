@@ -1,6 +1,8 @@
-// Web search — Firecrawl (full page content) → Camofox (real browser) → RSS fallback
+// Web search — agenticSeek (local AI browser) → Firecrawl → Camofox → RSS fallback
+// agenticSeek: local Perplexity-like autonomous web browsing (no API key)
 // Rowboat pattern: Firecrawl scrapes full article text for richer AI context
 import { isCamofoxRunning, googleSearch, redditSearch, twitterSearch } from "./camofox-search";
+import { queryAgenticSeek, isAgenticSeekRunning } from "./agentic-seek-service";
 
 interface SearchResult {
   title: string;
@@ -73,10 +75,27 @@ export async function searchAndScrape(query: string, count = 5): Promise<SearchR
 }
 
 /**
- * Deep research a topic: scrape multiple sources and return combined content.
+ * Deep research a topic: agenticSeek → Firecrawl → RSS fallback.
+ * agenticSeek gives full autonomous browsing with source citations.
  * Used by Scout and Sage for market research.
  */
 export async function deepResearch(topic: string): Promise<string> {
+  // Try agenticSeek first (local autonomous browsing — richest results)
+  try {
+    const seeking = await isAgenticSeekRunning();
+    if (seeking) {
+      const seekResult = await queryAgenticSeek(topic, "high");
+      if (seekResult && seekResult.answer) {
+        const sourcesText = seekResult.sources
+          .slice(0, 5)
+          .map(s => `- [${s.title}](${s.url})`)
+          .join("\n");
+        return `${seekResult.answer}\n\n**Sources:**\n${sourcesText}`;
+      }
+    }
+  } catch { /* fall through to Firecrawl */ }
+
+  // Firecrawl + RSS fallback
   const results = await searchAndScrape(topic, 4);
   const parts: string[] = [];
 
@@ -85,6 +104,34 @@ export async function deepResearch(topic: string): Promise<string> {
   }
 
   return parts.join("\n\n---\n\n") || `No results found for: ${topic}`;
+}
+
+/**
+ * Search via agenticSeek for richer results with full page content.
+ * Falls back to RSS search if agenticSeek is unavailable.
+ */
+export async function searchViaAgenticSeek(query: string): Promise<SearchResult[]> {
+  try {
+    const seeking = await isAgenticSeekRunning();
+    if (!seeking) return searchNews(query, 10);
+
+    const result = await queryAgenticSeek(query, "medium");
+    if (!result) return searchNews(query, 10);
+
+    // Convert agenticSeek sources to SearchResult format
+    const results: SearchResult[] = result.sources.map(s => ({
+      title:       s.title,
+      link:        s.url,
+      source:      new URL(s.url).hostname,
+      publishedAt: new Date().toISOString(),
+      snippet:     s.snippet || result.answer.slice(0, 200),
+      fullContent: result.answer,
+    }));
+
+    return results.length > 0 ? results : searchNews(query, 10);
+  } catch {
+    return searchNews(query, 10);
+  }
 }
 
 export async function searchNews(query: string, count = 10): Promise<SearchResult[]> {

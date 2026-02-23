@@ -80,6 +80,40 @@ body {
   border: 1px solid var(--color-hive-border);
 }
 
+/* Navigation pills — used in Dashboard header */
+.nav-pill {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.6);
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.nav-pill:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-pill-green  { border-color: rgba(34,197,94,0.25); color: #4ade80; }
+.nav-pill-green:hover { background: rgba(34,197,94,0.1); }
+.nav-pill-cyan   { border-color: rgba(6,182,212,0.25); color: #22d3ee; }
+.nav-pill-cyan:hover { background: rgba(6,182,212,0.1); }
+.nav-pill-orange { border-color: rgba(249,115,22,0.25); color: #fb923c; }
+.nav-pill-orange:hover { background: rgba(249,115,22,0.1); }
+.nav-pill-amber  { border-color: rgba(251,191,36,0.25); color: #fbbf24; }
+.nav-pill-amber:hover { background: rgba(251,191,36,0.1); }
+.nav-pill-red    { border-color: rgba(239,68,68,0.25); color: #f87171; }
+.nav-pill-red:hover { background: rgba(239,68,68,0.1); }
+.nav-pill-gold   { border-color: rgba(234,179,8,0.4); color: #eab308; font-weight: 700; }
+.nav-pill-gold:hover { background: rgba(234,179,8,0.15); }
+.nav-pill-purple { border-color: rgba(250,204,21,0.2); color: #facc15; }
+.nav-pill-purple:hover { background: rgba(250,204,21,0.08); }
+.nav-pill-violet { border-color: rgba(139,92,246,0.25); color: #a78bfa; }
+.nav-pill-violet:hover { background: rgba(139,92,246,0.1); }
+.nav-pill-muted  { border-color: rgba(255,255,255,0.06); color: rgba(255,255,255,0.3); }
+.nav-pill-muted:hover { color: rgba(255,255,255,0.6); }
+.nav-pill-pink   { border-color: rgba(236,72,153,0.25); color: #f472b6; }
+.nav-pill-pink:hover { background: rgba(236,72,153,0.1); }
+
 .glass-hover:hover {
   background: var(--color-hive-surface-2);
   border-color: #2d2d35;

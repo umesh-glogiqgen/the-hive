@@ -25,33 +25,55 @@ export default function DashboardPage() {
   const totalTasks = agents.reduce((sum, a) => sum + (a.tasksCompleted || 0), 0)
 
   return (
-    <div className="min-h-screen bg-[#fefdf8] text-[#2d2d2d]">
+    <div className="min-h-screen bg-[#050508] text-white">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b-2 border-dashed border-[#2d2d2d] bg-white/90 backdrop-blur">
-        <div className="max-w-[1800px] mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="text-2xl font-black hover:opacity-70 transition-opacity">
-                THE HIVE
+      <header className="sticky top-0 z-50 border-b border-white/5 bg-[#050508]/95 backdrop-blur-xl">
+        <div className="max-w-[1800px] mx-auto px-6 py-3">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-3">
+              <Link href="/" className="flex items-center gap-2 font-black text-lg hover:opacity-80 transition-opacity">
+                <span className="text-yellow-400">⬡</span> THE HIVE
               </Link>
-              <div className="px-3 py-1 border-2 border-dashed border-green-500 bg-green-50 rounded-full animate-pulse">
-                <span className="text-sm font-bold text-green-700">● LIVE MONITORING</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-green-500/30 bg-green-500/5">
+                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-green-400 text-[10px] font-bold">LIVE MONITORING</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-6">
-              <div className="text-right">
-                <div className="text-xs opacity-60">Active Now</div>
-                <div className="text-2xl font-black text-green-600">{activeAgents}/{agents.length}</div>
+            <div className="flex items-center gap-4">
+              <div className="text-center">
+                <div className="text-xl font-black text-green-400">{activeAgents}/{agents.length}</div>
+                <div className="text-[10px] text-white/30 uppercase tracking-wider">Active</div>
               </div>
-              <div className="text-right">
-                <div className="text-xs opacity-60">Tasks Done</div>
-                <div className="text-2xl font-black">{totalTasks}</div>
+              <div className="w-px h-8 bg-white/10" />
+              <div className="text-center">
+                <div className="text-xl font-black">{totalTasks}</div>
+                <div className="text-[10px] text-white/30 uppercase tracking-wider">Done</div>
               </div>
-              <div className="text-right">
-                <div className="text-xs opacity-60">Signals Today</div>
-                <div className="text-2xl font-black text-blue-600">{signals.length}</div>
+              <div className="w-px h-8 bg-white/10" />
+              <div className="text-center">
+                <div className="text-xl font-black text-blue-400">{signals.length}</div>
+                <div className="text-[10px] text-white/30 uppercase tracking-wider">Signals</div>
               </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                ['/hq',           '⬡ HQ'],
+                ['/workspace',    '⚡ WS'],
+                ['/live',         '🔴 Live'],
+                ['/content',      'Content'],
+                ['/research',     'Research'],
+                ['/intelligence', 'Intel'],
+                ['/revenue',      'Revenue'],
+                ['/gallery',      'Gallery'],
+                ['/packages',     'Packages'],
+              ].map(([href, label]) => (
+                <Link key={href} href={href}
+                  className="text-[11px] text-white/40 hover:text-white/80 transition-colors px-2.5 py-1 rounded border border-white/5 hover:border-white/15 hover:bg-white/5">
+                  {label}
+                </Link>
+              ))}
             </div>
           </div>
         </div>
@@ -62,14 +84,14 @@ export default function DashboardPage() {
 
           {/* LEFT: Office Space Visualization */}
           <div className="lg:col-span-2">
-            <h2 className="text-3xl font-black mb-6">AI Office • Live View</h2>
+            <h2 className="text-3xl font-black mb-6 text-white">AI Office • Live View</h2>
 
             {/* Office Grid */}
-            <div className="border-2 border-[#2d2d2d] bg-white p-8 relative min-h-[600px]">
+            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-8 relative min-h-[600px]">
               {/* Grid background */}
-              <div className="absolute inset-0 opacity-5">
+              <div className="absolute inset-0 opacity-[0.03] rounded-2xl overflow-hidden">
                 <div className="w-full h-full" style={{
-                  backgroundImage: 'repeating-linear-gradient(0deg, #2d2d2d 0px, #2d2d2d 1px, transparent 1px, transparent 80px), repeating-linear-gradient(90deg, #2d2d2d 0px, #2d2d2d 1px, transparent 1px, transparent 80px)',
+                  backgroundImage: 'repeating-linear-gradient(0deg, #fff 0px, #fff 1px, transparent 1px, transparent 80px), repeating-linear-gradient(90deg, #fff 0px, #fff 1px, transparent 1px, transparent 80px)',
                   backgroundSize: '80px 80px'
                 }}></div>
               </div>
@@ -87,14 +109,14 @@ export default function DashboardPage() {
                   return (
                     <div key={agent.id} className="flex flex-col items-center group">
                       {/* Avatar */}
-                      <div className={`relative w-24 h-24 rounded-full border-4 ${config.bgColor} border-current p-3 shadow-lg transition-all group-hover:scale-110`}>
+                      <div className="relative w-24 h-24 rounded-full border border-white/10 bg-white/5 p-3 shadow-lg transition-all group-hover:scale-110">
                         <img
                           src={config.avatar}
                           alt={agent.name}
                           className="w-full h-full object-contain"
                         />
                         {/* Status indicator */}
-                        <div className={`absolute -top-1 -right-1 w-6 h-6 rounded-full border-2 border-white ${statusColor}`}></div>
+                        <div className={`absolute -top-1 -right-1 w-6 h-6 rounded-full border-2 border-[#050508] ${statusColor}`}></div>
                       </div>
 
                       {/* Name & Status */}
@@ -112,7 +134,7 @@ export default function DashboardPage() {
                       </div>
 
                       {/* Tasks completed */}
-                      <div className="mt-2 px-3 py-1 border border-[#2d2d2d] bg-white rounded text-xs font-bold">
+                      <div className="mt-2 px-3 py-1 border border-white/10 bg-white/5 rounded text-xs font-bold text-white/60">
                         {agent.tasksCompleted || 0} tasks
                       </div>
                     </div>
@@ -126,7 +148,7 @@ export default function DashboardPage() {
               {agents.slice(0, 4).map(agent => {
                 const config = agentAvatars[agent.id] || agentAvatars['quill']
                 return (
-                  <div key={agent.id} className={`border-2 border-[#2d2d2d] ${config.bgColor} p-4`}>
+                  <div key={agent.id} className="rounded-xl border border-white/5 bg-white/[0.03] p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-8 h-8">
                         <img src={config.avatar} alt={agent.name} className="w-full h-full object-contain" />

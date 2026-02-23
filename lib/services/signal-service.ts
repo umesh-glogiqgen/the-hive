@@ -1,50 +1,42 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
-import type { Signal, AgentId, SignalType } from "@/lib/agents/types";
+import { AgentId, SignalType } from "@/lib/agents/types";
 
-export async function createSignal(
+/**
+ * Emit a real-time signal to the dashboard via Supabase
+ */
+export async function emitSignal(
   agentId: AgentId,
   type: SignalType,
   message: string,
-  metadata: Record<string, unknown> = {}
-): Promise<Signal> {
-  const { data, error } = await supabaseAdmin
-    .from("signals")
-    .insert({
+  metadata: Record<string, any> = {}
+) {
+  try {
+    const { error } = await supabaseAdmin.from("signals").insert({
       agent_id: agentId,
-      type,
-      message,
-      metadata,
-    })
-    .select()
-    .single();
+      type: type,
+      message: message,
+      metadata: metadata,
+      created_at: new Date().toISOString(),
+    });
 
-  if (error) throw error;
-
-  return {
-    id: data.id,
-    agentId: data.agent_id as AgentId,
-    type: data.type as SignalType,
-    message: data.message,
-    metadata: data.metadata ?? {},
-    createdAt: data.created_at,
-  };
+    if (error) {
+      console.error(`[Signal] Error emitting signal for ${agentId}:`, error.message);
+    }
+  } catch (err) {
+    console.error(`[Signal] Fatal error emitting signal for ${agentId}:`, err);
+  }
 }
 
-export async function getRecentSignals(limit = 30): Promise<Signal[]> {
+// Alias — many services import createSignal
+export const createSignal = emitSignal;
+
+// Fetch recent signals from the database
+export async function getRecentSignals(limit: number = 30) {
   const { data, error } = await supabaseAdmin
     .from("signals")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(limit);
-
   if (error) throw error;
-
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    agentId: row.agent_id as AgentId,
-    type: row.type as SignalType,
-    message: row.message,
-    metadata: row.metadata ?? {},
-    createdAt: row.created_at,
-  }));
+  return data ?? [];
 }

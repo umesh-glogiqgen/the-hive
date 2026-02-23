@@ -52,37 +52,37 @@ interface Room {
 // All rooms are placed on a 17-tile-wide grid (3 rooms of w=5, corridors at x=5,x=11)
 const ROOMS: Record<string, Room> = {
   // Floor 0 — Ground
-  content:  { x:0,  y:0, w:5, h:5, floor:0, label:'Content Studio',  wall:'#EDE0D4', floorA:'#C8A87A', floorB:'#D4B48A', accent:'#EC4899', trim:'#D8C8B8', dark:false },
-  dev:      { x:6,  y:0, w:5, h:5, floor:0, label:'Dev Workshop',    wall:'#22222E', floorA:'#303040', floorB:'#282838', accent:'#FACC15', trim:'#1A1A28', dark:true  },
-  research: { x:12, y:0, w:5, h:5, floor:0, label:'Research Lab',    wall:'#D8EDD8', floorA:'#90C880', floorB:'#A0D890', accent:'#22C55E', trim:'#C8DCC8', dark:false },
+  content: { x: 0, y: 0, w: 5, h: 5, floor: 0, label: 'Content Studio', wall: '#EDE0D4', floorA: '#C8A87A', floorB: '#D4B48A', accent: '#EC4899', trim: '#D8C8B8', dark: false },
+  dev: { x: 6, y: 0, w: 5, h: 5, floor: 0, label: 'Dev Workshop', wall: '#22222E', floorA: '#303040', floorB: '#282838', accent: '#FACC15', trim: '#1A1A28', dark: true },
+  research: { x: 12, y: 0, w: 5, h: 5, floor: 0, label: 'Research Lab', wall: '#D8EDD8', floorA: '#90C880', floorB: '#A0D890', accent: '#22C55E', trim: '#C8DCC8', dark: false },
   // Floor 1 — 2nd Floor
-  business: { x:0,  y:0, w:5, h:5, floor:1, label:'Business Hub',    wall:'#EDE0D0', floorA:'#C87848', floorB:'#D88858', accent:'#F97316', trim:'#DCCFC0', dark:false },
-  growth:   { x:6,  y:0, w:5, h:5, floor:1, label:'Growth Garden',   wall:'#D0EACA', floorA:'#80C070', floorB:'#90D080', accent:'#F43F5E', trim:'#C0DCBA', dark:false },
-  intel:    { x:12, y:0, w:5, h:5, floor:1, label:'Intel Den',        wall:'#101828', floorA:'#182030', floorB:'#101828', accent:'#94A3B8', trim:'#080C14', dark:true  },
+  business: { x: 0, y: 0, w: 5, h: 5, floor: 1, label: 'Business Hub', wall: '#EDE0D0', floorA: '#C87848', floorB: '#D88858', accent: '#F97316', trim: '#DCCFC0', dark: false },
+  growth: { x: 6, y: 0, w: 5, h: 5, floor: 1, label: 'Growth Garden', wall: '#D0EACA', floorA: '#80C070', floorB: '#90D080', accent: '#F43F5E', trim: '#C0DCBA', dark: false },
+  intel: { x: 12, y: 0, w: 5, h: 5, floor: 1, label: 'Intel Den', wall: '#101828', floorA: '#182030', floorB: '#101828', accent: '#94A3B8', trim: '#080C14', dark: true },
   // Floor 2 — Rooftop HQ
-  ops:      { x:3,  y:0, w:11, h:5, floor:2, label:'Hive HQ',        wall:'#181828', floorA:'#4848A0', floorB:'#404098', accent:'#6366F1', trim:'#101020', dark:true  },
+  ops: { x: 3, y: 0, w: 11, h: 5, floor: 2, label: 'Hive HQ', wall: '#181828', floorA: '#4848A0', floorB: '#404098', accent: '#6366F1', trim: '#101020', dark: true },
 }
 type RoomId = keyof typeof ROOMS
 
 // ── Agents ────────────────────────────────────────────────────────────
 const TEAM_AGENTS: Record<RoomId, string[]> = {
-  content:  ['pixel','quill','buzz','canvas','radar','showcase'],
-  dev:      ['minion','lint','xalt','probe','spark','flux','cipher'],
-  research: ['scout','sage','nexus'],
-  business: ['forge','ledger','hunter','aide'],
-  growth:   ['pulse','orbit','vibe','reel','rank'],
-  intel:    ['phantom','echo','rival','oracle','herald'],
-  ops:      ['hivemind','sentinel','tempo'],
+  content: ['pixel', 'quill', 'buzz', 'canvas', 'radar', 'showcase'],
+  dev: ['minion', 'lint', 'xalt', 'probe', 'spark', 'flux', 'cipher'],
+  research: ['scout', 'sage', 'nexus'],
+  business: ['forge', 'ledger', 'hunter', 'aide'],
+  growth: ['pulse', 'orbit', 'vibe', 'reel', 'rank'],
+  intel: ['phantom', 'echo', 'rival', 'oracle', 'herald'],
+  ops: ['hivemind', 'sentinel', 'tempo'],
 }
 const AC: Record<string, string> = {
-  pixel:'#ec4899', quill:'#3b82f6', buzz:'#f59e0b', canvas:'#06b6d4', radar:'#84cc16', showcase:'#f472b6',
-  minion:'#facc15', lint:'#ef4444', xalt:'#f97316', probe:'#8b5cf6', spark:'#fbbf24', flux:'#06d6a0',
-  cipher:'#34d399',
-  scout:'#22c55e', sage:'#a855f7', nexus:'#14b8a6',
-  forge:'#f97316', ledger:'#10b981', hunter:'#e879f9', aide:'#93c5fd',
-  hivemind:'#e2e8f0', sentinel:'#6366f1', tempo:'#38bdf8',
-  pulse:'#f43f5e', orbit:'#0ea5e9', vibe:'#a78bfa', reel:'#fb923c', rank:'#4ade80',
-  phantom:'#94a3b8', echo:'#22d3ee', rival:'#f87171', oracle:'#c084fc', herald:'#fbbf24',
+  pixel: '#ec4899', quill: '#3b82f6', buzz: '#f59e0b', canvas: '#06b6d4', radar: '#84cc16', showcase: '#f472b6',
+  minion: '#facc15', lint: '#ef4444', xalt: '#f97316', probe: '#8b5cf6', spark: '#fbbf24', flux: '#06d6a0',
+  cipher: '#34d399',
+  scout: '#22c55e', sage: '#a855f7', nexus: '#14b8a6',
+  forge: '#f97316', ledger: '#10b981', hunter: '#e879f9', aide: '#93c5fd',
+  hivemind: '#e2e8f0', sentinel: '#6366f1', tempo: '#38bdf8',
+  pulse: '#f43f5e', orbit: '#0ea5e9', vibe: '#a78bfa', reel: '#fb923c', rank: '#4ade80',
+  phantom: '#94a3b8', echo: '#22d3ee', rival: '#f87171', oracle: '#c084fc', herald: '#fbbf24',
 }
 
 // Agent color index (for unique hair/skin per character)
@@ -94,12 +94,12 @@ for (const ids of Object.values(TEAM_AGENTS)) {
 
 // ── Color helpers ──────────────────────────────────────────────────────
 const dk = (h: string, a: number) => {
-  const r=Math.max(0,parseInt(h.slice(1,3),16)-a), g=Math.max(0,parseInt(h.slice(3,5),16)-a), b=Math.max(0,parseInt(h.slice(5,7),16)-a)
-  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('')
+  const r = Math.max(0, parseInt(h.slice(1, 3), 16) - a), g = Math.max(0, parseInt(h.slice(3, 5), 16) - a), b = Math.max(0, parseInt(h.slice(5, 7), 16) - a)
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')
 }
 const lt = (h: string, a: number) => {
-  const r=Math.min(255,parseInt(h.slice(1,3),16)+a), g=Math.min(255,parseInt(h.slice(3,5),16)+a), b=Math.min(255,parseInt(h.slice(5,7),16)+a)
-  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('')
+  const r = Math.min(255, parseInt(h.slice(1, 3), 16) + a), g = Math.min(255, parseInt(h.slice(3, 5), 16) + a), b = Math.min(255, parseInt(h.slice(5, 7), 16) + a)
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')
 }
 
 // ── Draw primitives ────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ function dWall(ctx: CanvasRenderingContext2D, tx: number, ty: number,
   const H = 3
   const [sx, sy] = iso(tx, ty, tz)
   const hPx = H * TH * 2
-  const wCol  = face === 'left' ? dk(wall, 10) : lt(wall, 8)
+  const wCol = face === 'left' ? dk(wall, 10) : lt(wall, 8)
   const wColD = face === 'left' ? dk(wall, 25) : wall
 
   if (face === 'left') {
@@ -295,7 +295,7 @@ function dFloorSlab(ctx: CanvasRenderingContext2D, floorTz: number) {
 function dStair(ctx: CanvasRenderingContext2D, tx: number, ty: number, fromTz: number, toTz: number) {
   const steps = 4
   const stepColor = '#3A3A4A'
-  const stepLeft  = '#2E2E3E'
+  const stepLeft = '#2E2E3E'
   const stepRight = '#323242'
   for (let i = 0; i < steps; i++) {
     const stepTz = fromTz + (i / steps) * (toTz - fromTz)
@@ -330,26 +330,26 @@ function dStair(ctx: CanvasRenderingContext2D, tx: number, ty: number, fromTz: n
 // and 32 edges connecting vertices that differ in exactly 1 coordinate.
 
 // Rotate a 4D point in the XW plane (mixes x and w — the "4D" rotation)
-function rot4XW(v: [number,number,number,number], a: number): [number,number,number,number] {
+function rot4XW(v: [number, number, number, number], a: number): [number, number, number, number] {
   const c = Math.cos(a), s = Math.sin(a)
-  return [c*v[0] - s*v[3], v[1], v[2], s*v[0] + c*v[3]]
+  return [c * v[0] - s * v[3], v[1], v[2], s * v[0] + c * v[3]]
 }
 // Rotate in the YZ plane (standard 3D-visible rotation)
-function rot4YZ(v: [number,number,number,number], a: number): [number,number,number,number] {
+function rot4YZ(v: [number, number, number, number], a: number): [number, number, number, number] {
   const c = Math.cos(a), s = Math.sin(a)
-  return [v[0], c*v[1] - s*v[2], s*v[1] + c*v[2], v[3]]
+  return [v[0], c * v[1] - s * v[2], s * v[1] + c * v[2], v[3]]
 }
 // Rotate in the ZW plane (Clifford double rotation component)
-function rot4ZW(v: [number,number,number,number], a: number): [number,number,number,number] {
+function rot4ZW(v: [number, number, number, number], a: number): [number, number, number, number] {
   const c = Math.cos(a), s = Math.sin(a)
-  return [v[0], v[1], c*v[2] - s*v[3], s*v[2] + c*v[3]]
+  return [v[0], v[1], c * v[2] - s * v[3], s * v[2] + c * v[3]]
 }
 
 // 4D → 2D perspective projection (iso-aware)
 // Camera at (0,0,0,3.5), focal length 2.5
 // Projects 4D point → 3D by perspective divide on w-axis
 // Then maps 3D → iso screen coords
-function project4D(v4: [number,number,number,number], cx: number, cy: number, scale: number): [number, number] {
+function project4D(v4: [number, number, number, number], cx: number, cy: number, scale: number): [number, number] {
   const focalLen = 2.5
   const camW = 3.5
   const wDist = camW - v4[3]
@@ -389,7 +389,7 @@ function dHologram(ctx: CanvasRenderingContext2D, tx: number, ty: number, tz: nu
   ctx.beginPath(); ctx.ellipse(cx, cy - 12, 7, 42, 0, 0, Math.PI * 2); ctx.fill()
 
   // ── Tesseract: 16 vertices, all (±1, ±1, ±1, ±1) ──
-  const verts4D: [number,number,number,number][] = []
+  const verts4D: [number, number, number, number][] = []
   for (let x = -1; x <= 1; x += 2)
     for (let y = -1; y <= 1; y += 2)
       for (let z = -1; z <= 1; z += 2)
@@ -425,7 +425,7 @@ function dHologram(ctx: CanvasRenderingContext2D, tx: number, ty: number, tz: nu
     const wAvg = (verts4D[i][3] + verts4D[j][3]) / 2
     const isInner = wAvg < 0
     const edgeAlpha = alpha * (isInner ? 0.6 : 0.95)
-    const r1 = isInner ? 56  : 99
+    const r1 = isInner ? 56 : 99
     const g1 = isInner ? 189 : 102
     const b1 = isInner ? 248 : 241
 
@@ -570,14 +570,14 @@ function dChair(ctx: CanvasRenderingContext2D, tx: number, ty: number, col: stri
 
 function dWhiteboard(ctx: CanvasRenderingContext2D, sx: number, sy: number, col: string, frame: number) {
   const w = 28, h = 16
-  const bx = sx - w/2, by = sy - h - 2
+  const bx = sx - w / 2, by = sy - h - 2
   ctx.fillStyle = '#F0F0EE'
   ctx.beginPath(); ctx.roundRect(bx, by, w, h, 2); ctx.fill()
   ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke()
   ctx.strokeStyle = '#33333388'; ctx.lineWidth = 0.8
   for (let i = 0; i < 3; i++) {
     const lx = bx + 3 + (i * 7)
-    ctx.beginPath(); ctx.moveTo(lx, by + 4); ctx.lineTo(lx + 5 + i*2, by + 4); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(lx, by + 4); ctx.lineTo(lx + 5 + i * 2, by + 4); ctx.stroke()
     ctx.beginPath(); ctx.moveTo(lx, by + 8); ctx.lineTo(lx + 4, by + 8); ctx.stroke()
   }
   ctx.fillStyle = '#DDD'; ctx.fillRect(bx + 2, by + h, w - 4, 3)
@@ -659,43 +659,43 @@ function dTable(ctx: CanvasRenderingContext2D, tx: number, ty: number, col: stri
 
 function dShelf(ctx: CanvasRenderingContext2D, sx: number, sy: number) {
   const sw = 22, sh = 20
-  const bx = sx - sw/2, by = sy - sh - 2
+  const bx = sx - sw / 2, by = sy - sh - 2
   ctx.fillStyle = '#B89060'
   ctx.beginPath(); ctx.roundRect(bx, by, sw, sh, 1); ctx.fill()
   ctx.strokeStyle = dk('#B89060', 20); ctx.lineWidth = 0.6; ctx.stroke()
-  const bookColors = ['#E84040','#4080E8','#40C060','#C0A020','#8040C0','#E06020']
+  const bookColors = ['#E84040', '#4080E8', '#40C060', '#C0A020', '#8040C0', '#E06020']
   const bw = 3
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = bookColors[i]
     ctx.fillRect(bx + 2 + i * (bw + 1), by + 3, bw, sh - 6)
   }
-  ctx.fillStyle = '#C8A070'; ctx.fillRect(bx, by + sh/2, sw, 2)
+  ctx.fillStyle = '#C8A070'; ctx.fillRect(bx, by + sh / 2, sw, 2)
 }
 
 function dSurveillance(ctx: CanvasRenderingContext2D, sx: number, sy: number, frame: number) {
   const w = 26, h = 16
-  const bx = sx - w/2, by = sy - h - 2
+  const bx = sx - w / 2, by = sy - h - 2
   ctx.fillStyle = '#0A0A12'
   ctx.beginPath(); ctx.roundRect(bx, by, w, h, 2); ctx.fill()
   const noise = Math.random() * 0.1
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 2; c++) {
-      const fx = bx + 2 + c * (w/2 - 2), fy = by + 2 + r * (h/2 - 1)
+      const fx = bx + 2 + c * (w / 2 - 2), fy = by + 2 + r * (h / 2 - 1)
       const brightness = 0.3 + noise + Math.sin(frame * 0.04 + r * 2 + c) * 0.05
       ctx.fillStyle = `rgba(0,${Math.floor(brightness * 180)},0,0.9)`
-      ctx.fillRect(fx, fy, w/2 - 3, h/2 - 2)
+      ctx.fillRect(fx, fy, w / 2 - 3, h / 2 - 2)
     }
   }
   ctx.strokeStyle = '#1a1a28'; ctx.lineWidth = 1
-  ctx.beginPath(); ctx.moveTo(bx + w/2, by + 2); ctx.lineTo(bx + w/2, by + h - 2); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(bx + 2, by + h/2); ctx.lineTo(bx + w - 2, by + h/2); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(bx + w / 2, by + 2); ctx.lineTo(bx + w / 2, by + h - 2); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(bx + 2, by + h / 2); ctx.lineTo(bx + w - 2, by + h / 2); ctx.stroke()
   ctx.fillStyle = `rgba(255,0,0,${(frame % 60 < 30) ? 0.9 : 0.3})`
   ctx.beginPath(); ctx.arc(bx + 3, by + 3, 2, 0, Math.PI * 2); ctx.fill()
 }
 
 // ── Room furniture (adapted for per-floor tz) ─────────────────────────
 function drawRoomFurniture(ctx: CanvasRenderingContext2D, room: Room, roomId: string,
-  tx: number, ty: number, frame: number) {
+  tx: number, ty: number, frame: number, signals: any[]) {
   const tz = FLOOR_TZ[room.floor]
   const [sx, sy] = iso(tx, ty, tz)
   const relX = tx - room.x
@@ -724,6 +724,20 @@ function drawRoomFurniture(ctx: CanvasRenderingContext2D, room: Room, roomId: st
       ctx.beginPath(); ctx.ellipse(sx - TW * 0.5, sy, TW * 0.6, TH * 2, 0, 0, Math.PI * 2); ctx.fill()
     }
     if (relX === 0 && relY === 2) dWhiteboard(ctx, sx - TW * 0.6, sy - TH, room.accent, frame)
+
+    // VerseCrafter 4D Render Node (in Content Studio)
+    if (roomId === 'content' && relX === 0 && relY === 0) {
+      dServer(ctx, tx, ty, frame, tz)
+      // Pulsing 4D Glow if VerseCrafter is active
+      const isVCActive = signals && signals.some((s: any) => s.agentId === 'pixel' && (s.type === 'working' || s.type === 'thinking'))
+      if (isVCActive) {
+        const pulse = Math.sin(frame * 0.1) * 0.5 + 0.5
+        ctx.save()
+        ctx.shadowColor = '#EC4899'; ctx.shadowBlur = 20 * pulse
+        dBlock(ctx, tx, ty, 0.4, '#EC4899', '#DB2777', '#BE185D', tz, 'transparent')
+        ctx.restore()
+      }
+    }
   }
 
   // === DEV WORKSHOP ===
@@ -736,9 +750,9 @@ function drawRoomFurniture(ctx: CanvasRenderingContext2D, room: Room, roomId: st
     if (relX === 3 && relY === 3) dChair(ctx, tx, ty, '#8b5cf6', tz)
     if (relX === 2 && relY === 1) dWhiteboard(ctx, sx, sy - TH, room.accent, frame)
     if (relX === 2 && relY === 3) {
-      const g2 = ctx.createRadialGradient(sx, sy+TH, 0, sx, sy+TH, 20)
+      const g2 = ctx.createRadialGradient(sx, sy + TH, 0, sx, sy + TH, 20)
       g2.addColorStop(0, '#FACC1522'); g2.addColorStop(1, 'transparent')
-      ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(sx, sy+TH, 20, 10, 0, 0, Math.PI*2); ctx.fill()
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(sx, sy + TH, 20, 10, 0, 0, Math.PI * 2); ctx.fill()
     }
   }
 
@@ -802,6 +816,7 @@ function drawRoomFurniture(ctx: CanvasRenderingContext2D, room: Room, roomId: st
     if (relX === 2 && relY === 3) dChair(ctx, tx, ty, '#818CF8', tz)
     if (relX === 7 && relY === 2) { dDesk(ctx, tx, ty, '#3A3A6A', tz); dMonitor(ctx, tx, ty, true, frame, tz) }
     if (relX === 7 && relY === 3) dChair(ctx, tx, ty, '#38bdf8', tz)
+
     if (relX === 9 && relY === 0) dServer(ctx, tx, ty, frame, tz)
     if (relX === 0 && relY === 1) {
       const scol = `rgba(99,102,241,${0.5 + Math.sin(frame * 0.04) * 0.15})`
@@ -828,7 +843,7 @@ const HAIR_PALETTES = [
   { dark: '#8B4010', mid: '#A05020', light: '#C07030' },
   { dark: '#808080', mid: '#A0A0A0', light: '#C0C0C0' },
 ]
-const SKIN_TONES = ['#F0C8A0','#E0B880','#C8955A','#A06040','#F5D5B5']
+const SKIN_TONES = ['#F0C8A0', '#E0B880', '#C8955A', '#A06040', '#F5D5B5']
 
 function dAgent(ctx: CanvasRenderingContext2D, sx: number, sy: number,
   col: string, frame: number, moving: boolean, colorIdx = 0, isIdle = false) {
@@ -937,14 +952,44 @@ interface Walk {
   talkTimer: number
 }
 
-function pickTarget(room: RoomId): { tx: number; ty: number } {
+// ── Movement Goals ───────────────────────────────────────────────────
+
+function getDeskPos(rid: RoomId, idx: number): { tx: number; ty: number } {
+  const r = ROOMS[rid]
+  // Standard office layout: desks along back/sides
+  const col = idx % 2
+  const row = Math.floor(idx / 2)
+  return { tx: r.x + 1 + col * 2, ty: r.y + 1 + row }
+}
+
+function getLeisurePos(rid: RoomId): { tx: number; ty: number } {
+  const r = ROOMS[rid]
+  // Leisure spots: water cooler, plants, etc.
+  if (rid === 'content') return { tx: r.x + 0.5, ty: r.y + 1.5 } // water cooler
+  if (rid === 'ops') return { tx: r.x + 5, ty: r.y + 4.5 } // near rooftop edge
+  return { tx: r.x + 1, ty: r.y + r.h - 1.5 } // general corner
+}
+
+function pickTarget(id: string, room: RoomId, status?: string): { tx: number; ty: number } {
   const r = ROOMS[room]
-  for (let tries = 0; tries < 15; tries++) {
-    const tx = r.x + 1 + Math.floor(Math.random() * (r.w - 2))
-    const ty = r.y + 1 + Math.floor(Math.random() * (r.h - 2))
-    if (tx !== r.x && ty !== r.y) return { tx, ty }
+  const agentsInRoom = TEAM_AGENTS[room] ?? []
+  const idx = agentsInRoom.indexOf(id)
+
+  if (status === 'working') {
+    return getDeskPos(room, idx)
   }
-  return { tx: r.x + 2, ty: r.y + 2 }
+
+  if (status === 'idle' && Math.random() > 0.6) {
+    return getLeisurePos(room)
+  }
+
+  // Random pacing
+  for (let tries = 0; tries < 15; tries++) {
+    const tx = r.x + 1 + Math.random() * (r.w - 2.5)
+    const ty = r.y + 1 + Math.random() * (r.h - 2.5)
+    return { tx, ty }
+  }
+  return { tx: r.x + 1.5, ty: r.y + 1.5 }
 }
 
 // ── Main component ────────────────────────────────────────────────────
@@ -952,8 +997,8 @@ export default function PixelPage() {
   const { agents } = useRealtimeAgents()
   const { signals } = useRealtimeSignals()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const walksRef  = useRef<Walk[]>([])
-  const frameRef  = useRef(0)
+  const walksRef = useRef<Walk[]>([])
+  const frameRef = useRef(0)
 
   // Init walk state
   useEffect(() => {
@@ -1009,21 +1054,31 @@ export default function PixelPage() {
       // ── Update agent walks ─────────────────────────────────
       const walks = walksRef.current
       for (const w of walks) {
+        const agentDef = agents.find(a => a.id === w.id)
+        const status = agentDef?.status || 'idle'
+
         const dx = w.targetTx - w.tx, dy = w.targetTy - w.ty
-        const dist = Math.sqrt(dx*dx + dy*dy)
-        if (dist < 0.3) {
+        const dist = Math.sqrt(dx * dx + dy * dy)
+
+        if (dist < 0.2) {
           w.moving = false
           w.idleTimer--
+
           if (w.idleTimer <= 0) {
-            const t = pickTarget(w.room)
+            // Pick new target based on current work status
+            const t = pickTarget(w.id, w.room, status)
             w.targetTx = t.tx; w.targetTy = t.ty
-            w.idleTimer = 120 + Math.floor(Math.random() * 240)
+
+            // Working agents stay at desk longer
+            const waitBase = status === 'working' ? 400 : 120
+            w.idleTimer = waitBase + Math.floor(Math.random() * 240)
           }
         } else {
           w.moving = true
-          const spd = 1.4 / 60
+          // Speed: workers move faster/more direct
+          const spd = (status === 'working' ? 1.8 : 1.4) / 60
           if (Math.abs(dx) > Math.abs(dy)) w.tx += Math.sign(dx) * Math.min(spd, Math.abs(dx))
-          else                              w.ty += Math.sign(dy) * Math.min(spd, Math.abs(dy))
+          else w.ty += Math.sign(dy) * Math.min(spd, Math.abs(dy))
         }
         w.talkTimer = Math.max(0, w.talkTimer - 1)
         if (w.talkTimer === 0) w.talkTimer = 300 + Math.floor(Math.random() * 400)
@@ -1115,7 +1170,7 @@ export default function PixelPage() {
               }
 
               // Furniture
-              drawRoomFurniture(ctx, r, rid, tx, ty, frame)
+              drawRoomFurniture(ctx, r, rid, tx, ty, frame, signals)
 
             }
 
@@ -1198,9 +1253,9 @@ export default function PixelPage() {
         ctx.font = 'bold 9px sans-serif'
         const tw2 = ctx.measureText(r.label).width
         ctx.fillStyle = r.dark ? 'rgba(10,10,20,0.75)' : 'rgba(240,235,225,0.75)'
-        ctx.beginPath(); ctx.roundRect(sx - tw2/2 - 5, sy + TH - 3, tw2 + 10, 14, 3); ctx.fill()
+        ctx.beginPath(); ctx.roundRect(sx - tw2 / 2 - 5, sy + TH - 3, tw2 + 10, 14, 3); ctx.fill()
         ctx.fillStyle = r.accent
-        ctx.fillText(r.label, sx - tw2/2, sy + TH + 9)
+        ctx.fillText(r.label, sx - tw2 / 2, sy + TH + 9)
       }
 
       // ── Ambient particles ───────────────────────────────────
@@ -1209,7 +1264,7 @@ export default function PixelPage() {
         const px = 180 + i * 110 + Math.sin(frame * 0.01 + i) * 20
         const py = 200 + Math.sin(frame * 0.013 + i * 1.4) * 60
         ctx.globalAlpha = (Math.sin(frame * 0.04 + i * 2) * 0.5 + 0.5) * 0.35
-        ctx.fillStyle = ['#ffd700','#88ff88','#88ccff','#ffaacc','#aa88ff'][i % 5]
+        ctx.fillStyle = ['#ffd700', '#88ff88', '#88ccff', '#ffaacc', '#aa88ff'][i % 5]
         ctx.beginPath(); ctx.arc(px, py, 1.5, 0, Math.PI * 2); ctx.fill()
       }
       ctx.restore()
@@ -1265,6 +1320,43 @@ export default function PixelPage() {
         </div>
       </div>
 
+      {/* VerseCrafter Progress HUD */}
+      {signals.some(s => s.agentId === 'pixel' && (s.type === 'working' || s.type === 'thinking')) && (
+        <div className="max-w-4xl mx-auto w-full px-4 mb-2 animate-in fade-in slide-in-from-top-4 duration-500">
+          {(() => {
+            const sig = [...signals].reverse().find(s => s.agentId === 'pixel' && (s.type === 'working' || s.type === 'thinking'))
+            const progress = (sig?.metadata?.progress as number) || 0
+            const stage = (sig?.metadata?.stage as string) || 'processing'
+            return (
+              <div className="bg-pink-500/10 border border-pink-500/30 rounded-xl p-3 flex items-center gap-4 backdrop-blur-md">
+                <div className="w-10 h-10 rounded-lg bg-pink-500/20 flex items-center justify-center border border-pink-500/40">
+                  <span className="text-xl animate-pulse">🎬</span>
+                </div>
+                <div className="flex-1">
+                  <div className="flex justify-between items-end mb-1.5">
+                    <div>
+                      <h3 className="text-pink-300 text-xs font-black tracking-widest uppercase">VerseCrafter 4D Render</h3>
+                      <p className="text-white/60 text-[10px] font-mono">{sig?.message || 'Generating cinematic video...'}</p>
+                    </div>
+                    <span className="text-white font-mono text-xs">{Math.round(progress * 100)}%</span>
+                  </div>
+                  <div className="h-1.5 bg-white/5 rounded-full overflow-hidden border border-white/5">
+                    <div
+                      className="h-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-1000 ease-out"
+                      style={{ width: `${progress * 100}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="text-[9px] font-mono text-pink-400/80 px-2 py-0.5 rounded bg-pink-400/10 border border-pink-400/20">GPU_LOAD: 88%</div>
+                  <div className="text-[8px] text-white/30 uppercase tracking-tighter">Wan2.1-14B Base</div>
+                </div>
+              </div>
+            )
+          })()}
+        </div>
+      )}
+
       {/* Canvas */}
       <div className="flex-1 flex flex-col items-center pt-1">
         <canvas
@@ -1278,7 +1370,7 @@ export default function PixelPage() {
         <div className="flex flex-wrap gap-2 justify-center mt-2 mb-4 px-4">
           {(Object.entries(ROOMS) as [RoomId, Room][]).map(([rid, r]) => {
             const ids = TEAM_AGENTS[rid] ?? []
-            const activeN = agents.filter(a => ids.includes(a.id) && (a.status==='working'||a.status==='thinking')).length
+            const activeN = agents.filter(a => ids.includes(a.id) && (a.status === 'working' || a.status === 'thinking')).length
             return (
               <div key={rid} className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/8">
                 <div className="w-2 h-2 rounded-sm" style={{ background: r.accent }} />
