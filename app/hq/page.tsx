@@ -482,6 +482,47 @@ export default function HQPage() {
           </div>
         </div>
 
+        {/* ── ROW 3b: KANBAN TASK BOARD (mission-control style) ── */}
+        {tasks.length > 0 && (
+          <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Task Board</h3>
+              <span className="text-[9px] text-white/20">{tasks.length} tasks</span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { id: 'pending',   label: '📋 Queued',   color: '#6366f1' },
+                { id: 'working',   label: '⚡ Working',  color: '#f59e0b' },
+                { id: 'thinking',  label: '🧠 Thinking', color: '#22d3ee' },
+                { id: 'completed', label: '✅ Done',     color: '#22c55e' },
+              ].map(col => {
+                const colTasks = tasks.filter(t => t.status === col.id).slice(0, 6)
+                return (
+                  <div key={col.id} className="rounded-lg p-2.5"
+                    style={{ background: col.color + '08', border: `1px solid ${col.color}20` }}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: col.color }}>{col.label}</span>
+                      <span className="text-[8px] text-white/30 font-mono">{tasks.filter(t => t.status === col.id).length}</span>
+                    </div>
+                    <div className="space-y-1">
+                      {colTasks.length === 0 ? (
+                        <div className="text-[9px] text-white/15 py-2 text-center">empty</div>
+                      ) : colTasks.map(t => (
+                        <div key={t.id} className="px-2 py-1 rounded text-[9px] text-white/50 truncate"
+                          style={{ background: '#ffffff06', border: '1px solid #ffffff08' }}
+                          title={t.title}>
+                          <span className="text-[8px] text-white/20 mr-1">{t.agent_id}</span>
+                          {t.title.slice(0, 40)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {/* ── ROW 4: PIPELINE LOG + PLATFORMS ── */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
 
