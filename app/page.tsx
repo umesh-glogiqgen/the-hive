@@ -4,6 +4,7 @@ import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
 import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { PixelOffice } from '@/components/PixelOffice'
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 
@@ -17,16 +18,6 @@ const TEAMS = [
   { id: 'ops',          label: 'Ops',          color: '#8b5cf6', agents: ['hivemind','sentinel','tempo'] },
 ]
 
-// Honeycomb grid positions — flat-top hexes, cx/cy = top-left corner
-const HEX_CELLS = [
-  { id: 'content',      team: 'Content',   color: '#f59e0b', sub: 'Write · Publish · Design', ids: ['pixel','quill','buzz','canvas','radar','showcase'], cx: 105, cy: 0,   href: '/content' },
-  { id: 'dev',          team: 'Dev',        color: '#6366f1', sub: 'Build · Ship · Deploy',   ids: ['minion','lint','xalt','probe','spark','flux','cipher'], cx: 245, cy: 0,   href: '/gallery' },
-  { id: 'research',     team: 'Research',   color: '#10b981', sub: 'Scan · Analyse · Report', ids: ['scout','sage','nexus'], cx: 35,  cy: 90,  href: '/research' },
-  { id: 'ops',          team: 'Ops',        color: '#8b5cf6', sub: 'Route · Monitor · Sync',  ids: ['hivemind','sentinel','tempo'], cx: 175, cy: 90,  href: '/hq' },
-  { id: 'business',     team: 'Business',   color: '#ec4899', sub: 'Hunt · Pitch · Close',    ids: ['forge','ledger','hunter','aide'], cx: 315, cy: 90,  href: '/clients' },
-  { id: 'growth',       team: 'Growth',     color: '#f43f5e', sub: 'Email · Video · SEO',     ids: ['pulse','orbit','vibe','reel','rank'], cx: 105, cy: 180, href: '/live' },
-  { id: 'intelligence', team: 'Intel',      color: '#22d3ee', sub: 'Watch · Profile · Alert', ids: ['phantom','echo','rival','oracle','herald'], cx: 245, cy: 180, href: '/intelligence' },
-]
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
@@ -48,97 +39,6 @@ function LiveCounter({ end, label, color }: { end: number; label: string; color:
         {count.toLocaleString()}
       </div>
       <div className="text-[10px] uppercase tracking-[0.3em] text-white/30 font-semibold">{label}</div>
-    </div>
-  )
-}
-
-/** Isometric honeycomb of 7 team cells — the company floor plan */
-function HiveOffice({ agents }: { agents: any[] }) {
-  return (
-    <div className="relative w-full flex items-center justify-center select-none"
-      style={{ height: 380, perspective: 1200 }}>
-
-      {/* Outer tilt — gives isometric "looking down into the office" feel */}
-      <div style={{
-        transform: 'rotateX(32deg) rotateY(-4deg) rotateZ(4deg)',
-        transformStyle: 'preserve-3d',
-        filter: 'drop-shadow(0 60px 80px rgba(0,0,0,0.9))',
-        position: 'relative',
-        width: 460,
-        height: 310,
-      }}>
-
-        {/* Ambient glow behind the grid */}
-        <div style={{
-          position: 'absolute', inset: -40,
-          background: 'radial-gradient(ellipse at 55% 50%, rgba(139,92,246,0.12) 0%, transparent 70%)',
-          filter: 'blur(20px)',
-        }} />
-
-        {/* Connection lines */}
-        <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none', zIndex: 0 }}>
-          {[
-            [175, 60, 105, 90], [175, 60, 245, 90],
-            [35+70, 90+60, 175+70, 90+60], [175+70, 90+60, 315+70, 90+60],
-            [105+70, 90+60, 105+70, 180+60], [175+70, 90+60, 105+70, 180+60],
-            [175+70, 90+60, 245+70, 180+60], [315+70, 90+60, 245+70, 180+60],
-          ].map(([x1, y1, x2, y2], i) => (
-            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2}
-              stroke="rgba(255,255,255,0.05)" strokeWidth="1.5" strokeDasharray="4 6" />
-          ))}
-        </svg>
-
-        {/* Hex cells */}
-        {HEX_CELLS.map(cell => {
-          const teamAgents = agents.filter(a => cell.ids.includes(a.id))
-          const active = teamAgents.filter(a => a.status === 'working' || a.status === 'thinking').length
-          const hot = active > 0
-          return (
-            <Link key={cell.id} href={cell.href} style={{
-              position: 'absolute',
-              left: cell.cx, top: cell.cy,
-              width: 140, height: 120,
-              clipPath: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
-              background: hot
-                ? `radial-gradient(ellipse at center, ${cell.color}35 0%, ${cell.color}18 50%, ${cell.color}08 100%)`
-                : `${cell.color}0a`,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', zIndex: 1, textDecoration: 'none',
-              boxShadow: hot ? `0 0 0 1px ${cell.color}50` : `0 0 0 1px ${cell.color}20`,
-              transition: 'all 0.4s',
-            }}>
-              {/* Team label */}
-              <div style={{ color: cell.color, fontWeight: 800, fontSize: 13, letterSpacing: '0.04em',
-                textShadow: hot ? `0 0 20px ${cell.color}` : 'none' }}>
-                {cell.team}
-              </div>
-              {/* Subtext */}
-              <div style={{ color: 'rgba(255,255,255,0.2)', fontSize: 8, marginTop: 3,
-                textTransform: 'uppercase', letterSpacing: '0.08em', textAlign: 'center', padding: '0 12px' }}>
-                {cell.sub}
-              </div>
-              {/* Agent count */}
-              <div style={{ color: `${cell.color}60`, fontSize: 9, marginTop: 4, fontWeight: 700 }}>
-                {cell.ids.length} agents {hot ? `· ${active} active` : ''}
-              </div>
-              {/* Active dots */}
-              {hot && (
-                <div style={{ marginTop: 6, display: 'flex', gap: 3 }}>
-                  {Array.from({ length: Math.min(active, 5) }).map((_, i) => (
-                    <span key={i} style={{
-                      width: 5, height: 5, borderRadius: '50%',
-                      background: cell.color, display: 'inline-block',
-                      boxShadow: `0 0 8px ${cell.color}`,
-                      animation: 'pulse 1.2s ease-in-out infinite',
-                      animationDelay: `${i * 0.2}s`,
-                    }} />
-                  ))}
-                </div>
-              )}
-            </Link>
-          )
-        })}
-      </div>
     </div>
   )
 }
@@ -262,13 +162,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* RIGHT — isometric hive office */}
+        {/* RIGHT — pixel art office */}
         <div className="hidden lg:flex items-center justify-center relative">
-          <HiveOffice agents={agents} />
-          {/* Label */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-[10px] text-white/20 uppercase tracking-[0.2em] font-semibold">
-            The Hive — Company Floor Plan
-          </div>
+          <PixelOffice agents={agents} />
         </div>
       </section>
 
