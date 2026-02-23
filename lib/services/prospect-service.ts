@@ -861,6 +861,81 @@ async function extractEmailFromWebsiteDirect(websiteUrl: string): Promise<string
   return null;
 }
 
+// ── Email finder via Hunter.io (free: 25/month) ───────────────────────────────
+// Get free key: https://hunter.io → Sign Up → API
+// Set HUNTER_API_KEY in .env.local
+async function lookupEmailViaHunterIO(websiteUrl: string): Promise<string | null> {
+  const apiKey = process.env.HUNTER_API_KEY;
+  if (!apiKey) return null;
+
+  let domain: string;
+  try {
+    domain = new URL(websiteUrl).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.hunter.io/v2/domain-search?domain=${domain}&api_key=${apiKey}&limit=5`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const emails: string[] = data?.data?.emails ?? [];
+    if (emails.length === 0) return null;
+    // Prefer generic business emails, then any
+    const sorted = emails
+      .map((e: any) => e.value || e)
+      .filter((e: string) => e && e.includes("@"))
+      .sort((a: string, b: string) => {
+        const aScore = /^(contact|hello|hi|info|team|hello|founders?)@/i.test(a) ? 3
+          : /^(ceo|cto|founder|owner|director|head)@/i.test(a) ? 2 : 1;
+        const bScore = /^(contact|hello|hi|info|team|hello|founders?)@/i.test(b) ? 3
+          : /^(ceo|cto|founder|owner|director|head)@/i.test(b) ? 2 : 1;
+        return bScore - aScore;
+      });
+    return sorted[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ── Email finder via Tomba.io (free: 25/month) ───────────────────────────────
+// Get free key: https://app.tomba.io → Sign Up
+// Set TOMBA_API_KEY in .env.local
+async function lookupEmailViaTomba(websiteUrl: string): Promise<string | null> {
+  const apiKey = process.env.TOMBA_API_KEY;
+  if (!apiKey) return null;
+
+  let domain: string;
+  try {
+    domain = new URL(websiteUrl).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.tomba.io/v1/domain-search?domain=${domain}`,
+      {
+        headers: { "x-tomain-key": apiKey, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const emails: any[] = data?.data?.emails ?? [];
+    if (emails.length === 0) return null;
+    const sorted = emails
+      .filter((e: any) => e.value && e.value.includes("@"))
+      .sort((a: any, b: any) => (b.score ?? 0) - (a.score ?? 0));
+    return sorted[0]?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Main: find prospects across ALL platforms ─────────────────────────────────
 export async function findProspectsWorldwide(): Promise<{
   found: number;
@@ -1004,6 +1079,16 @@ Output ONLY a JSON array (no email field — leave it out entirely):
     // Try lightweight direct extraction first (works on Vercel, no Camofox)
     if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
       const extracted = await extractEmailFromWebsiteDirect(prospect.website).catch(() => null);
+      if (extracted) prospect.email = extracted;
+    }
+    // If still no email, try Hunter.io free API (25 searches/month)
+    if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
+      const extracted = await lookupEmailViaHunterIO(prospect.website).catch(() => null);
+      if (extracted) prospect.email = extracted;
+    }
+    // If still no email, try Tomba.io free API (25 searches/month)
+    if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
+      const extracted = await lookupEmailViaTomba(prospect.website).catch(() => null);
       if (extracted) prospect.email = extracted;
     }
     // If still no email and Camofox is available, try the deeper browser-based extraction
