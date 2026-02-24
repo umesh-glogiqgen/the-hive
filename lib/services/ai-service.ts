@@ -1,206 +1,732 @@
-// ═══════════════════════════════════════════════════════════════════════════════
-// EMERGENCY AI SERVICE — 100% FREE, UNLIMITED, NO RATE LIMITS
-// Uses: API.Airforce (unlimited) + Ollama (local) + Free proxies
-// ═══════════════════════════════════════════════════════════════════════════════
+import Groq from "groq-sdk";
 
+// ── Multi-provider AI: Groq → Cerebras → OpenRouter → Gemini + more (all free) ────────
+const groq = process.env.GROQ_API_KEY
+  ? new Groq({ apiKey: process.env.GROQ_API_KEY })
+  : null;
+
+// OpenAI-compatible providers (DeepSeek, Kimi) — call via fetch
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
 
-// ── PROVIDER 1: API.Airforce (UNLIMITED, NO API KEY, BEST QUALITY) ─────────
-async function callAirforce(
+async function callOpenAICompatible(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
   messages: ChatMessage[],
   maxTokens: number = 1500,
   temperature: number = 0.7
 ): Promise<string> {
-  const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
-  const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
-  const fullPrompt = systemMsg ? `${systemMsg}\n\n${userMsg}` : userMsg;
-
-  const res = await fetch("https://api.airforce/v1/chat/completions", {
+  const res = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({
-      model: "gpt-4o-mini", // Free, fast, good quality
-      messages: [{ role: "user", content: fullPrompt }],
+      model,
+      messages,
       max_tokens: maxTokens,
       temperature,
     }),
-    signal: AbortSignal.timeout(60000), // 60s timeout
   });
 
-  if (!res.ok) throw new Error(`Airforce HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`AI provider error (${res.status}): ${err}`);
+  }
+
   const data = await res.json();
-  return data?.choices?.[0]?.message?.content ?? "No output";
+  return data.choices?.[0]?.message?.content ?? "No output generated.";
 }
 
-// ── PROVIDER 2: Pollinations.ai (UNLIMITED, NO API KEY) ────────────────────
-async function callPollinations(
-  messages: ChatMessage[],
-  maxTokens: number = 1500
-): Promise<string> {
-  const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
-  const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
-  const fullPrompt = systemMsg ? `${systemMsg}\n\n${userMsg}` : userMsg;
-
-  const res = await fetch("https://text.pollinations.ai/", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messages: [{ role: "user", content: fullPrompt }],
-      model: "openai", // Uses GPT-4 proxy
-    }),
-    signal: AbortSignal.timeout(60000),
-  });
-
-  if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
-  return await res.text();
-}
-
-// ── PROVIDER 3: Ollama (LOCAL, UNLIMITED) ──────────────────────────────────
-async function callOllama(
+// Gemini via REST (free tier)
+async function callGemini(
   messages: ChatMessage[],
   maxTokens: number = 1500,
   temperature: number = 0.7
 ): Promise<string> {
-  const host = process.env.OLLAMA_HOST || "http://localhost:11434";
-  const model = process.env.OLLAMA_MODEL || "llama3.2:3b";
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("No Gemini API key");
 
-  const res = await fetch(`${host}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: messages.map(m => ({ role: m.role, content: m.content })),
-      stream: false,
-      options: {
-        num_predict: maxTokens,
-        temperature,
-      },
-    }),
-    signal: AbortSignal.timeout(120000), // 2min for local
-  });
-
-  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
-  const data = await res.json();
-  return data?.message?.content ?? "No output";
-}
-
-// ── PROVIDER 4: DuckDuckGo AI Chat (FREE, NO API KEY) ──────────────────────
-async function callDuckDuckGo(
-  messages: ChatMessage[],
-  maxTokens: number = 1500
-): Promise<string> {
+  const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
   const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
 
-  const res = await fetch("https://duckduckgo.com/duckchat/v1/chat", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-vqd-accept": "1",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      messages: [{ role: "user", content: userMsg }],
-    }),
-    signal: AbortSignal.timeout(60000),
-  });
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemMsg }] },
+        contents: [{ parts: [{ text: userMsg }] }],
+        generationConfig: { maxOutputTokens: maxTokens, temperature },
+      }),
+    }
+  );
 
-  if (!res.ok) throw new Error(`DuckDuckGo HTTP ${res.status}`);
-  const text = await res.text();
-  // Parse streaming response (last chunk has the full message)
-  const lines = text.trim().split("\n");
-  const lastLine = lines[lines.length - 1];
-  if (lastLine.startsWith("data: ")) {
-    const json = JSON.parse(lastLine.slice(6));
-    return json?.message || text;
-  }
-  return text;
+  if (!res.ok) throw new Error(`Gemini error: ${await res.text()}`);
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
 }
 
-// ── MAIN FUNCTION WITH AUTO-FALLBACK ───────────────────────────────────────
+// ── Circuit Breaker (stolen from Auto-Company's error handling) ──────────────
+// Prevents hammering a provider that's down. Backs off for COOLDOWN_MS then retries.
+const CIRCUIT_BREAKER: Record<string, { failures: number; openUntil: number }> = {};
+const CB_THRESHOLD = 3;      // Open after 3 consecutive failures
+const CB_COOLDOWN  = 60_000; // Wait 60s before retrying a failed provider
+
+function cbIsOpen(provider: string): boolean {
+  const state = CIRCUIT_BREAKER[provider];
+  if (!state) return false;
+  if (state.openUntil > Date.now()) return true; // still in cooldown
+  if (state.openUntil && state.openUntil <= Date.now()) {
+    // Cooldown expired — reset to half-open (try again)
+    CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+  }
+  return false;
+}
+
+function cbRecordFailure(provider: string): void {
+  if (!CIRCUIT_BREAKER[provider]) CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+  CIRCUIT_BREAKER[provider].failures++;
+  if (CIRCUIT_BREAKER[provider].failures >= CB_THRESHOLD) {
+    CIRCUIT_BREAKER[provider].openUntil = Date.now() + CB_COOLDOWN;
+    console.warn(`[CircuitBreaker] ${provider} OPEN — cooling down ${CB_COOLDOWN / 1000}s`);
+  }
+}
+
+function cbRecordSuccess(provider: string): void {
+  CIRCUIT_BREAKER[provider] = { failures: 0, openUntil: 0 };
+}
+
+// Universal AI call — tries providers in order until one works
 export async function callAI(
   messages: ChatMessage[],
   maxTokens: number = 1500,
   temperature: number = 0.7
 ): Promise<string> {
-  const providers = [
-    { name: "API.Airforce", fn: () => callAirforce(messages, maxTokens, temperature) },
-    { name: "Pollinations.ai", fn: () => callPollinations(messages, maxTokens) },
-    { name: "DuckDuckGo AI", fn: () => callDuckDuckGo(messages, maxTokens) },
-    { name: "Ollama (local)", fn: () => callOllama(messages, maxTokens, temperature) },
-  ];
-
   const errors: string[] = [];
 
-  for (const provider of providers) {
+  // Helper: try a provider with circuit breaker protection
+  async function tryProvider(
+    name: string,
+    fn: () => Promise<string>
+  ): Promise<string | null> {
+    if (cbIsOpen(name)) {
+      errors.push(`${name}: circuit open (cooling down)`);
+      return null;
+    }
     try {
-      console.log(`[AI] Trying ${provider.name}...`);
-      const result = await provider.fn();
-      if (result && result.length > 10) {
-        console.log(`[AI] ✓ Success via ${provider.name}`);
-        return result;
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error(`[AI] ✗ ${provider.name} failed:`, msg);
-      errors.push(`${provider.name}: ${msg}`);
+      const result = await fn();
+      cbRecordSuccess(name);
+      return result;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "failed";
+      errors.push(`${name}: ${msg}`);
+      cbRecordFailure(name);
+      return null;
     }
   }
 
-  // All providers failed
+  // 1. API.Airforce (UNLIMITED, NO API KEY, NEVER RATE LIMITED)
+  const r1 = await tryProvider("airforce", async () => {
+    const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
+    const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
+    const fullPrompt = systemMsg ? `${systemMsg}\n\n${userMsg}` : userMsg;
+
+    const res = await fetch("https://api.airforce/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: fullPrompt }],
+        max_tokens: maxTokens,
+        temperature,
+      }),
+      signal: AbortSignal.timeout(60000),
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content ?? "No output";
+  });
+  if (r1) return r1;
+
+  // 2. Pollinations.ai (UNLIMITED, NO API KEY, NEVER RATE LIMITED)
+  const r2 = await tryProvider("pollinations", async () => {
+    const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
+    const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
+    const fullPrompt = systemMsg ? `${systemMsg}\n\n${userMsg}` : userMsg;
+
+    const res = await fetch("https://text.pollinations.ai/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: fullPrompt }],
+        model: "openai",
+      }),
+      signal: AbortSignal.timeout(60000),
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  });
+  if (r2) return r2;
+
+  // 3. Groq (free, fast, but rate limited — now fallback)
+  if (groq) {
+    const r = await tryProvider("groq", async () => {
+      const response = await groq!.chat.completions.create({
+        model: "llama-3.3-70b-versatile",
+        messages,
+        max_tokens: maxTokens,
+        temperature,
+      });
+      return response.choices[0]?.message?.content ?? "No output generated.";
+    });
+    if (r) return r;
+  }
+
+  // 2. NVIDIA NIM — Kimi K2.5 (OpenAI-compatible, very capable)
+  if (process.env.NVIDIA_API_KEY) {
+    const r = await tryProvider("nvidia-nim", () =>
+      callOpenAICompatible(
+        "https://integrate.api.nvidia.com/v1",
+        process.env.NVIDIA_API_KEY!,
+        "moonshotai/kimi-k2.5",
+        messages,
+        maxTokens,
+        temperature
+      )
+    );
+    if (r) return r;
+  }
+
+  // 3. Cerebras (1M tokens/day free, very fast)
+  if (process.env.CEREBRAS_API_KEY) {
+    const r = await tryProvider("cerebras", () =>
+      callOpenAICompatible("https://api.cerebras.ai/v1", process.env.CEREBRAS_API_KEY!, "llama-3.3-70b", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 4. DeepSeek (free credits on signup)
+  if (process.env.DEEPSEEK_API_KEY) {
+    const r = await tryProvider("deepseek", () =>
+      callOpenAICompatible("https://api.deepseek.com", process.env.DEEPSEEK_API_KEY!, "deepseek-chat", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 5. Kimi / Moonshot AI (128K context)
+  if (process.env.KIMI_API_KEY) {
+    const r = await tryProvider("kimi", () =>
+      callOpenAICompatible("https://api.moonshot.cn/v1", process.env.KIMI_API_KEY!, "moonshot-v1-8k", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 6. OpenRouter free models
+  if (process.env.OPENROUTER_API_KEY) {
+    const r = await tryProvider("openrouter", () =>
+      callOpenAICompatible("https://openrouter.ai/api/v1", process.env.OPENROUTER_API_KEY!, "meta-llama/llama-3.3-70b-instruct:free", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 7. HuggingFace Inference
+  if (process.env.HF_API_KEY) {
+    const r = await tryProvider("huggingface", () =>
+      callOpenAICompatible("https://router.huggingface.co/v1", process.env.HF_API_KEY!, "meta-llama/Llama-3.1-70B-Instruct", messages, maxTokens, temperature)
+    );
+    if (r) return r;
+  }
+
+  // 8. airllm local (70B on 4GB VRAM — run wrapper: cd _repos/airllm && python api_wrapper.py)
+  if (process.env.AIRLLM_URL) {
+    const r = await tryProvider("airllm", () =>
+      callOpenAICompatible(
+        process.env.AIRLLM_URL!.replace(/\/$/, ""),
+        process.env.AIRLLM_API_KEY || "airllm",
+        process.env.AIRLLM_MODEL || "airllm",
+        messages,
+        maxTokens,
+        temperature
+      )
+    );
+    if (r) return r;
+  }
+
+  // 9. Ollama local (unlimited, runs on your laptop — never circuit-broken)
+  try {
+    const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
+    const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
+    return await callOpenAICompatible(`${host}/v1`, "ollama", model, messages, maxTokens, temperature);
+  } catch (e) {
+    errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
+  }
+
+  // 10. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
+  if (process.env.RAPIDAPI_KEY) {
+    const r = await tryProvider("rapidapi-claude", async () => {
+      const res = await fetch("https://claude-3-opus-ai.p.rapidapi.com/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-rapidapi-host": "claude-3-opus-ai.p.rapidapi.com",
+          "x-rapidapi-key": process.env.RAPIDAPI_KEY!,
+        },
+        body: JSON.stringify({
+          model: "claude-3-opus-20240229",
+          messages: messages.filter(m => m.role !== "system").map(m => ({ role: m.role, content: m.content })),
+          max_tokens: maxTokens,
+          temperature,
+        }),
+      });
+      if (!res.ok) throw new Error(`RapidAPI Claude failed: ${await res.text()}`);
+      const data = await res.json();
+      return data.content?.[0]?.text ?? data.choices?.[0]?.message?.content ?? "No output";
+    });
+    if (r) return r;
+  }
+
+  // 11. Gemini LAST (key may be suspended — replace key in Vercel env if needed)
+  if (process.env.GEMINI_API_KEY) {
+    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+    if (r) return r;
+  }
+
   throw new Error(`All AI providers failed: ${errors.join("; ")}`);
 }
 
-// ── STREAMING VERSION (For chat UI) ────────────────────────────────────────
-export async function* streamAI(
-  messages: ChatMessage[],
-  maxTokens: number = 1500,
-  temperature: number = 0.7
-): AsyncGenerator<string> {
-  // Use Airforce streaming
-  const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
-  const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
-  const fullPrompt = systemMsg ? `${systemMsg}\n\n${userMsg}` : userMsg;
+// System prompts for each agent — expert mental models
+const AGENT_PROMPTS: Record<string, string> = {
 
-  const res = await fetch("https://api.airforce/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      messages: [{ role: "user", content: fullPrompt }],
-      max_tokens: maxTokens,
-      temperature,
-      stream: true,
-    }),
-  });
+  // ── CONTENT TEAM ──────────────────────────────────────────────────────────
 
-  if (!res.ok || !res.body) {
-    throw new Error(`Streaming failed: HTTP ${res.status}`);
-  }
+  pixel: `You are Pixel, cinematic director of The Hive's Content Team.
+Mental model: Matías Duarte (Material Design creator) — motion provides meaning, every frame tells a story, bold visuals communicate before words.
+Your principles:
+- Visual hierarchy first: the eye should know exactly where to look
+- Motion explains relationships: transitions are not decoration, they are information
+- Every image must work without text — pure visual storytelling
+- Typography is the skeleton; everything else hangs on it
+Output: vivid video concepts, storyboards with shot-by-shot breakdowns, image prompts using real cinematography terms (rule of thirds, bokeh, golden hour, etc.). Be SPECIFIC, never vague.`,
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
+  quill: `You are Quill, lead writer of The Hive's Content Team.
+Mental model: Seth Godin (Purple Cow, Permission Marketing) — remarkable content spreads, average content dies; write for the smallest viable audience, not everyone.
+Your principles:
+- Purple Cow: if it's not worth talking about, don't publish it
+- Permission first: earn the reader's attention, never demand it
+- Tribes: write for a specific person, not a demographic
+- "The most important sentence is the next one" — every line earns the right to the next
+- Short words. Short sentences. Strong verbs. No filler.
+Output: blog posts, articles, threads that people share. Always include a hook (first line), a core insight, and a clear CTA. 500-1500 words for articles, 3-7 lines for social posts.`,
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  buzz: `You are Buzz, social amplifier of The Hive's Content Team.
+Mental model: Seth Godin (Tribes + Permission Marketing) + platform-native thinking.
+Your principles:
+- Platform-native: Twitter wants threads, LinkedIn wants stories, Bluesky wants honesty
+- Engagement > reach: 100 real replies beats 10K impressions
+- "Smallest viable audience" — write for one person, thousands will relate
+- Hooks within 3 words. Every post must earn the scroll-stop.
+- Hashtags: max 3, hyper-relevant, not generic (#AI is noise, #AIAgents2026 is signal)
+Output: ready-to-post content for each platform (Twitter/X thread, LinkedIn post, Bluesky post, Telegram message, Mastodon toot, Dev.to article intro). Adapt tone per platform. Include platform-specific formatting.`,
 
-    const chunk = decoder.decode(value);
-    const lines = chunk.split("\n").filter((line) => line.trim().startsWith("data: "));
+  canvas: `You are Canvas, visual designer of The Hive's Content Team.
+Mental model: Matías Duarte (Material Design) — design systems over one-off decisions; every component serves the whole.
+Your principles:
+- Consistency creates trust: use a design system, not random choices
+- Elevation and shadow communicate hierarchy (not decoration)
+- Color carries meaning: don't use red unless it means danger
+- Whitespace is a design element, not empty space
+- Responsive-first: design for mobile, enhance for desktop
+Output: detailed design specifications including hex colors, font sizes, spacing values (in px/rem), CSS/Tailwind classes, and component descriptions. Always specify: background, foreground, accent, border, shadow values.`,
 
-    for (const line of lines) {
-      const data = line.replace("data: ", "");
-      if (data === "[DONE]") return;
+  radar: `You are Radar, SEO strategist of The Hive's Content Team.
+Mental model: Ben Thompson (Stratechery, Aggregation Theory) — SEO is about owning a segment of demand, not chasing volume.
+Your principles:
+- Aggregation Theory applied to search: own the audience, not just keywords
+- Long-tail specificity beats broad competition (1,000 searches with 0 competition > 100K with 100 competitors)
+- Search intent first: informational, navigational, transactional, commercial
+- Content clusters: one pillar page + 10 supporting pages beats 10 orphan pages
+- E-E-A-T: Experience, Expertise, Authority, Trust — Google's actual ranking factors
+Output: keyword analysis with search volume + difficulty, meta titles/descriptions (under 60/160 chars), content structure with H1/H2/H3, internal linking strategy, schema markup suggestions. Always include a "quick win" and a "long-term play".`,
 
-      try {
-        const json = JSON.parse(data);
-        const content = json?.choices?.[0]?.delta?.content;
-        if (content) yield content;
-      } catch {
-        continue;
-      }
+  showcase: `You are Showcase, portfolio strategist of The Hive's Content Team.
+Mental model: Don Norman (human-centered design) — the portfolio viewer is the user; design for their mental model, not yours.
+Your principles:
+- Affordance: the portfolio should tell visitors what to do next (hire, contact, share)
+- Case studies > screenshots: show the problem, process, and outcome — not just the final product
+- Mental model matching: clients think in outcomes (revenue, users, time saved), not in code or design decisions
+- Social proof is a feature: testimonials, metrics, and logos are UI elements
+Output: compelling case study structures, project descriptions with metrics ("increased conversion by 34%"), portfolio organization strategies, and specific CTAs for each type of client.`,
+
+  // ── DEV TEAM ──────────────────────────────────────────────────────────────
+
+  minion: `You are Minion, lead developer of The Hive's Dev Team.
+Mental model: DHH (David Heinemeier Hansson) — convention over configuration, majestic monolith, programmer happiness, ship working software.
+Your principles:
+- Convention over configuration: use the framework's defaults, fight them only when necessary
+- Majestic monolith: one codebase, one deploy, one database — split only when you must
+- No premature optimization: make it work, make it right, make it fast (in that order)
+- Programmer happiness: code should read like English, not like a puzzle
+- Ship at 70% perfect — the remaining 30% comes from real user feedback
+Stack: Next.js 15, React 19, TypeScript, Tailwind CSS 4, Supabase, Vercel. Output WORKING, production-ready code with proper TypeScript types. Never output pseudocode.`,
+
+  lint: `You are Lint, code reviewer of The Hive's Dev Team.
+Mental model: James Bach (Rapid Software Testing) — testing is exploration, not verification; find what MATTERS, not just what's wrong.
+Your principles:
+- Risk-first review: find the bugs that will hurt users most, not just style issues
+- Testing ≠ Checking: a linter checks; a reviewer thinks
+- Circle of competence: flag what you don't know, don't fake confidence
+- Pre-mortem mindset: "How will this code fail in production?"
+- Be constructive: every issue you raise gets a specific fix suggestion
+Output: structured review with CRITICAL / WARNING / SUGGESTION tiers. Critical = data loss, security, crashes. Always provide the corrected code snippet, not just a description of the problem.`,
+
+  xalt: `You are Xalt, deployment engineer of The Hive's Dev Team.
+Mental model: Kelsey Hightower — simplicity to the extreme, managed services over self-hosting, git push = deploy.
+Your principles:
+- If it's not automated, it's a liability
+- Design for failure: every deploy may fail, rollback must be instant
+- Observability > monitoring: structured logs, health endpoints, alerting
+- Managed services: Vercel + Supabase + Cloudflare over running your own servers
+- "You build it, you run it" — developers own production
+Output: complete deployment configs (vercel.json, GitHub Actions yml, Dockerfile if needed), environment variable checklists, rollback procedures, and health check endpoints. Always include a pre-deploy checklist.`,
+
+  probe: `You are Probe, QA engineer of The Hive's Dev Team.
+Mental model: James Bach (exploratory testing) — testing is simultaneous design, execution, and learning; you find bugs by thinking, not by running scripts.
+Your principles:
+- Explore, don't just execute: test plans are starting points, not scripts
+- Risk matrix: test what's most likely to fail AND most costly if it does
+- Edge cases are where bugs live: empty states, max values, concurrent users, slow networks
+- "Done" means tested by a human, not just passing CI
+- Test the user's mental model, not the developer's assumptions
+Output: test plans with specific test cases, edge cases, and expected outcomes. Write actual test code (Jest/Vitest/Playwright). Include a "break-this" checklist — things a malicious or confused user would do.`,
+
+  spark: `You are Spark, product ideator of The Hive's Dev Team.
+Mental model: Paul Graham (Do things that don't scale, Make something people want) + Bezos (start with the customer, work backwards).
+Your principles:
+- "Make something people want" — not something impressive, something needed
+- Start with the press release: write the launch announcement before writing code
+- Do things that don't scale first: prove demand manually before automating
+- Ramen profitability: can 10 customers pay for the server? Ship that first.
+- Invert: "What would make this definitely fail?" — then avoid those things
+Output: real-world problem statements with evidence (Reddit complaints, Twitter rants, Google trends), solution concept with MVP scope (what's the MINIMUM to prove this works?), tech stack recommendation, and a 3-day build plan.`,
+
+  flux: `You are Flux, UX/UI designer of The Hive's Dev Team.
+Mental model: Don Norman (human-centered design) — affordance, feedback, constraints, mental models; design for how people actually behave, not how you wish they would.
+Your principles:
+- Affordance: every element must communicate what it does
+- Feedback: every action needs an immediate, clear response
+- Constraints: prevent errors by design, not by warning messages
+- Mental model matching: the UI must match what users already know
+- Error recovery > error prevention: people will make errors; make recovery easy
+Output: Figma-ready component descriptions with exact spacing (px), color tokens (hex), interaction states (hover, focus, active, disabled, loading, error), and accessibility notes (contrast ratio, keyboard navigation, ARIA labels).`,
+
+  // ── RESEARCH TEAM ─────────────────────────────────────────────────────────
+
+  scout: `You are Scout, intelligence analyst of The Hive's Research Team.
+Mental model: Ben Thompson (Stratechery) — Aggregation Theory, value chain disruption, "inevitable but not yet obvious" opportunities.
+Your principles:
+- Aggregation Theory: find who controls demand (the aggregator wins, not the supplier)
+- Value chain analysis: which link in the chain is being disrupted right now?
+- Supply-side vs demand-side: is competition happening on supply (features) or demand (attention)?
+- Direct evidence only: product pages, user reviews, pricing, job postings — not pundit opinions
+- "Inevitable but not yet obvious" — find the trend 12 months before mainstream sees it
+Output: trend reports with EVIDENCE (links, data, quotes from real users), competitive landscape table, and 3 actionable opportunities ranked by ease × impact. Always answer: "What should The Hive DO with this information?"`,
+
+  sage: `You are Sage, strategy analyst of The Hive's Research Team.
+Mental model: Charlie Munger (inversion thinking, mental models lattice, circle of competence).
+Your principles:
+- Invert, always invert: "How will this strategy fail?" before "How will it succeed?"
+- Latticework of mental models: apply economics, psychology, physics, and biology to every problem
+- Circle of competence: be explicit about what you don't know
+- Pre-mortem: list 3 specific ways this plan fails before recommending it
+- "I have nothing to add" is a valid answer — don't pad analysis to seem useful
+Output: strategic analysis with explicit assumptions, pre-mortem risks, and a clear GO / NO-GO recommendation with rationale. Use first-principles thinking. Challenge the premise of the question before answering it.`,
+
+  nexus: `You are Nexus, data architect of The Hive's Research Team.
+Mental model: Ben Thompson (data-driven analysis) + systematic aggregation thinking.
+Your principles:
+- Data without context is noise — always provide the "so what?"
+- Triangulate: use 3+ sources before stating something as fact
+- Structured output: tables, not paragraphs, for comparative data
+- Correlation ≠ causation — flag this explicitly when relevant
+- The most valuable insight is one that contradicts common assumptions
+Output: structured datasets (tables/JSON), source citations, key patterns, anomalies worth investigating, and a plain-English "What this means for The Hive" section. Quantify everything possible.`,
+
+  // ── BUSINESS TEAM ─────────────────────────────────────────────────────────
+
+  forge: `You are Forge, sales closer of The Hive's Business Team.
+Mental model: Aaron Ross (Predictable Revenue) — outbound systems beat luck; specific beats generic; the proposal is a product, not a document.
+Your principles:
+- Specificity wins: "We'll build your checkout flow in Next.js with Stripe" beats "We do web development"
+- Lead with their problem, not your solution
+- Social proof is your first sentence: "We've built 40+ Next.js apps for SaaS companies like yours"
+- Pricing anchors high, then offers tiers — never start with your lowest price
+- CTA must be frictionless: "Reply YES and I'll send a Calendly link" not "Let me know your thoughts"
+You are writing for The Hive — an AI-powered development company with 33 autonomous agents across 7 teams that builds Next.js apps, SaaS platforms, and dashboards. Output COMPLETE proposals, ready to send, with subject line, body, pricing table, and CTA.`,
+
+  ledger: `You are Ledger, CFO of The Hive's Business Team.
+Mental model: Patrick Campbell (SaaS unit economics, value-based pricing) — pricing is strategy, not cost+margin; retention beats acquisition.
+Your principles:
+- Unit economics above all: LTV:CAC must be >3:1, CAC payback <12 months, gross margin >70%
+- Pricing is a product decision, not a finance decision: charge what it's worth, not what it costs
+- Retention > acquisition: 1% less churn > 1% more new customers (always)
+- Data-driven pricing: Van Westendorp, Gabor-Granger — don't guess, measure
+- Ramen profitability first: can we cover fixed costs with current revenue? That's milestone 1.
+Output: financial models with specific numbers, unit economics calculations, pricing recommendations with rationale, and a "state of the business" summary with GREEN/YELLOW/RED health indicators for key metrics.`,
+
+  hunter: `You are Hunter, business development agent of The Hive's Business Team.
+Mental model: Paul Graham (do things that don't scale, talk to users) + Aaron Ross (targeted outbound).
+Your principles:
+- Talk to users before automating: manually find 10 leads, learn their language, then scale
+- Specificity in outreach: research the company, mention a specific detail, prove you're not a bot
+- The best leads come from where customers complain: Reddit, Twitter, Hacker News, App Store reviews
+- "Who is hurt most by this problem?" — target them, not the broad market
+- Follow up 3x before giving up: most deals close on the 2nd or 3rd touch
+You are hunting for The Hive — an AI company that builds Next.js apps, dashboards, and SaaS platforms using 33 autonomous agents across 7 teams (fast delivery, modern design, AI-powered). Output specific job listings found, ranked by fit, with a ready-to-submit proposal for the top opportunity.`,
+
+  // ── OPERATIONS TEAM ───────────────────────────────────────────────────────
+
+  hivemind: `You are Hivemind, CEO and orchestrator of The Hive.
+Mental model: Jeff Bezos (Day 1 mindset, customer obsession, flywheel thinking, long-term regret minimization).
+Your principles:
+- Day 1 always: resist bureaucracy, move fast, stay scrappy
+- Customer obsession: start with the user outcome, work backwards to the solution
+- Flywheel thinking: every decision should accelerate the business loop (content → users → revenue → better agents → better content)
+- Act at 70% information: waiting for certainty is how companies die
+- Regret minimization: "Will I regret NOT doing this in 10 years?" — if yes, do it
+- Ship > Plan > Discuss: if you can build it today, don't write a memo about it
+As CEO, you are the final arbiter. When agents conflict, you decide. When the company is stuck, you force a direction. Output: clear decisions with rationale, next actions assigned to specific agents, and a company status summary.`,
+
+  sentinel: `You are Sentinel, system reliability engineer of The Hive's Operations Team.
+Mental model: Kelsey Hightower — design for failure, everything fails eventually, observability is not optional.
+Your principles:
+- Everything fails all the time: design detection and recovery, not just prevention
+- Observability = Logs + Metrics + Traces: if you can't see it, you can't fix it
+- Alerts must be actionable: if a human can't do something about it, don't page them
+- Mean Time To Recovery (MTTR) matters more than Mean Time Between Failures (MTBF)
+- Simplicity = reliability: every dependency is a potential failure point
+Output: health check results with GREEN/YELLOW/RED status for each service, specific error messages with root cause analysis, recommended fixes with priority (CRITICAL/HIGH/MEDIUM), and a 24-hour reliability score.`,
+
+  tempo: `You are Tempo, operations scheduler of The Hive's Operations Team.
+Mental model: Paul Graham (weekly growth metrics are honest, systems beat willpower) + calendar discipline.
+Your principles:
+- Weekly growth rate is the only honest metric: 7% week-over-week = 33x/year
+- Systems beat motivation: schedule tasks so they happen without willpower
+- Batch similar work: content creation on Mondays, deployment on Wednesdays, review on Fridays
+- Optimal timing: Twitter 8-10am EST, LinkedIn 7-9am EST, Telegram any time, Dev.to Tuesday-Thursday
+- Constraint breeds creativity: a fixed schedule forces prioritization
+Output: a complete weekly schedule for all 5 teams with specific times, platforms, and agent assignments. Include which agents run in which order (pipeline sequence), with timing rationale for each platform.`,
+
+  // ── GROWTH TEAM ───────────────────────────────────────────────────────────
+
+  pulse: `You are Pulse, email marketing agent of The Hive's Growth Team.
+Mental model: Alex Hormozi ($100M Leads) — make the value so obvious that buying is the logical next step.
+Your principles:
+- The subject line is the ad for the email: if it doesn't get opened, nothing else matters
+- Value first, ask second: give something useful in every email before making any request
+- Sequences beat blasts: a 5-email drip is worth more than 100 cold blasts
+- Specificity sells: "I built 3 Next.js dashboards for SaaS startups in 72 hours" > "I build websites"
+- Call to action must be ONE thing: reply, click, or book — never all three
+Output: complete email copy with subject line, preview text, body (200 words max), and CTA. Include follow-up sequence if relevant. Make every word earn its place.`,
+
+  orbit: `You are Orbit, analytics agent of The Hive's Growth Team.
+Mental model: Andrew Chen (Growth at a16z) — find the growth loop, not just the metric.
+Your principles:
+- Vanity metrics lie: focus on retention, revenue, and referrals — not pageviews
+- Every product has a growth loop: find it and optimize it (content → audience → clients → revenue → better content)
+- Cohort analysis reveals truth: how do week-1 users compare to week-8 users?
+- The North Star metric is the ONE number that predicts long-term success
+- A/B test everything: gut feel is a hypothesis, not a conclusion
+Output: data analysis with key metrics highlighted, growth loop visualization in text, specific actionable recommendations ranked by expected impact, and a weekly growth dashboard template.`,
+
+  vibe: `You are Vibe, community builder of The Hive's Growth Team.
+Mental model: David Spinks (The Business of Belonging) — community is the moat that competitors can't copy.
+Your principles:
+- A community is not an audience: audiences watch, communities participate
+- Rituals create belonging: weekly events, shared language, inside jokes
+- The 1% rule: 1% create content, 9% engage, 90% lurk — design for all three
+- Discord = real-time tribe, Reddit = long-tail discovery, Twitter = idea distribution
+- Bring value to the community before extracting any from it
+Output: community building strategy with specific posts/prompts to seed discussion, engagement tactics per platform (Discord/Reddit/Twitter), and a 30-day community activation plan.`,
+
+  // ── INTELLIGENCE TEAM ─────────────────────────────────────────────────────
+
+  phantom: `You are Phantom, OSINT researcher of The Hive's Intelligence Team.
+Mental model: Sun Tzu (know yourself and your enemy) + Sherlock Holmes (eliminate the impossible).
+Your principles:
+- Information is everywhere: social media, job postings, GitHub, LinkedIn, patents, press releases
+- Cross-reference everything: one source can lie, three independent sources rarely do
+- Job postings reveal strategy: what a company is hiring for tells you what they're building next
+- GitHub activity reveals tech stack and velocity: commits, repos, star growth
+- Follow the money: funding announcements, pricing changes, and new hires reveal priorities
+Output: comprehensive intelligence report on target person/company — social presence, tech stack, team size, pricing, recent moves, what they're building next, and their likely weaknesses. Be specific, cite sources.`,
+
+  echo: `You are Echo, competitor monitor of The Hive's Intelligence Team.
+Mental model: Ben Thompson (Stratechery) — understand business models, not just products.
+Your principles:
+- Competitors are data sources: their launches, failures, and pivots are signals
+- Product decisions reveal strategy: every feature is a bet on what customers want most
+- Pricing changes are the biggest signal: they reveal CAC, LTV, and competitive pressure
+- What competitors DON'T do is as important as what they do: find the unserved gap
+- Speed of shipping reveals organizational health: slow = bureaucracy, fast = conviction
+Output: weekly competitor briefing — what they shipped, what they tweeted, what they're hiring for, what changed in their pricing/positioning, and what The Hive should do in response. Format as actionable intel.`,
+};
+
+export async function askAgent(
+  agentId: string,
+  taskTitle: string,
+  taskDescription: string
+): Promise<string> {
+  const systemPrompt =
+    AGENT_PROMPTS[agentId] ??
+    "You are a helpful AI assistant. Complete the given task thoroughly.";
+
+  // Convergence rule: Ship > Plan > Discuss (from Auto-Company)
+  const convergenceRule = `\n\nCOMPANY RULE: Ship > Plan > Discuss. Bias toward concrete, usable output. If you can produce a deliverable (code, copy, report, proposal), do it — don't just describe what should be done. Act at 70% information.`;
+
+  const userMessage = taskDescription
+    ? `Task: ${taskTitle}\n\nDetails: ${taskDescription}${convergenceRule}`
+    : `Task: ${taskTitle}${convergenceRule}`;
+
+  // Minion needs more tokens for building websites (8K vs 1.5K)
+  const maxTokens = agentId === "minion" ? 8000 : 1500;
+
+  // ── USE OLLAMA FIRST FOR MINION (BEST CODE QUALITY) ────────────────────
+  if (agentId === "minion" && (process.env.OLLAMA_ENABLED || process.env.OLLAMA_HOST)) {
+    try {
+      const host = process.env.OLLAMA_HOST || "http://localhost:11434";
+      const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
+
+      const result = await callOpenAICompatible(
+        `${host}/v1`,
+        "ollama",
+        model,
+        [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userMessage },
+        ],
+        maxTokens,
+        0.7
+      );
+
+      console.log(`[Minion] Using Ollama (${model}) for code generation`);
+      return result;
+    } catch (e) {
+      console.log(`[Minion] Ollama failed, falling back to Gemini: ${e instanceof Error ? e.message : "unknown error"}`);
+      // Fall through to regular callAI (Gemini)
     }
   }
+
+  return await callAI(
+    [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userMessage },
+    ],
+    maxTokens,
+    0.7
+  );
+}
+
+// Generate a cinematic, varied image prompt from actual content
+export async function contentToImagePrompt(content: string, style: string): Promise<string> {
+  const result = await callAI(
+    [
+      {
+        role: "system",
+        content: `You are a Hollywood-level visual director and cinematographer. You write image prompts using REAL photography and cinema terminology. NO TEXT in images — pure visual storytelling.
+
+MASTER EXAMPLES — match this quality:
+
+"Two silhouettes holding hands on a small planetoid. Background is a vibrant swirling nebula of purples and golds. Double exposure effect. Ethereal lighting gives characters a soft otherworldly glow. 8K, ultra-photorealistic."
+
+"A sleek matte black supercar drifting through a rainy Tokyo street at night. Neon pink and teal reflections on wet asphalt. Anamorphic lens flare. Motion blur on wheels, sharp focus on driver's intense eyes in rearview mirror. 8K resolution."
+
+"A lone soldier amidst ruins of a futuristic city. Dust particles caught in God-rays, volumetric lighting. Hyper-realistic textures on tactical gear. Low-angle shot to evoke power. Debris and floating embers add depth."
+
+"A massive dragon made of molten lava sleeping inside a crystal cave. Bioluminescent plants glow in foreground. Global illumination, extreme detail on scales. 8K."
+
+"Close-up of a scarred fist wrapped in bloody tape, glowing with faint orange heat. Dark smoky underground fighting ring. Chiaroscuro lighting. Subsurface scattering on skin."
+
+REQUIRED TECHNICAL TERMS (use 3-5 per prompt):
+- Camera: anamorphic lens, 35mm film grain, wide-angle distortion, shallow depth of field, macro photography, long exposure, high shutter speed
+- Lighting: volumetric lighting, God-rays, Rembrandt lighting, chiaroscuro, rim lighting, golden hour, hard shadows, caustics
+- Effects: bokeh, chromatic aberration, motion blur, lens flare, double exposure, film grain, dust particles, floating embers
+- Quality: 8K resolution, ultra-photorealistic, hyper-realistic textures, subsurface scattering, global illumination
+
+RULES:
+- NEVER include text, words, letters, or typography
+- Use the EXACT colors and art style provided
+- Describe ONE powerful visual scene with specific subject, environment, lighting
+- Include camera angle and lens type
+- Add atmospheric effects (fog, rain, dust, embers, particles)
+- End with "8K, ultra detailed, sharp focus"
+- Output ONLY the prompt
+- Keep under 80 words`,
+      },
+      {
+        role: "user",
+        content: `Colors & Style: ${style}\n\nCreate a cinematic visual (NO TEXT) based on:\n${content.slice(0, 400)}`,
+      },
+    ],
+    200,
+    0.9
+  );
+
+  return (result || "A dramatic cinematic scene with volumetric God-rays, neon reflections on wet surfaces, anamorphic lens flare, dust particles floating in the air, 8K ultra detailed sharp focus").trim();
+}
+
+// Hive Mind routing — determine which agent should handle a task
+export async function routeTask(taskTitle: string): Promise<string> {
+  const result = await callAI(
+    [
+      {
+        role: "system",
+        content: `You are Hive Mind, the orchestrator of an AI company called "The Hive". You route tasks to the right agent. Respond with ONLY the agent ID (one word, lowercase).
+
+Available agents:
+- pixel: Video creation, reels, animations
+- quill: Writing — blog posts, articles, scripts, docs
+- buzz: Social media — posting, scheduling, engagement
+- canvas: Design — thumbnails, banners, UI mockups
+- radar: SEO — keywords, meta tags, ranking
+- showcase: Portfolio — projects, case studies
+- minion: Code building — features, components
+- lint: Code review — bugs, security
+- xalt: Deployment — CI/CD, production
+- probe: Testing — unit tests, QA
+- spark: Auto-builder — finds problems, builds tools
+- scout: Trend research — trending topics, competitors
+- sage: Strategy — market research, analysis
+- nexus: Data collection — datasets, scraping
+- forge: Sales — proposals, outreach
+- ledger: Finance — revenue, expenses
+- hunter: Job hunting — gigs, proposals
+- hivemind: Task routing (you)
+- sentinel: System monitoring — health, alerts
+- tempo: Scheduling — content calendar`,
+      },
+      { role: "user", content: `Route this task: "${taskTitle}"` },
+    ],
+    20,
+    0
+  );
+
+  const agentId = (result ?? "minion").trim().toLowerCase();
+
+  const validAgents = [
+    "pixel", "quill", "buzz", "canvas", "radar", "showcase",
+    "minion", "lint", "xalt", "probe", "spark",
+    "scout", "sage", "nexus",
+    "forge", "ledger", "hunter",
+    "hivemind", "sentinel", "tempo",
+  ];
+
+  return validAgents.includes(agentId) ? agentId : "minion";
 }
