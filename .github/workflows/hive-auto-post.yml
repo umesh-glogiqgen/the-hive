@@ -30,22 +30,16 @@ jobs:
           APP="${APP:-https://the-hive-iota.vercel.app}"
           curl -sf --max-time 180 "$APP/api/cron/business" | head -c 300 || echo "business done"
 
-  # ── Outreach pipeline: runs every 6h ─────────────────────────────────────────
-  outreach:
-    name: Outreach — Email Prospects
+  # ── Auto-Freelance: REAL automation — finds jobs + sends proposals ───────────
+  freelance:
+    name: Auto-Freelance — Send Real Proposals
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - name: Trigger outreach pipeline on live app
+      - name: Find jobs and send proposals automatically
         run: |
           APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
           APP="${APP:-https://the-hive-iota.vercel.app}"
-          echo "Calling $APP/api/cron/outreach"
-          curl -sf --max-time 300 "$APP/api/cron/outreach" | head -c 500 || echo "outreach done"
-
-      - name: Trigger follow-up drip on live app
-        run: |
-          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
-          APP="${APP:-https://the-hive-iota.vercel.app}"
-          curl -sf --max-time 120 "$APP/api/cron/followup" | head -c 200 || echo "followup done"
+          echo "Calling $APP/api/cron/auto-freelance"
+          curl -sf --max-time 300 "$APP/api/cron/auto-freelance" | head -c 500 || echo "auto-freelance done"
