@@ -30,16 +30,16 @@ jobs:
           APP="${APP:-https://the-hive-iota.vercel.app}"
           curl -sf --max-time 180 "$APP/api/cron/business" | head -c 300 || echo "business done"
 
-  # ── Auto-Freelance: REAL automation — finds jobs + sends proposals ───────────
-  freelance:
-    name: Auto-Freelance — Send Real Proposals
+  # ── Client Finder: Find clients who need websites built ──────────────────────
+  clients:
+    name: Find Clients — Reddit/HN/IndieHackers
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - name: Find jobs and send proposals automatically
+      - name: Find potential clients on Reddit/HN/IndieHackers
         run: |
           APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
           APP="${APP:-https://the-hive-iota.vercel.app}"
-          echo "Calling $APP/api/cron/auto-freelance"
-          curl -sf --max-time 300 "$APP/api/cron/auto-freelance" | head -c 500 || echo "auto-freelance done"
+          echo "Calling $APP/api/cron/find-clients"
+          curl -sf --max-time 300 "$APP/api/cron/find-clients" | head -c 500 || echo "find-clients done"
