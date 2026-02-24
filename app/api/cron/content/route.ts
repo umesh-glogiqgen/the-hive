@@ -4,6 +4,7 @@ import { generateImage } from "@/lib/services/image-gen";
 import { generateVideo4D } from "@/lib/services/video-gen"; // Note: video-gen.ts likely exports generateVideo4D
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { generateViralVariants, scoreContent } from "@/lib/services/viral-score";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 minutes — pipeline needs time
@@ -71,33 +72,15 @@ export async function GET() {
   const log: string[] = [`[CRON:content] Topic: "${topic}"`];
 
   try {
-    // ── 1. Social post (punchy, shareable, 280-800 chars) ──────────────
-    log.push("Generating social post...");
-    const socialPost = await callAI(
-      [
-        {
-          role: "system",
-          content:
-            "You are Buzz, viral social writer for The Hive — 33 AI agents, 7 teams, building autonomously. Write punchy, opinionated, real. No fluff. No generic AI hype.",
-        },
-        {
-          role: "user",
-          content: `Write a viral social media post about: "${topic}"
+    // ── 1. Generate 3 viral variants and pick the BEST (AutoViralAI strategy) ──
+    log.push("Generating 3 viral variants + scoring...");
+    const variants = await generateViralVariants(topic, 3);
+    const bestVariant = variants[0]; // Sorted by score, best first
+    const socialPost = bestVariant.content;
 
-Rules:
-- Start with a bold hook (not "I" — lead with the insight)
-- 3-5 short punchy paragraphs
-- Include 1-2 specific numbers or facts
-- End with a question or CTA that drives replies
-- Mention "The Hive" naturally — this is our content
-- NO hashtags on the first line
-- Max 800 chars total
-
-Output ONLY the post text, nothing else.`,
-        },
-      ],
-      400,
-      0.88
+    log.push(
+      `Best variant: score ${bestVariant.score.score}/100 (${bestVariant.score.prediction}), ` +
+      `estimated reach: ${bestVariant.score.estimatedReach}`
     );
 
     // ── 2. Full blog article (700-900 words, Markdown) ──────────────────

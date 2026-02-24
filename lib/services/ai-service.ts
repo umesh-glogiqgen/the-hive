@@ -224,7 +224,31 @@ export async function callAI(
     errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
   }
 
-  // 10. Gemini LAST (key may be suspended — replace key in Vercel env if needed)
+  // 10. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
+  if (process.env.RAPIDAPI_KEY) {
+    const r = await tryProvider("rapidapi-claude", async () => {
+      const res = await fetch("https://claude-3-opus-ai.p.rapidapi.com/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-rapidapi-host": "claude-3-opus-ai.p.rapidapi.com",
+          "x-rapidapi-key": process.env.RAPIDAPI_KEY!,
+        },
+        body: JSON.stringify({
+          model: "claude-3-opus-20240229",
+          messages: messages.filter(m => m.role !== "system").map(m => ({ role: m.role, content: m.content })),
+          max_tokens: maxTokens,
+          temperature,
+        }),
+      });
+      if (!res.ok) throw new Error(`RapidAPI Claude failed: ${await res.text()}`);
+      const data = await res.json();
+      return data.content?.[0]?.text ?? data.choices?.[0]?.message?.content ?? "No output";
+    });
+    if (r) return r;
+  }
+
+  // 11. Gemini LAST (key may be suspended — replace key in Vercel env if needed)
   if (process.env.GEMINI_API_KEY) {
     const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
     if (r) return r;

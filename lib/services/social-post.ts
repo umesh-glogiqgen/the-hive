@@ -258,7 +258,32 @@ export async function postToLinkedIn(text: string, imageUrl?: string): Promise<P
     return { platform: "linkedin", success: false, draft: true, error: "LinkedIn not configured" };
   }
 
-  return postWith("linkedin", new LinkedInStrategy({ accessToken }), text.slice(0, 3000), imageUrl);
+  // LinkedIn algorithm optimization:
+  // - Prefers posts with 3-5 hashtags at the END
+  // - Favors line breaks every 2-3 lines (readability)
+  // - Engagement CTA increases comments 3x
+
+  let optimized = text;
+
+  // Add line breaks if wall of text
+  if (!optimized.includes("\n\n") && optimized.length > 300) {
+    const sentences = optimized.split(". ");
+    optimized = sentences
+      .map((s, i) => (i > 0 && i % 2 === 0 ? `${s.trim()}.\n\n` : `${s.trim()}.`))
+      .join(" ");
+  }
+
+  // Add CTA if missing
+  if (!/comment|share|thoughts|agree|disagree|connect/i.test(optimized)) {
+    optimized += "\n\nWhat's your experience with this?";
+  }
+
+  // Add hashtags at end if missing
+  if (!optimized.includes("#")) {
+    optimized += "\n\n#AI #Automation #Tech #Innovation";
+  }
+
+  return postWith("linkedin", new LinkedInStrategy({ accessToken }), optimized.slice(0, 3000), imageUrl);
 }
 
 // ── Mastodon ──────────────────────────────────────────────────────────
