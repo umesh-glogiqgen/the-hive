@@ -102,7 +102,7 @@ export async function findPotentialClients(): Promise<PotentialClient[]> {
 
     // Basic scraping - look for user handles and project mentions
     const matches = html.match(/@[\w]+/g) || [];
-    if (matches.length > 0) {
+    if (matches.length > 0 && matches[0]) {
       clients.push({
         id: `ih-${Date.now()}`,
         source: "IndieHackers",
