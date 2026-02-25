@@ -10,6 +10,7 @@ import { buildFullAgentContext, rememberContext, MEMORY_CATEGORIES } from "@/lib
 import { recordFeedback } from "@/lib/services/feedback-service";
 import { deployProject } from "@/lib/services/deploy-service";
 import { generateFluxPrompt, generateComponentFromPrompt } from "@/lib/services/flux-prompt-generator";
+import { planAndBuild, sparkDiscover } from "@/lib/services/dyad-builder-service";
 import { huntForJobs } from "@/lib/services/job-search";
 import { logProposals, parseForgeOutput } from "@/lib/services/proposal-service";
 import { findProspectsWorldwide } from "@/lib/services/prospect-service";
@@ -328,6 +329,42 @@ Handle this customer support request professionally. Be:
 - Proactive (anticipate follow-up questions)
 
 If it's an FAQ, provide a complete answer. If it's an escalation, draft the response AND flag what team should handle it.`);
+
+    } else if (agentId === "spark") {
+      // ── SPARK: Dyad-style problem discovery + full app scaffold ──────────
+      await createSignal(agentId, "started", `Spark is scanning for real-world problems to solve...`);
+
+      // Check if task already has a specific topic/description
+      const hasTopic = task.description && task.description.trim().length > 20;
+      await updateAgentStatus(agentId, "thinking", task.id);
+      await createSignal(agentId, "thinking", `Spark is planning the implementation...`);
+
+      let buildResult;
+      if (hasTopic) {
+        // Use provided task as the product spec
+        buildResult = await planAndBuild("spark", task.title, task.description);
+      } else {
+        // Auto-discover a problem and build a solution
+        const topic = (task.input as any)?.topic;
+        buildResult = await sparkDiscover(topic);
+      }
+
+      output = buildResult.full;
+      await createSignal(agentId, "completed",
+        `Spark built: ${task.title} — plan + code ready${buildResult.reviewNotes ? " (review notes attached)" : ""}`
+      );
+
+    } else if (agentId === "minion") {
+      // ── MINION: Dyad-style feature implementation ─────────────────────────
+      await createSignal(agentId, "started", `Minion is analyzing the codebase and planning implementation...`);
+      await updateAgentStatus(agentId, "thinking", task.id);
+
+      const buildResult = await planAndBuild("minion", task.title, descriptionWithMemory);
+      output = buildResult.full;
+
+      await createSignal(agentId, "completed",
+        `Minion implemented: ${task.title}${buildResult.reviewNotes ? " — review notes attached" : ""}`
+      );
 
     } else {
       // Standard AI agent processing
