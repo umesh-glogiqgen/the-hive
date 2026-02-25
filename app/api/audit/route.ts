@@ -49,7 +49,7 @@ Common issues for this type of site. What slows it down.
 If you could only fix 3 things in the next 7 days, what would they be? Specific, actionable.
 
 ---
-End with: "Want us to implement these fixes? Reply to this email or visit thehive.ai/hire"
+End with: "Want us to implement these fixes? Reply to this email or visit the-hive-iota.vercel.app/hire"
 
 Keep it under 600 words. Be direct and valuable.`,
       },

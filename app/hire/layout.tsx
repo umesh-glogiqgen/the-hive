@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     title: "Hire The Hive — Ship Your Product in Weeks",
     description:
       "Full-stack development powered by AI-assisted workflows. Next.js, React, Flutter, Node.js, AI integration. Fixed-price projects from $1,500.",
-    url: `${process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai"}/hire`,
+    url: `${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/hire`,
     siteName: "The Hive",
     type: "website",
   },

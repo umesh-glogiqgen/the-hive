@@ -101,7 +101,7 @@ Structure:
 - Hook: 2-3 brutal, honest, surprising sentences
 - 3-5 sections with H2 headings (150-200 words each)
 - Include a real example from The Hive's work
-- Conclusion: clear CTA — visit thehive.ai or email hello@thehive.ai
+- Conclusion: clear CTA — visit the-hive-iota.vercel.app or email hello@the-hive-iota.vercel.app
 
 Requirements:
 - 700-900 words total

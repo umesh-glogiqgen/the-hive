@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase/server";
 import { callAI } from "@/lib/services/ai-service";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
 async function generateProposal(name: string, company: string, project: string, budget: string): Promise<string> {
   try {

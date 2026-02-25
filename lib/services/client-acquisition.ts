@@ -184,7 +184,7 @@ Unique selling points:
 - 33 AI agents automate development (3x faster than traditional agencies)
 - Modern tech stack (Next.js 15, React 19, TypeScript, Tailwind CSS 4)
 - Fixed pricing, 2-week delivery for MVPs
-- Portfolio: https://thehive.ai/gallery
+- Portfolio: https://the-hive-iota.vercel.app/gallery
 
 Write a SHORT outreach message (100-150 words) for this potential client.
 
@@ -339,13 +339,13 @@ export const AGENCY_OFFER = {
       name: "CopyBack Studio",
       type: "SaaS",
       tech: "Next.js + Supabase + R2",
-      url: "https://thehive.ai/gallery/copyback",
+      url: "https://the-hive-iota.vercel.app/gallery/copyback",
     },
     {
       name: "Unit Economics Console",
       type: "Dashboard",
       tech: "Next.js + TypeScript",
-      url: "https://thehive.ai/gallery/uniteconomics",
+      url: "https://the-hive-iota.vercel.app/gallery/uniteconomics",
     },
     {
       name: "The Hive Dashboard",
@@ -365,5 +365,5 @@ export const AGENCY_OFFER = {
 
   guarantee: "If you're not satisfied, we refund 100%. No questions asked.",
 
-  cta: "Book Free Consultation: https://thehive.ai/hire",
+  cta: "Book Free Consultation: https://the-hive-iota.vercel.app/hire",
 };

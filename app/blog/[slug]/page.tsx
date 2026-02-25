@@ -6,7 +6,7 @@ import { NewsletterSignup } from "@/components/NewsletterSignup";
 
 export const revalidate = 3600; // 1 hour
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
 interface Post {
   id: string;

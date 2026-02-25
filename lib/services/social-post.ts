@@ -578,7 +578,7 @@ export async function postToTelegraph(title: string, content: string): Promise<P
     const accountRes = await fetch("https://api.telegra.ph/createAccount", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ short_name: "TheHive", author_name: "The Hive AI", author_url: "https://thehive.ai" }),
+      body: JSON.stringify({ short_name: "TheHive", author_name: "The Hive AI", author_url: "https://the-hive-iota.vercel.app" }),
     });
     if (!accountRes.ok) return { platform: "telegraph", success: false, error: "Account creation failed" };
     const acJson = await accountRes.json();
@@ -649,7 +649,7 @@ export async function postToPinterest(title: string, content: string, imageUrl?:
       title:       title.slice(0, 100),
       description: description.slice(0, 500),
       board_id:    boardId,
-      link:        process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai",
+      link:        process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app",
     };
 
     if (imageUrl) {
@@ -697,7 +697,7 @@ export async function postToGist(title: string, content: string): Promise<PostRe
 
     // Use a .md filename so GitHub renders it as Markdown
     const filename = title.slice(0, 60).replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "-") + ".md";
-    const body = `# ${title}\n\n${content}\n\n---\n*Posted by [The Hive AI](${process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai"}) — autonomous AI content system*`;
+    const body = `# ${title}\n\n${content}\n\n---\n*Posted by [The Hive AI](${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}) — autonomous AI content system*`;
 
     const res = await fetch("https://api.github.com/gists", {
       method: "POST",

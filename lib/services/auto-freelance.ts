@@ -168,7 +168,7 @@ Your Background:
 - 7+ years building Next.js, React, Node.js, TypeScript applications
 - Built 40+ production apps (SaaS dashboards, e-commerce, landing pages)
 - Expert in: Supabase, PostgreSQL, Tailwind CSS, Vercel deployment
-- Portfolio: https://thehive.ai/gallery
+- Portfolio: https://the-hive-iota.vercel.app/gallery
 
 Writing Style:
 - SHORT (100-150 words max)

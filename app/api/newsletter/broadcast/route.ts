@@ -28,7 +28,7 @@ interface Subscriber {
 }
 
 function buildEmailHtml(post: Post, unsubEmail: string): string {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
   const url = `${appUrl}/blog/${post.slug}`;
   const preview = post.excerpt || "Read the latest from The Hive AI team.";
 

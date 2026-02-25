@@ -110,7 +110,7 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
 export async function sendProposalEmail(proposal: ProposalEmail): Promise<EmailResult> {
   const subject = `Re: ${proposal.jobTitle} — Proposal from The Hive`;
   const senderName = proposal.yourName || "The Hive Team";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
   const html = `
 <!DOCTYPE html>
@@ -163,7 +163,7 @@ export async function sendOnboardingEmail(
   accessToken: string,
   projectScope: string
 ): Promise<EmailResult> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
   const subject = `Welcome to The Hive — Your AI agent team is ready, ${clientName.split(" ")[0]}!`;
   const portalUrl = `${appUrl}/portal`;
 
@@ -244,7 +244,7 @@ export async function sendWeeklyReport(
     signalsProcessed: number;
   }
 ): Promise<EmailResult> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
   const subject = `Weekly Progress Report — The Hive Agents (Week of ${new Date().toLocaleDateString()})`;
 
   const html = `

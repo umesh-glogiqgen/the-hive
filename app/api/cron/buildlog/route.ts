@@ -23,7 +23,7 @@ import { postToAllConfigured } from "@/lib/services/social-post";
 export const dynamic    = "force-dynamic";
 export const maxDuration = 60;
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
 interface Stats {
   tasksCompleted: number;

@@ -106,7 +106,7 @@ CLIENT DETAILS:
 - Budget: ${prospect.budget || "Not specified"}
 
 SENDER: The Hive — AI-powered web development agency
-Portfolio: ${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}/hire
+Portfolio: ${process.env.NEXT_PUBLIC_APP_URL || 'https://the-hive-iota.vercel.app'}/hire
 Stack: Next.js, React, TypeScript, AI integrations
 Differentiator: 33 AI agents working 24/7, 3-5x faster delivery${context}
 
@@ -391,9 +391,9 @@ function buildEmailHtml(
         <div style="font-weight: 700; font-size: 15px; color: #1a1a1a; margin: 0;">Kevin</div>
         <div style="font-size: 12px; color: #888; margin: 2px 0 6px;">Founder · The Hive</div>
         <div style="font-size: 12px;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}" style="color: #f59e0b; text-decoration: none; font-weight: 600;">thehive.ai</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://the-hive-iota.vercel.app'}" style="color: #f59e0b; text-decoration: none; font-weight: 600;">the-hive-iota.vercel.app</a>
           &nbsp;·&nbsp;
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}/hire" style="color: #10b981; text-decoration: none;">Book a call →</a>
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://the-hive-iota.vercel.app'}/hire" style="color: #10b981; text-decoration: none;">Book a call →</a>
         </div>
       </td>
       <td style="padding-left: 14px; vertical-align: top; font-size: 11px; color: #999; line-height: 1.6;">

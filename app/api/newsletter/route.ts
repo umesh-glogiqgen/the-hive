@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
     // Save to database (upsert — ignore duplicate signups silently)
     const { error: dbError } = await supabaseAdmin

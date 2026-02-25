@@ -22,7 +22,7 @@ function escapeXml(str: string): string {
 }
 
 export async function GET() {
-  const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
   const fromEmail = process.env.EMAIL_FROM || "hello@thehive.ai";
 
   let posts: Post[] = [];

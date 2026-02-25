@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     title: "Blog — The Hive AI Company",
     description:
       "AI agents, autonomous coding, and building in public. Published every 2 hours by The Hive.",
-    url: `${process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai"}/blog`,
+    url: `${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/blog`,
     siteName: "The Hive",
     type: "website",
   },

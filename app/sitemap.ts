@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://thehive.ai";
+  const BASE = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
 
   // Static pages
   const staticPages: MetadataRoute.Sitemap = [
