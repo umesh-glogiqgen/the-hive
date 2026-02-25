@@ -16,6 +16,7 @@
 
 import { supabaseAdmin as supabase } from "@/lib/supabase/server";
 import { callAI } from "./ai-service";
+import { callCouncil } from "./council-service";
 import { sendEmail } from "./email-service";
 import { createSignal } from "./signal-service";
 import { updateProspectStatus } from "./prospect-service";
@@ -128,13 +129,13 @@ async function generateEmail(
 ): Promise<{ subject: string; body: string }> {
   const prompt = buildEmailPrompt(emailType, prospect, previousEmails);
 
-  const result = await callAI(
+  // Council: Airforce + Pollinations + Groq draft → Gemini picks most human-sounding
+  const result = await callCouncil(
     [
       { role: "system", content: "You write short, human-sounding cold emails that convert. Output ONLY valid JSON with 'subject' and 'body' keys." },
       { role: "user", content: prompt },
     ],
-    400,
-    0.7
+    500
   );
 
   try {

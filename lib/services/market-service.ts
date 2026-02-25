@@ -1,4 +1,4 @@
-import { callAI } from "./ai-service";
+import { callCouncil } from "./council-service";
 
 export interface MarketResult {
   opportunity: string;
@@ -36,11 +36,12 @@ let sectorIndex = 0;
 export async function discoverMarketOpportunity(): Promise<MarketResult> {
   const sector = MARKET_SECTORS[sectorIndex++ % MARKET_SECTORS.length];
 
-  const output = await callAI(
+  // Council: 3 models independently research → Gemini synthesizes best market insight
+  const output = await callCouncil(
     [
       {
         role: "system",
-        content: `You are Scout, a market researcher for Ship Faster — an AI-powered agency. Your job is to discover hot market opportunities.
+        content: `You are Scout, a market researcher for The Hive — an AI-powered agency. Your job is to discover hot market opportunities.
 
 RULES:
 - Find a SPECIFIC, current market opportunity in 2026
@@ -58,8 +59,7 @@ INSIGHT: [actionable insight about why this matters in 15-20 words]`,
         content: `Find the most promising market opportunity in: ${sector}\n\nBe specific about what's happening right now and where the gap is.`,
       },
     ],
-    200,
-    0.9
+    300
   );
 
   const oppMatch = output.match(/OPPORTUNITY:\s*(.+)/i);

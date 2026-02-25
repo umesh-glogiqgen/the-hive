@@ -1,4 +1,4 @@
-import { callAI } from "./ai-service";
+import { callCouncil } from "./council-service";
 import { createSignal } from "./signal-service";
 import { saveJobApplication } from "./job-application-service";
 import type { AgentId } from "@/lib/agents/types";
@@ -46,13 +46,13 @@ export async function generateProposal(
 ): Promise<string> {
   const userPrompt = buildUserPrompt(jobDescription, freelancerBio);
 
-  const proposal = await callAI(
+  // Council: 3 providers draft the proposal → Gemini synthesizes the best version
+  const proposal = await callCouncil(
     [
       { role: "system", content: PROPOSAL_SYSTEM_PROMPT },
       { role: "user", content: userPrompt },
     ],
-    300, // Lower token limit for concise output
-    0.7  // Standard temperature
+    400
   );
 
   return proposal.trim();
