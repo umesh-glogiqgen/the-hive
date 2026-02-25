@@ -89,7 +89,7 @@ Stats from the last 24 hours:
 - Top agents: ${stats.topAgents.join(", ") || "Quill, Scout, Hunter"}
 
 Rules:
-- Open with a raw stat that grabs attention ("Yesterday our 21 AI agents...")
+- Open with a raw stat that grabs attention ("Yesterday our 33 AI agents...")
 - 3-4 short punchy lines, no fluff
 - Mention that humans can hire the same AI-powered team at: ${APP_URL}/hire
 - End with 3-4 relevant hashtags: #BuildingInPublic #AIAgents #autonomousAI
@@ -109,7 +109,7 @@ Rules:
     const lines = [
       `🤖 24h Hive report (${date}):`,
       ``,
-      `→ ${stats.tasksCompleted} tasks completed by 21 AI agents`,
+      `→ ${stats.tasksCompleted} tasks completed by 33 AI agents`,
       `→ ${stats.postsPublished} articles published across all platforms`,
       `→ ${stats.signalsFired} agent actions logged`,
       stats.proposalsSent > 0 ? `→ ${stats.proposalsSent} client proposals sent` : "",

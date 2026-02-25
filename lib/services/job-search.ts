@@ -275,7 +275,7 @@ export async function huntForJobs(): Promise<{
     [
       {
         role: "system",
-        content: `You are Hunter, a job hunting agent for The Hive — an AI-powered web design agency with 21 autonomous agents. You find real freelance gigs and write winning proposals.
+        content: `You are Hunter, a job hunting agent for The Hive — an AI-powered web design agency with 33 autonomous agents. You find real freelance gigs and write winning proposals.
 
 The Hive's skills: Next.js 15, React 19, Tailwind CSS, TypeScript, AI integration, 3D websites, glassmorphism, modern UI/UX, responsive design, SaaS dashboards, landing pages, e-commerce, Supabase, autonomous agent systems.
 

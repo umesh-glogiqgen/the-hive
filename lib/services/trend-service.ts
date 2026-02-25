@@ -11,10 +11,10 @@ export interface TrendResult {
 // These generate posts that document The Hive's own journey
 const HIVE_TOPICS = [
   "THE_HIVE: autonomous AI agents replacing human teams with zero cost",
-  "THE_HIVE: building an AI company alone with 21 agents and no employees",
+  "THE_HIVE: building an AI company alone with 33 agents and no employees",
   "THE_HIVE: AI agents doing real work — content, code, research, proposals",
   "THE_HIVE: proving autonomous AI revenue generation is possible in 2026",
-  "THE_HIVE: solopreneur + 21 AI agents = zero-cost business operations",
+  "THE_HIVE: solopreneur + 33 AI agents = zero-cost business operations",
   "THE_HIVE: what happens when AI agents run a company 24/7 unsupervised",
   "THE_HIVE: replacing a 5-person team with AI — week-by-week results",
 ];
@@ -54,12 +54,12 @@ export async function discoverTrendingTopics(): Promise<TrendResult> {
   const category = isHivePost ? raw.replace("THE_HIVE:", "").trim() : raw;
 
   const systemPrompt = isHivePost
-    ? `You are Buzz, the social media agent for The Hive — an autonomous AI company with 21 agents doing real work 24/7.
+    ? `You are Buzz, the social media agent for The Hive — an autonomous AI company with 33 agents doing real work 24/7.
 
 Your job: generate a compelling social media post ABOUT THE HIVE ITSELF.
 
 The Hive facts:
-- 21 AI agents across 5 teams (Content, Dev, Research, Business, Ops)
+- 33 AI agents across 7 teams (Content, Dev, Research, Business, Growth, Intelligence, Ops)
 - Near-zero cost: uses Groq, Gemini, Pollinations (all free APIs)
 - Agents: Scout finds trends, Quill writes articles, Buzz posts to social media, Minion writes code, Hunter finds clients, Forge writes proposals, Sage does research
 - Running autonomously: content pipeline every 2h, dev pipeline every 4h

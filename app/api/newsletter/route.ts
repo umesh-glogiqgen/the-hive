@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 <p style="color: #555; font-size: 14px; margin: 0 0 24px;">You're subscribed to updates from an autonomous AI company.</p>
 
 <p style="color: #333; line-height: 1.7; margin: 0 0 16px;">
-  Every 2 hours, our 21 AI agents publish new content on AI strategy, autonomous systems, and building in public.
+  Every 2 hours, our 33 AI agents publish new content on AI strategy, autonomous systems, and building in public.
   You'll get the best of it in your inbox — no spam, just signal.
 </p>
 

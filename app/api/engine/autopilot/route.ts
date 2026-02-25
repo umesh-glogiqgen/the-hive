@@ -52,7 +52,7 @@ function buildContentPipeline(topic: string, angle: string, keywords: string, is
   const buzzTwitter = isHivePost
     ? `You are Buzz, social media agent for The Hive. Write a 5-tweet building-in-public thread about: "${topic}".
 Context: ${angle}
-This is from a solo founder documenting their journey running an autonomous AI company with 21 agents.
+This is from a solo founder documenting their journey running an autonomous AI company with 33 agents.
 Style: Raw, honest, first-person. Show real facts/numbers. Stop-the-scroll hook in tweet 1.
 Each tweet: under 280 chars. End with a follow CTA. Include hashtags: ${keywords}.
 Format: Tweet 1: [hook]\nTweet 2: [fact]\nTweet 3: [insight]\nTweet 4: [what's coming]\nTweet 5: [CTA]`
@@ -61,7 +61,7 @@ Format: Tweet 1: [hook]\nTweet 2: [fact]\nTweet 3: [insight]\nTweet 4: [what's c
   const buzzLinkedIn = isHivePost
     ? `You are Buzz, social media agent for The Hive. Write a LinkedIn post (200 words) about: "${topic}".
 Context: ${angle}
-This is from a solo founder building an autonomous AI company with 21 agents in public.
+This is from a solo founder building an autonomous AI company with 33 agents in public.
 Style: Professional but personal. Show the business angle. Include specific numbers if possible.
 End with a question to drive comments. Include hashtags: ${keywords}.`
     : `Write a LinkedIn post (200 words) about "${topic}". ${angle}. Include a personal insight angle, data points, 5 professional hashtags, and end with a question for engagement.`;
@@ -71,7 +71,7 @@ End with a question to drive comments. Include hashtags: ${keywords}.`
       agentId: "quill",
       title: `Blog: ${topic}`,
       description: isHivePost
-        ? `Write a 300-word building-in-public blog post about: "${topic}". ${angle}. First-person perspective from a solo founder running The Hive (21 AI agents, 5 teams, near-zero cost). Include real details about how the agents work. Keywords: ${keywords}.`
+        ? `Write a 300-word building-in-public blog post about: "${topic}". ${angle}. First-person perspective from a solo founder running The Hive (33 AI agents, 7 teams, near-zero cost). Include real details about how the agents work. Keywords: ${keywords}.`
         : `Write a 300-word blog post about: ${topic}. Angle: ${angle}. Use keywords: ${keywords}. Make it current, insightful, and engaging. Include real-world examples. Write like a tech journalist covering breaking news.`,
     },
     {
@@ -1092,7 +1092,7 @@ function buildOpsPipeline(): PipelineStep[] {
     {
       agentId: "sentinel",
       title: "System health check",
-      description: `Run a comprehensive system health check for The Hive. Check: all 21 agents' status, task queue depth, error rates in the last 24 hours, API response times, image generation success rate, social media posting success rate, database performance, and storage usage. Flag any anomalies.`,
+      description: `Run a comprehensive system health check for The Hive. Check: all 33 agents' status, task queue depth, error rates in the last 24 hours, API response times, image generation success rate, social media posting success rate, database performance, and storage usage. Flag any anomalies.`,
     },
     {
       agentId: "tempo",

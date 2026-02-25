@@ -606,6 +606,55 @@ async function searchRemoteOKDirect(): Promise<NewProspect[]> {
   return prospects;
 }
 
+// ── Email text extraction — handles plain, [at], (at), AT obfuscation ────────
+function extractEmailsFromText(text: string): string[] {
+  const SKIP = [/noreply/i, /no-reply/i, /example\./i, /@sentry/i, /wixpress/i, /schema\.org/i];
+  const results = new Set<string>();
+
+  // 1. Standard emails
+  for (const m of text.matchAll(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g)) {
+    if (!SKIP.some(p => p.test(m[0]))) results.add(m[0].toLowerCase());
+  }
+
+  // 2. Obfuscated: user [at] domain [dot] com, user (at) domain, user AT domain DOT com
+  const deobfuscated = text
+    .replace(/\s*\[at\]\s*/gi, "@").replace(/\s*\(at\)\s*/gi, "@")
+    .replace(/(?<=[a-z0-9])\s+AT\s+(?=[a-z])/g, "@")
+    .replace(/\s*\[dot\]\s*/gi, ".").replace(/\s*\(dot\)\s*/gi, ".")
+    .replace(/(?<=[a-z0-9])\s+DOT\s+(?=[a-z])/g, ".");
+  for (const m of deobfuscated.matchAll(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g)) {
+    if (!SKIP.some(p => p.test(m[0]))) results.add(m[0].toLowerCase());
+  }
+
+  return [...results];
+}
+
+// ── Infer real company website from ATS tracker URLs ─────────────────────────
+function inferCompanyWebsiteFromATS(url: string): string | null {
+  try {
+    const u = new URL(url);
+    // Lever: jobs.lever.co/companyname/...
+    if (u.hostname === "jobs.lever.co") {
+      const slug = u.pathname.split("/").filter(Boolean)[0];
+      if (slug) return `https://${slug}.com`;
+    }
+    // Greenhouse: boards.greenhouse.io/companyname/jobs/...
+    if (u.hostname === "boards.greenhouse.io") {
+      const slug = u.pathname.split("/").filter(Boolean)[0];
+      if (slug) return `https://${slug}.com`;
+    }
+    // Workday: company.wd5.myworkdayjobs.com
+    const wdMatch = u.hostname.match(/^([a-z0-9\-]+)\.wd\d+\.myworkdayjobs\.com$/i);
+    if (wdMatch) return `https://${wdMatch[1]}.com`;
+    // Ashby: app.ashbyhq.com/companyname
+    if (u.hostname === "app.ashbyhq.com") {
+      const slug = u.pathname.split("/").filter(Boolean)[0];
+      if (slug) return `https://${slug}.com`;
+    }
+    return null;
+  } catch { return null; }
+}
+
 /** HN "Who is hiring?" monthly thread — companies post directly, often with emails */
 async function searchHNHiringThread(): Promise<NewProspect[]> {
   const prospects: NewProspect[] = [];
@@ -631,10 +680,8 @@ async function searchHNHiringThread(): Promise<NewProspect[]> {
     const commentIds: number[] = (thread.kids || []).slice(0, 60); // top 60 company posts
 
     // 3. Fetch each comment (company posting) in batches of 10
-    // Also extract emails directly from raw HTML (don't rely on AI for this)
-    const EMAIL_RE_HN = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
     const commentTexts: string[] = [];
-    const directEmails: Map<string, string> = new Map(); // company → email
+    const directEmails: Map<string, string> = new Map(); // author → email
 
     for (let i = 0; i < commentIds.length; i += 10) {
       const batch = commentIds.slice(i, i + 10);
@@ -650,17 +697,14 @@ async function searchHNHiringThread(): Promise<NewProspect[]> {
           const raw   = String(r.value.text);
           const clean = raw
             .replace(/<[^>]*>/g, " ")
-            .replace(/&#x27;/g, "'")
-            .replace(/&amp;/g, "&")
-            .replace(/&#64;/g, "@")     // HTML-encoded @ sign
+            .replace(/&#x27;/g, "'").replace(/&amp;/g, "&")
+            .replace(/&#64;/g, "@").replace(/&#x40;/g, "@") // HTML-encoded @
             .replace(/\s+/g, " ")
-            .slice(0, 600);
+            .slice(0, 800);
           const author = String(r.value.by || "");
 
-          // Extract emails directly — HN posters often include them plainly
-          const emails = [...clean.matchAll(EMAIL_RE_HN)]
-            .map(m => m[0])
-            .filter(e => !/(noreply|no-reply|example|sentry)/i.test(e));
+          // Extract emails — including [at], (at), AT obfuscation patterns
+          const emails = extractEmailsFromText(clean);
           if (emails.length > 0 && author) {
             directEmails.set(author, emails[0]);
           }
@@ -680,6 +724,14 @@ async function searchHNHiringThread(): Promise<NewProspect[]> {
         `Source: HN "Ask HN: Who is Hiring?" monthly thread\n\n${chunk}`,
         "HackerNews-Hiring"
       );
+      // Apply directly-extracted emails as fallback (AI sometimes misses them)
+      found.forEach(f => {
+        if (!f.email) {
+          // Try matching by contact_name or company_name against HN author
+          const emailFromAuthor = directEmails.get(f.contact_name || "") || directEmails.get(f.company_name || "");
+          if (emailFromAuthor) f.email = emailFromAuthor;
+        }
+      });
       prospects.push(...found);
       await new Promise(r => setTimeout(r, 500));
     }
@@ -1076,6 +1128,15 @@ Output ONLY a JSON array (no email field — leave it out entirely):
   // ── Save all unique prospects + auto-email if REAL email found ────────────
   let saved = 0;
   for (const prospect of allProspects) {
+    // If website is an ATS URL (lever.co, greenhouse.io), infer the real company site
+    if (prospect.website) {
+      const realSite = inferCompanyWebsiteFromATS(prospect.website);
+      if (realSite) prospect.website = realSite;
+    } else if (prospect.source_url) {
+      const realSite = inferCompanyWebsiteFromATS(prospect.source_url);
+      if (realSite) prospect.website = realSite;
+    }
+
     // Try lightweight direct extraction first (works on Vercel, no Camofox)
     if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
       const extracted = await extractEmailFromWebsiteDirect(prospect.website).catch(() => null);

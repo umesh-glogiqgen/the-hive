@@ -9,7 +9,7 @@
  *   /research     — Run research pipeline
  *   /ops          — Run ops pipeline
  *   /post <topic> — Create + post content on a custom topic
- *   /agents       — List all 21 agents and status
+ *   /agents       — List all 33 agents and status
  *   /signals      — Last 10 activity signals
  *   /hire         — Recent hire inquiries
  *   /stats        — Task completion stats
@@ -290,7 +290,7 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
 
 *Info Commands:*
 /status — Agent status + recent activity
-/agents — All 21 agents overview
+/agents — All 33 agents overview
 /signals — Last 10 actions taken
 /stats — Numbers (tasks, posts, subscribers)
 /hire — Recent hire inquiries

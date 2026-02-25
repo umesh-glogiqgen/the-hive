@@ -108,7 +108,7 @@ CLIENT DETAILS:
 SENDER: The Hive — AI-powered web development agency
 Portfolio: ${process.env.NEXT_PUBLIC_APP_URL || 'https://thehive.ai'}/hire
 Stack: Next.js, React, TypeScript, AI integrations
-Differentiator: 21 AI agents working 24/7, 3-5x faster delivery${context}
+Differentiator: 33 AI agents working 24/7, 3-5x faster delivery${context}
 
 TASK: ${typeInstructions[emailType]}
 
