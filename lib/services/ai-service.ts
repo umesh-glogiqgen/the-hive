@@ -1,9 +1,12 @@
 import Groq from "groq-sdk";
 
 // ── Multi-provider AI: Groq → Cerebras → OpenRouter → Gemini + more (all free) ────────
-const groq = process.env.GROQ_API_KEY
-  ? new Groq({ apiKey: process.env.GROQ_API_KEY })
-  : null;
+// Multiple Groq SDK clients — when key 1 rate-limits, key 2 takes over (3x capacity)
+const GROQ_CLIENTS: Groq[] = [
+  process.env.GROQ_API_KEY,
+  process.env.GROQ_API_KEY_2,
+  process.env.GROQ_API_KEY_3,
+].filter(Boolean).map(key => new Groq({ apiKey: key as string }));
 
 // OpenAI-compatible providers (DeepSeek, Kimi) — call via fetch
 export interface ChatMessage {
@@ -42,34 +45,60 @@ async function callOpenAICompatible(
   return data.choices?.[0]?.message?.content ?? "No output generated.";
 }
 
-// Gemini via REST (free tier)
+// Gemini via REST — rotates through all 3 keys for 3x daily quota
 async function callGemini(
   messages: ChatMessage[],
   maxTokens: number = 1500,
   temperature: number = 0.7
 ): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("No Gemini API key");
+  const keys = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+  ].filter(Boolean) as string[];
+
+  if (keys.length === 0) throw new Error("No Gemini API keys configured");
 
   const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
   const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemMsg }] },
-        contents: [{ parts: [{ text: userMsg }] }],
-        generationConfig: { maxOutputTokens: maxTokens, temperature },
-      }),
-    }
-  );
+  for (const apiKey of keys) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemMsg }] },
+            contents: [{ parts: [{ text: userMsg }] }],
+            generationConfig: { maxOutputTokens: maxTokens, temperature },
+          }),
+          signal: AbortSignal.timeout(30_000),
+        }
+      );
 
-  if (!res.ok) throw new Error(`Gemini error: ${await res.text()}`);
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
+      // Rate limited or suspended — try next key silently
+      if (res.status === 429 || res.status === 403) {
+        console.warn(`[Gemini] Key ...${apiKey.slice(-6)} hit ${res.status}, trying next key`);
+        continue;
+      }
+
+      if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // Rate-limit errors in the error message — try next key
+      if (msg.includes("429") || msg.includes("403") || msg.includes("RESOURCE_EXHAUSTED")) {
+        console.warn(`[Gemini] Key ...${apiKey.slice(-6)} error: ${msg.slice(0, 80)}, trying next key`);
+        continue;
+      }
+      throw e;
+    }
+  }
+
+  throw new Error("All Gemini API keys exhausted or rate-limited");
 }
 
 // ── Circuit Breaker (stolen from Auto-Company's error handling) ──────────────
@@ -176,10 +205,17 @@ export async function callAI(
   });
   if (r2) return r2;
 
-  // 3. Groq (free, fast, but rate limited — now fallback)
-  if (groq) {
-    const r = await tryProvider("groq", async () => {
-      const response = await groq!.chat.completions.create({
+  // 3. Gemini 2.0 Flash — 3 keys = 3x daily quota (2M tokens each = 6M/day)
+  if (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3) {
+    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+    if (r) return r;
+  }
+
+  // 4. Groq — 3 keys = 3x rate limit capacity
+  for (let i = 0; i < GROQ_CLIENTS.length; i++) {
+    const groqClient = GROQ_CLIENTS[i];
+    const r = await tryProvider(`groq-${i + 1}`, async () => {
+      const response = await groqClient.chat.completions.create({
         model: "llama-3.3-70b-versatile",
         messages,
         max_tokens: maxTokens,
@@ -190,7 +226,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 2. NVIDIA NIM — Kimi K2.5 (OpenAI-compatible, very capable)
+  // 5. NVIDIA NIM — Kimi K2.5 (OpenAI-compatible, very capable)
   if (process.env.NVIDIA_API_KEY) {
     const r = await tryProvider("nvidia-nim", () =>
       callOpenAICompatible(
@@ -205,7 +241,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 3. Cerebras (1M tokens/day free, very fast)
+  // 6. Cerebras (1M tokens/day free, very fast)
   if (process.env.CEREBRAS_API_KEY) {
     const r = await tryProvider("cerebras", () =>
       callOpenAICompatible("https://api.cerebras.ai/v1", process.env.CEREBRAS_API_KEY!, "llama-3.3-70b", messages, maxTokens, temperature)
@@ -213,7 +249,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 4. DeepSeek (free credits on signup)
+  // 7. DeepSeek (free credits on signup)
   if (process.env.DEEPSEEK_API_KEY) {
     const r = await tryProvider("deepseek", () =>
       callOpenAICompatible("https://api.deepseek.com", process.env.DEEPSEEK_API_KEY!, "deepseek-chat", messages, maxTokens, temperature)
@@ -221,7 +257,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 5. Kimi / Moonshot AI (128K context)
+  // 8. Kimi / Moonshot AI (128K context)
   if (process.env.KIMI_API_KEY) {
     const r = await tryProvider("kimi", () =>
       callOpenAICompatible("https://api.moonshot.cn/v1", process.env.KIMI_API_KEY!, "moonshot-v1-8k", messages, maxTokens, temperature)
@@ -229,7 +265,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 6. OpenRouter free models
+  // 9. OpenRouter free models
   if (process.env.OPENROUTER_API_KEY) {
     const r = await tryProvider("openrouter", () =>
       callOpenAICompatible("https://openrouter.ai/api/v1", process.env.OPENROUTER_API_KEY!, "meta-llama/llama-3.3-70b-instruct:free", messages, maxTokens, temperature)
@@ -237,7 +273,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 7. HuggingFace Inference
+  // 10. HuggingFace Inference
   if (process.env.HF_API_KEY) {
     const r = await tryProvider("huggingface", () =>
       callOpenAICompatible("https://router.huggingface.co/v1", process.env.HF_API_KEY!, "meta-llama/Llama-3.1-70B-Instruct", messages, maxTokens, temperature)
@@ -245,7 +281,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 8. airllm local (70B on 4GB VRAM — run wrapper: cd _repos/airllm && python api_wrapper.py)
+  // 11. airllm local (70B on 4GB VRAM — run wrapper: cd _repos/airllm && python api_wrapper.py)
   if (process.env.AIRLLM_URL) {
     const r = await tryProvider("airllm", () =>
       callOpenAICompatible(
@@ -260,7 +296,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 9. Ollama local (unlimited, runs on your laptop — never circuit-broken)
+  // 12. Ollama local (unlimited, runs on your laptop — never circuit-broken)
   try {
     const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
     const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
@@ -269,7 +305,7 @@ export async function callAI(
     errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
   }
 
-  // 10. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
+  // 13. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
   if (process.env.RAPIDAPI_KEY) {
     const r = await tryProvider("rapidapi-claude", async () => {
       const res = await fetch("https://claude-3-opus-ai.p.rapidapi.com/", {
@@ -290,12 +326,6 @@ export async function callAI(
       const data = await res.json();
       return data.content?.[0]?.text ?? data.choices?.[0]?.message?.content ?? "No output";
     });
-    if (r) return r;
-  }
-
-  // 11. Gemini LAST (key may be suspended — replace key in Vercel env if needed)
-  if (process.env.GEMINI_API_KEY) {
-    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
     if (r) return r;
   }
 
