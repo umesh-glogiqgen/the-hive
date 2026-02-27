@@ -160,6 +160,19 @@ export async function callAI(
     }
   }
 
+  // 0. Ollama LOCAL — first priority: free, unlimited, works offline, no API quota wasted
+  // Install: https://ollama.ai  |  Run: ollama pull llama3.2 && ollama serve
+  // Falls through instantly (<100ms) if Ollama isn't running — zero penalty
+  try {
+    const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
+    const model = process.env.OLLAMA_MODEL || "llama3.2";
+    const result = await callOpenAICompatible(`${host}/v1`, "ollama", model, messages, maxTokens, temperature);
+    console.log(`✓ AI via Ollama (${model}) — local, free, offline`);
+    return result;
+  } catch {
+    // Ollama not running — fall through to cloud providers silently
+  }
+
   // 1. API.Airforce (UNLIMITED, NO API KEY, NEVER RATE LIMITED)
   const r1 = await tryProvider("airforce", async () => {
     const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
@@ -296,16 +309,7 @@ export async function callAI(
     if (r) return r;
   }
 
-  // 12. Ollama local (unlimited, runs on your laptop — never circuit-broken)
-  try {
-    const host  = process.env.OLLAMA_HOST  || "http://localhost:11434";
-    const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
-    return await callOpenAICompatible(`${host}/v1`, "ollama", model, messages, maxTokens, temperature);
-  } catch (e) {
-    errors.push(`Ollama: ${e instanceof Error ? e.message : "failed"}`);
-  }
-
-  // 13. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
+  // 12. RapidAPI Claude (unlimited via RapidAPI subscription — better than paying OpenAI directly)
   if (process.env.RAPIDAPI_KEY) {
     const r = await tryProvider("rapidapi-claude", async () => {
       const res = await fetch("https://claude-3-opus-ai.p.rapidapi.com/", {
@@ -628,11 +632,12 @@ export async function askAgent(
   // Minion needs more tokens for building websites (8K vs 1.5K)
   const maxTokens = agentId === "minion" ? 8000 : 1500;
 
-  // ── USE OLLAMA FIRST FOR MINION (BEST CODE QUALITY) ────────────────────
+  // ── OLLAMA FIRST FOR ALL AGENTS — local, free, offline, no quota waste ─────
+  // callAI() already tries Ollama first, so this just ensures askAgent does too.
   if (agentId === "minion" && (process.env.OLLAMA_ENABLED || process.env.OLLAMA_HOST)) {
     try {
       const host = process.env.OLLAMA_HOST || "http://localhost:11434";
-      const model = process.env.OLLAMA_MODEL || "sam860/LFM2:1.2b";
+      const model = process.env.OLLAMA_MODEL || "llama3.2";
 
       const result = await callOpenAICompatible(
         `${host}/v1`,
