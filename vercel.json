@@ -1,8 +1,9 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/master",
-      "schedule": "0 8 * * *"
-    }
+    { "path": "/api/cron/dev",      "schedule": "0 */6 * * *" },
+    { "path": "/api/cron/content",  "schedule": "0 */4 * * *" },
+    { "path": "/api/cron/business", "schedule": "0 */8 * * *" },
+    { "path": "/api/cron/research", "schedule": "0 */12 * * *" },
+    { "path": "/api/cron/master",   "schedule": "0 8 * * *" }
   ]
 }

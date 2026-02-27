@@ -5,6 +5,7 @@ import { sendAlert } from "@/lib/services/social-post";
 import { discoverProblem } from "@/lib/services/problem-service";
 import { createSignal } from "@/lib/services/signal-service";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { deployProject } from "@/lib/services/deploy-service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 min — AI pipeline needs time
@@ -138,7 +139,35 @@ Start DIRECTLY with <!DOCTYPE html>` },
     await saveTask("showcase", `Case study: ${solution}`, caseStudy);
     await createSignal("showcase", "completed", `Case study published for: ${solution}`);
 
-    // ── 7. Telegram alert ─────────────────────────────────────────────────
+    // ── 7. Deploy the site — get a real live URL ──────────────────────────
+    log.push("Xalt: deploying to live URL...");
+    await createSignal("xalt", "started", `Deploying: ${solution}`);
+    let deployUrl = "";
+    try {
+      const deployment = await deployProject(
+        solution,
+        websiteCode,
+        minionTaskId ?? "no-task",
+        "minion",
+        { problem, solution, reasoning, targetAudience, impact, designStyle, features }
+      );
+      deployUrl = deployment.url;
+      await createSignal("xalt", "completed", `LIVE: ${deployUrl}`);
+      log.push(`Deployed: ${deployUrl}`);
+
+      // Update task with deploy URL
+      if (minionTaskId) {
+        await supabaseAdmin.from("tasks").update({
+          output: { result: websiteCode, images: [imageUrl], deployUrl }
+        }).eq("id", minionTaskId);
+      }
+    } catch (e) {
+      const err = e instanceof Error ? e.message : String(e);
+      log.push(`Deploy skipped: ${err}`);
+      await createSignal("xalt", "error", `Deploy failed: ${err} — code saved to /gallery`);
+    }
+
+    // ── 8. Telegram alert ─────────────────────────────────────────────────
     const elapsed = Math.round((Date.now() - startedAt) / 1000);
     await sendAlert(
       `💻 <b>Dev Pipeline Complete!</b>\n\n` +
@@ -146,6 +175,7 @@ Start DIRECTLY with <!DOCTYPE html>` },
       `<b>Problem solved:</b> ${problem.slice(0, 80)}\n` +
       `<b>Category:</b> ${category}\n` +
       `<b>Code size:</b> ${(websiteCode.length / 1024).toFixed(1)}KB\n` +
+      (deployUrl ? `<b>🌐 Live URL:</b> ${deployUrl}\n` : "") +
       `<b>Time:</b> ${elapsed}s\n\n` +
       `📁 View in /gallery`
     );
@@ -160,6 +190,7 @@ Start DIRECTLY with <!DOCTYPE html>` },
       category,
       codeSize: websiteCode.length,
       imageUrl,
+      deployUrl,
       elapsedMs: Date.now() - startedAt,
     });
 
