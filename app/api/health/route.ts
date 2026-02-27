@@ -1,7 +1,7 @@
 // /api/health — Real-time status of every service Kevin cares about
 // Visit this URL to instantly know what's working and what isn't.
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -203,7 +203,8 @@ async function checkProspectsWithEmail(): Promise<Check> {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const forceAlert = req.nextUrl.searchParams.get("alert") === "1";
   const start = Date.now();
 
   // Run all checks in parallel
@@ -223,14 +224,44 @@ export async function GET() {
     checkProspectsWithEmail(),
   ]);
 
-  const ok = checks.filter(c => c.status === "ok").length;
-  const errors = checks.filter(c => c.status === "error").length;
+  const ok           = checks.filter(c => c.status === "ok").length;
+  const errors       = checks.filter(c => c.status === "error").length;
   const notConfigured = checks.filter(c => c.status === "not_configured").length;
+  const elapsedMs    = Date.now() - start;
+
+  // Send Telegram alert when errors exist OR forced via ?alert=1
+  if (errors > 0 || forceAlert) {
+    const token  = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_ALERT_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+    if (token && chatId) {
+      const statusIcon = errors > 0 ? "🔴" : "✅";
+      const lines = checks.map(c => {
+        const icon = c.status === "ok" ? "✅" : c.status === "error" ? "❌" : "⚙️";
+        return `${icon} <b>${c.name}</b>${c.detail ? ` — ${c.detail}` : ""}`;
+      });
+      const msg = [
+        `${statusIcon} <b>Hive Health Report</b>`,
+        `${ok} OK · ${errors} errors · ${notConfigured} not configured`,
+        `Ran ${checks.length} checks in ${elapsedMs}ms`,
+        "",
+        ...lines,
+        "",
+        `🕐 ${new Date().toUTCString()}`,
+        `🔗 <a href="${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/api/health">View live</a>`,
+      ].join("\n");
+      // Fire and forget — don't block the response
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: msg, parse_mode: "HTML", disable_web_page_preview: true }),
+      }).catch(() => {});
+    }
+  }
 
   return NextResponse.json({
     summary: { ok, errors, not_configured: notConfigured, total: checks.length },
     checks,
-    elapsedMs: Date.now() - start,
+    elapsedMs,
     timestamp: new Date().toISOString(),
   });
 }

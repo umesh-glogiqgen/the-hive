@@ -5,6 +5,7 @@
     { "path": "/api/cron/business", "schedule": "0 */8 * * *" },
     { "path": "/api/cron/research", "schedule": "0 */12 * * *" },
     { "path": "/api/cron/master",   "schedule": "0 8 * * *" },
-    { "path": "/api/cron/enrich",   "schedule": "0 6 * * *" }
+    { "path": "/api/cron/enrich",   "schedule": "0 6 * * *" },
+    { "path": "/api/cron/money",    "schedule": "0 */6 * * *" }
   ]
 }

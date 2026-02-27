@@ -56,7 +56,25 @@ const PROVIDERS = [
     generate: async (prompt: string, width: number, height: number) => {
       const encoded = encodeURIComponent(prompt);
       const seed = Math.floor(Math.random() * 999999);
-      return `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}`;
+      const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
+
+      // Download ONCE and upload to Supabase — prevents 10+ platforms from
+      // hammering Pollinations simultaneously, which causes rate-limit failures.
+      try {
+        const res = await fetch(lazyUrl, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
+        const buf = Buffer.from(await res.arrayBuffer());
+        const fileName = `pollinations-${Date.now()}-${seed}.jpg`;
+        const { error } = await supabaseAdmin.storage
+          .from("images")
+          .upload(fileName, buf, { contentType: "image/jpeg", upsert: false });
+        if (error) throw error;
+        const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
+        return urlData.publicUrl;
+      } catch {
+        // Supabase upload failed — return lazy URL as last resort
+        return lazyUrl;
+      }
     },
   },
   {

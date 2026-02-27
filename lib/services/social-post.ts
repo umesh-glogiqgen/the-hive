@@ -24,7 +24,8 @@ export interface PostResult {
 
 async function fetchImageBuffer(imageUrl: string): Promise<Buffer | undefined> {
   try {
-    const res = await fetch(imageUrl);
+    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return undefined;
     const arr = await res.arrayBuffer();
     return Buffer.from(arr);
   } catch {
