@@ -123,7 +123,7 @@ export async function scoreContent(
   // 4. Format Quality (0-15 points)
   let formatScore = 0;
   const hasLists = VIRAL_PATTERNS.formats[0].test(content) || VIRAL_PATTERNS.formats[1].test(content);
-  const hasParagraphs = VIRAL_PATTERNS.formats[3].test(content);
+  const hasParagraphs = VIRAL_PATTERNS.formats[2].test(content);
 
   if (hasLists) {
     formatScore += 8;
