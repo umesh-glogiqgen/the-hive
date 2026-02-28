@@ -1,0 +1,142 @@
+/**
+ * V1 Hunter — Real leads with real emails from HN "Who is hiring"
+ *
+ * Only source that actually has real emails = HN monthly hiring thread.
+ * Companies post there and include: email, website, or contact info.
+ *
+ * New file — does NOT touch V2 prospect-service.ts
+ */
+
+export interface RealLead {
+  company: string;
+  email: string;
+  snippet: string;
+  hnUrl: string;
+}
+
+/** Extract email addresses from plain text — handles obfuscation */
+function extractEmails(text: string): string[] {
+  // Decode HTML entities first
+  const decoded = text
+    .replace(/&#64;/g, "@").replace(/&#x40;/g, "@")
+    .replace(/&#x27;/g, "'").replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/<[^>]+>/g, " ");
+
+  const emails: string[] = [];
+
+  // Standard email regex
+  const standard = decoded.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g) || [];
+  emails.push(...standard);
+
+  // Obfuscated: "name [at] company [dot] com"
+  const atDot = decoded.match(/[a-zA-Z0-9._%+\-]+\s*[\[\(]at[\]\)]\s*[a-zA-Z0-9.\-]+\s*[\[\(]dot[\]\)]\s*[a-zA-Z]{2,}/gi) || [];
+  for (const m of atDot) {
+    const fixed = m.replace(/\s*[\[\(]at[\]\)]\s*/gi, "@").replace(/\s*[\[\(]dot[\]\)]\s*/gi, ".");
+    emails.push(fixed);
+  }
+
+  // Obfuscated: "name AT company DOT com"
+  const atUpper = decoded.match(/[a-zA-Z0-9._%+\-]+\s+AT\s+[a-zA-Z0-9.\-]+\s+DOT\s+[a-zA-Z]{2,}/g) || [];
+  for (const m of atUpper) {
+    const fixed = m.replace(/\s+AT\s+/gi, "@").replace(/\s+DOT\s+/gi, ".");
+    emails.push(fixed);
+  }
+
+  return [...new Set(emails.filter(e => e.includes("@") && e.includes(".")))];
+}
+
+/** Fetch HN "Who is hiring?" thread and return leads with real emails */
+export async function getHNLeads(): Promise<RealLead[]> {
+  const leads: RealLead[] = [];
+
+  try {
+    // 1. Find latest "Ask HN: Who is hiring?" thread
+    const searchRes = await fetch(
+      "https://hn.algolia.com/api/v1/search?query=Ask+HN+Who+is+hiring&tags=story,author_whoishiring&hitsPerPage=1",
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!searchRes.ok) return leads;
+
+    const searchData = await searchRes.json();
+    const threadId = searchData?.hits?.[0]?.objectID;
+    if (!threadId) return leads;
+
+    // 2. Get the thread to get comment IDs
+    const threadRes = await fetch(
+      `https://hacker-news.firebaseio.com/v0/item/${threadId}.json`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!threadRes.ok) return leads;
+
+    const thread = await threadRes.json();
+    const commentIds: number[] = (thread.kids || []).slice(0, 80);
+
+    // 3. Fetch comments in batches — look for ones with emails
+    for (let i = 0; i < commentIds.length; i += 10) {
+      const batch = commentIds.slice(i, i + 10);
+      const results = await Promise.allSettled(
+        batch.map(id =>
+          fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+            signal: AbortSignal.timeout(5000),
+          }).then(r => r.json())
+        )
+      );
+
+      for (const r of results) {
+        if (r.status !== "fulfilled" || !r.value?.text) continue;
+
+        const raw = String(r.value.text);
+        const emails = extractEmails(raw);
+        if (emails.length === 0) continue; // Skip if no email found
+
+        const clean = raw
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 300);
+
+        const author = String(r.value.by || "unknown");
+
+        leads.push({
+          company: author,
+          email: emails[0],
+          snippet: clean,
+          hnUrl: `https://news.ycombinator.com/user?id=${author}`,
+        });
+
+        if (leads.length >= 10) break; // 10 real leads is enough
+      }
+
+      if (leads.length >= 10) break;
+      await new Promise(r => setTimeout(r, 200));
+    }
+  } catch {
+    // HN unavailable — return empty
+  }
+
+  return leads;
+}
+
+/** Format leads for Telegram notification */
+export function formatLeadsForTelegram(leads: RealLead[]): string {
+  if (leads.length === 0) {
+    return "Hunter found 0 leads with emails this run. HN thread may not have fresh posts yet.";
+  }
+
+  const lines = [
+    `🎯 <b>Hunter found ${leads.length} real leads with emails</b>`,
+    `Source: HN "Who is Hiring?" thread`,
+    ``,
+  ];
+
+  for (const lead of leads.slice(0, 5)) {
+    lines.push(`<b>${lead.company}</b>`);
+    lines.push(`📧 ${lead.email}`);
+    lines.push(`${lead.snippet.slice(0, 150)}...`);
+    lines.push(`<a href="${lead.hnUrl}">View on HN</a>`);
+    lines.push(``);
+  }
+
+  return lines.join("\n");
+}

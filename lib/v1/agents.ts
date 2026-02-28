@@ -16,6 +16,7 @@
 import { callAI } from "@/lib/services/ai-service";
 import { generateImage } from "@/lib/services/image-gen";
 import { postToTelegram, postToBluesky } from "@/lib/services/social-post";
+import { getHNLeads, formatLeadsForTelegram } from "@/lib/v1/hunter";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -174,18 +175,38 @@ export async function buzz(
   };
 }
 
-// ── AGENT 5: Hunter — finds client leads ─────────────────────────────────────
+// ── AGENT 5: Hunter — finds real leads from HN "Who is hiring?" ──────────────
 
-export async function hunter(): Promise<V1Result & { leads?: string[] }> {
+export async function hunter(): Promise<V1Result & { leads?: string[]; emailCount?: number }> {
   const t = Date.now();
   try {
-    const leadIdeas = await callAI([
-      { role: "system", content: "You are Hunter, business development agent at The Hive. Find specific real leads." },
-      { role: "user", content: `List 3 specific types of businesses that desperately need AI agent automation in 2026. For each, give: business type, their biggest pain point, and what we'd build for them. One line each.` },
-    ], 200, 0.8);
+    const realLeads = await getHNLeads();
 
-    const leads = leadIdeas.split("\n").filter(l => l.trim().length > 0).slice(0, 3);
-    return { agent: "Hunter", status: "ok", output: leads.join(" | "), leads, ms: Date.now() - t };
+    if (realLeads.length > 0) {
+      // Send real leads to Telegram
+      const msg = formatLeadsForTelegram(realLeads);
+      await postToTelegram(msg);
+
+      const leads = realLeads.map(l => `${l.company} <${l.email}>`);
+      return {
+        agent: "Hunter",
+        status: "ok",
+        output: `Found ${realLeads.length} real leads with emails from HN`,
+        leads,
+        emailCount: realLeads.length,
+        ms: Date.now() - t,
+      };
+    }
+
+    // HN thread empty or unavailable — log but don't fail
+    return {
+      agent: "Hunter",
+      status: "ok",
+      output: "HN thread scanned — no emails found this run (thread may not be fresh)",
+      leads: [],
+      emailCount: 0,
+      ms: Date.now() - t,
+    };
   } catch (e) {
     return { agent: "Hunter", status: "failed", error: String(e), ms: Date.now() - t };
   }

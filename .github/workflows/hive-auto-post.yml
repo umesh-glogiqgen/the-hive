@@ -1,42 +1,21 @@
-name: 🐝 The Hive — Auto Post
+name: 🐝 The Hive — V1 Auto Post
 
 on:
-  # PAUSED: uncomment schedule below to re-enable auto-posting
-  # schedule:
-  #   - cron: '0 */2 * * *'
-  #   - cron: '0 1,7,13,19 * * *'
+  schedule:
+    # V1 pipeline: every 6 hours (4x/day)
+    - cron: '0 7,13,19,1 * * *'
   workflow_dispatch:
-    # Manual trigger only — run from GitHub Actions tab when needed
 
 jobs:
-  content:
-    name: Content — Generate & Post
+  v1-pipeline:
+    name: V1 — Content + Leads + Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - name: Trigger content pipeline on live app
+      - name: Run V1 content pipeline
         run: |
           APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
           APP="${APP:-https://the-hive-iota.vercel.app}"
-          echo "Calling $APP/api/cron/content"
-          curl -sf --max-time 300 "$APP/api/cron/content" | head -c 500 || echo "content done"
-
-      - name: Trigger business pipeline on live app
-        run: |
-          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
-          APP="${APP:-https://the-hive-iota.vercel.app}"
-          curl -sf --max-time 180 "$APP/api/cron/business" | head -c 300 || echo "business done"
-
-  clients:
-    name: Find Clients — Reddit/HN/IndieHackers
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Find potential clients on Reddit/HN/IndieHackers
-        run: |
-          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
-          APP="${APP:-https://the-hive-iota.vercel.app}"
-          echo "Calling $APP/api/cron/find-clients"
-          curl -sf --max-time 300 "$APP/api/cron/find-clients" | head -c 500 || echo "find-clients done"
+          echo "Running V1 pipeline: $APP/api/v1/run"
+          curl -sf --max-time 300 "$APP/api/v1/run" | head -c 500 || echo "v1/run done"
