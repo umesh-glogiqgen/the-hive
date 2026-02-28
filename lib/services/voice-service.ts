@@ -26,7 +26,7 @@ export async function transcribeAudio(
   if (GROQ_KEY) {
     try {
       const formData = new FormData();
-      const blob = new Blob([audioBuffer], { type: mimeType });
+      const blob = new Blob([audioBuffer as unknown as BlobPart], { type: mimeType });
       formData.append("file", blob, "audio.webm");
       formData.append("model", "whisper-large-v3-turbo");
       formData.append("response_format", "json");

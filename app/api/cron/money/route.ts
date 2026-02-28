@@ -49,18 +49,10 @@ const AFFILIATE_PROGRAMS = [
 
 // ── Generate YouTube Short script ─────────────────────────────────────────────
 async function generateShortScript(niche: string): Promise<string> {
-  return callAI(`
-Write a viral YouTube Shorts script on this topic: "${niche}"
-
-FORMAT (EXACTLY follow this):
-HOOK (0-3 seconds): [1 sentence that stops the scroll]
-PROBLEM (3-10 seconds): [Pain point the viewer has]
-SOLUTION (10-40 seconds): [3-4 quick bullet steps, each 1 sentence]
-CTA (40-60 seconds): [Tell them to follow for more + comment their result]
-
-Style: Energetic, punchy, no fluff. Sound like a successful 25-year-old.
-Each line should be 1-2 short sentences. Total script = 60 seconds when spoken at fast pace.
-Include exact words to say — this will be fed into a text-to-speech system.`);
+  return callAI([
+    { role: "system", content: "You are a viral YouTube Shorts scriptwriter. Write punchy, energetic scripts." },
+    { role: "user", content: `Write a viral YouTube Shorts script on this topic: "${niche}"\n\nFORMAT (EXACTLY follow this):\nHOOK (0-3 seconds): [1 sentence that stops the scroll]\nPROBLEM (3-10 seconds): [Pain point the viewer has]\nSOLUTION (10-40 seconds): [3-4 quick bullet steps, each 1 sentence]\nCTA (40-60 seconds): [Tell them to follow for more + comment their result]\n\nStyle: Energetic, punchy, no fluff. Sound like a successful 25-year-old.\nEach line should be 1-2 short sentences. Total script = 60 seconds when spoken at fast pace.\nInclude exact words to say — this will be fed into a text-to-speech system.` },
+  ]);
 }
 
 // ── Generate affiliate blog post ──────────────────────────────────────────────
@@ -68,22 +60,10 @@ async function generateAffiliateBlogPost(
   program: typeof AFFILIATE_PROGRAMS[number]
 ): Promise<{ title: string; content: string }> {
   const title = `The Best ${program.niche.charAt(0).toUpperCase() + program.niche.slice(1)} Tool in 2026 (Honest Review)`;
-  const content = await callAI(`
-Write a detailed, honest review blog post about ${program.name} for ${program.niche}.
-Commission: ${program.commission}
-
-Structure:
-1. What is it? (2-3 sentences)
-2. Key features (5 bullet points)
-3. Pricing (realistic)
-4. Who it's for (be specific)
-5. Pros and Cons (3 each)
-6. Final verdict + CTA to try it
-
-Make it SEO-optimised. Include the keyword "${program.niche} tool" 3-4 times naturally.
-Target: entrepreneurs, solopreneurs, small business owners.
-Length: 600-800 words. Honest, not pushy. Mention real limitations.
-End with: "Start your free trial here →" (placeholder for affiliate link)`);
+  const content = await callAI([
+    { role: "system", content: "You are an SEO content writer specialising in honest affiliate reviews." },
+    { role: "user", content: `Write a detailed, honest review blog post about ${program.name} for ${program.niche}.\nCommission: ${program.commission}\n\nStructure:\n1. What is it? (2-3 sentences)\n2. Key features (5 bullet points)\n3. Pricing (realistic)\n4. Who it's for (be specific)\n5. Pros and Cons (3 each)\n6. Final verdict + CTA to try it\n\nMake it SEO-optimised. Include the keyword "${program.niche} tool" 3-4 times naturally.\nTarget: entrepreneurs, solopreneurs, small business owners.\nLength: 600-800 words. Honest, not pushy. Mention real limitations.\nEnd with: "Start your free trial here →" (placeholder for affiliate link)` },
+  ]);
 
   return { title, content };
 }
@@ -145,15 +125,17 @@ export async function GET() {
     const gistPost  = gistResult.status === "fulfilled"  ? gistResult.value  : null;
 
     // Save the affiliate post to Supabase so it shows in /content
-    await supabaseAdmin.from("posts").insert({
-      agent_id: "ledger",
-      title: blogTitle,
-      content: blogContent,
-      platform: "devto",
-      url: devtoPost?.postUrl ?? null,
-      status: "published",
-      metadata: { type: "affiliate", program: affiliateProgram.name, commission: affiliateProgram.commission },
-    }).then(() => {}).catch(() => {});
+    try {
+      await supabaseAdmin.from("posts").insert({
+        title: blogTitle,
+        slug: blogTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80) + "-" + Date.now().toString(36),
+        content: blogContent,
+        excerpt: blogContent.slice(0, 200),
+        image_url: null,
+        platform_urls: { devto: devtoPost?.postUrl ?? null, gist: gistPost?.postUrl ?? null },
+        published_at: new Date().toISOString(),
+      });
+    } catch { /* non-fatal */ }
 
     if (devtoPost?.success || gistPost?.success) {
       await sendAlert(
@@ -177,12 +159,14 @@ export async function GET() {
     });
 
     // ── Step 3: Log signal ────────────────────────────────────────────────
-    await supabaseAdmin.from("signals").insert({
-      agent_id: "ledger",
-      type: "money_pipeline",
-      message: `Money pipeline ran: 3 YouTube scripts + affiliate post for ${affiliateProgram.name}`,
-      metadata: { scripts: 3, affiliate: affiliateProgram.name, duration_ms: Date.now() - startedAt },
-    }).then(() => {}).catch(() => {});
+    try {
+      await supabaseAdmin.from("signals").insert({
+        agent_id: "ledger",
+        type: "money_pipeline",
+        message: `Money pipeline ran: 3 YouTube scripts + affiliate post for ${affiliateProgram.name}`,
+        metadata: { scripts: 3, affiliate: affiliateProgram.name, duration_ms: Date.now() - startedAt },
+      });
+    } catch { /* non-fatal */ }
 
     return NextResponse.json({
       success: true,
