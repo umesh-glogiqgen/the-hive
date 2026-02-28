@@ -109,16 +109,15 @@ export async function scout(topic: string): Promise<V1Result & { angle?: string 
 export async function quill(topic: string, angle: string): Promise<V1Result & { socialPost?: string; blogExcerpt?: string }> {
   const t = Date.now();
   try {
-    const [socialPost, blogExcerpt] = await Promise.all([
-      callAI([
-        { role: "system", content: "You are Buzz, viral social media expert at The Hive. Write punchy, specific, bold posts." },
-        { role: "user", content: `Write a viral 200-character social post about: "${topic}"\nAngle: ${angle}\nRules: Bold hook, specific number, 2 hashtags at end. No fluff.` },
-      ], 250, 0.9),
-      callAI([
-        { role: "system", content: "You are Quill, lead writer at The Hive. Write like Seth Godin: short sentences, big ideas." },
-        { role: "user", content: `Write a 3-paragraph blog excerpt about: "${topic}"\nAngle: ${angle}\nRules: Start with the hook, include The Hive's work as example, end with CTA to visit the-hive-iota.vercel.app` },
-      ], 400, 0.75),
-    ]);
+    // Sequential — avoid hitting api.airforce rate limit with two parallel requests
+    const socialPost = await callAI([
+      { role: "system", content: "You are Buzz, viral social media expert at The Hive. Write punchy, specific, bold posts." },
+      { role: "user", content: `Write a viral 200-character social post about: "${topic}"\nAngle: ${angle}\nRules: Bold hook, specific number, 2 hashtags at end. No fluff.` },
+    ], 250, 0.9);
+    const blogExcerpt = await callAI([
+      { role: "system", content: "You are Quill, lead writer at The Hive. Write like Seth Godin: short sentences, big ideas." },
+      { role: "user", content: `Write a 3-paragraph blog excerpt about: "${topic}"\nAngle: ${angle}\nRules: Start with the hook, include The Hive's work as example, end with CTA to visit the-hive-iota.vercel.app` },
+    ], 400, 0.75);
     return {
       agent: "Quill",
       status: "ok",
