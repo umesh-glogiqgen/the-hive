@@ -14,7 +14,8 @@
  *      OPENFANG_API_KEY=<your key>          (optional, set in openfang.toml)
  */
 
-const OPENFANG_URL = process.env.OPENFANG_URL || "http://localhost:50051";
+// OpenFang HTTP API is at :4200 (NOT :50051 which is gRPC internal)
+const OPENFANG_URL = process.env.OPENFANG_URL || "http://localhost:4200";
 const OPENFANG_KEY = process.env.OPENFANG_API_KEY || "";
 
 // ── OpenFang Agent → The Hive Agent mapping ──────────────────────────────────

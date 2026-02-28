@@ -21,6 +21,8 @@ import { broadcastToTeam } from "@/lib/services/a2a-service";
 import { getAgentSkillContext } from "@/lib/services/skill-service";
 import { applyToLinkedInJob } from "@/lib/services/linkedin-apply-service";
 import { lookupUsername, formatOsintReport } from "@/lib/services/osint-service";
+import { createClawDeckTask, completeClawDeckTask, updateClawDeckTask } from "@/lib/services/clawdeck-service";
+import { sendToOpenClaw, isOpenClawRunning } from "@/lib/services/openclaw-service";
 import type { AgentId } from "@/lib/agents/types";
 
 // Rotating color palettes — each task gets a unique look
@@ -100,6 +102,12 @@ export async function processOneTask(): Promise<{ taskId?: string; agentId?: str
 
   const agentDef = AGENT_MAP[agentId];
   const agentName = agentDef?.name ?? agentId;
+
+  // Track task in ClawDeck kanban (fire-and-forget — never blocks execution)
+  let clawDeckTaskId: number | null = null;
+  createClawDeckTask(agentId, task.title, task.description, "medium")
+    .then(t => { if (t) clawDeckTaskId = t.id; })
+    .catch(() => {});
 
   try {
     // 1. Assign + set working
@@ -455,6 +463,8 @@ If it's an FAQ, provide a complete answer. If it's an escalation, draft the resp
     await updateTaskStatus(task.id, "completed", { result: output, images, videos, posts, deployUrl });
     await updateAgentStatus(agentId, "idle", null);
     await incrementTasksCompleted(agentId);
+    // Mark ClawDeck card as done
+    if (clawDeckTaskId) completeClawDeckTask(clawDeckTaskId, output.slice(0, 120)).catch(() => {});
 
     // 6b. Private Telegram alerts for important events
     try {
@@ -543,6 +553,7 @@ If it's an FAQ, provide a complete answer. If it's an escalation, draft the resp
     });
     await updateAgentStatus(agentId, "idle", null);
     await createSignal(agentId, "error", `${agentName} failed: ${task.title}`);
+    if (clawDeckTaskId) updateClawDeckTask(clawDeckTaskId, "inbox", `Failed: ${String(err).slice(0, 80)}`).catch(() => {});
     return { taskId: task.id, agentId, status: "failed" };
   }
 }
