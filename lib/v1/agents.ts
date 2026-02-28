@@ -17,6 +17,7 @@ import { callAI } from "@/lib/services/ai-service";
 import { generateImage } from "@/lib/services/image-gen";
 import { postToTelegram, postToBluesky } from "@/lib/services/social-post";
 import { getHNLeads, formatLeadsForTelegram } from "@/lib/v1/hunter";
+import { sendEmail } from "@/lib/services/email-service";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -183,15 +184,41 @@ export async function hunter(): Promise<V1Result & { leads?: string[]; emailCoun
     const realLeads = await getHNLeads();
 
     if (realLeads.length > 0) {
-      // Send real leads to Telegram
+      // 1. Notify Kevin on Telegram
       const msg = formatLeadsForTelegram(realLeads);
       await postToTelegram(msg);
+
+      // 2. Email the first lead + CC Kevin so he sees it in his inbox
+      const lead = realLeads[0];
+      const KEVIN = process.env.FOUNDER_EMAIL || "klenin795@gmail.com";
+      const emailHtml = `
+        <p>Hi ${lead.company},</p>
+        <p>I came across your post on Hacker News and wanted to reach out.</p>
+        <p>We're The Hive — an AI-powered team that builds automated systems,
+        custom tools, and web apps. Based on your post, we might be a good fit.</p>
+        <p>Happy to have a quick call or share some examples of what we've built.</p>
+        <p>Best,<br/>Kevin<br/>The Hive</p>
+        <p style="color:#999;font-size:12px;">Source: ${lead.hnUrl}</p>
+      `;
+      const emailResult = await sendEmail(
+        lead.email,
+        `Quick note — The Hive`,
+        emailHtml
+      );
+      // CC Kevin so he sees the real sent email in his inbox
+      if (emailResult.success) {
+        await sendEmail(
+          KEVIN,
+          `[Hunter sent] Email to ${lead.company} <${lead.email}>`,
+          `<p><strong>Hunter just sent this email to a real lead:</strong></p>${emailHtml}`
+        );
+      }
 
       const leads = realLeads.map(l => `${l.company} <${l.email}>`);
       return {
         agent: "Hunter",
         status: "ok",
-        output: `Found ${realLeads.length} real leads with emails from HN`,
+        output: `Found ${realLeads.length} leads. Emailed ${lead.company} <${lead.email}>. CC sent to ${KEVIN}. Email sent: ${emailResult.success}`,
         leads,
         emailCount: realLeads.length,
         ms: Date.now() - t,
