@@ -1,16 +1,14 @@
 name: 🐝 The Hive — Auto Post
 
 on:
-  schedule:
-    # Content + Business: every 2 hours (Vercel Hobby = 1 cron/day, GH Actions fills the gap)
-    - cron: '0 */2 * * *'
-    # Outreach: every 6 hours (offset 1h so it doesn't clash with content)
-    - cron: '0 1,7,13,19 * * *'
+  # PAUSED: uncomment schedule below to re-enable auto-posting
+  # schedule:
+  #   - cron: '0 */2 * * *'
+  #   - cron: '0 1,7,13,19 * * *'
   workflow_dispatch:
-    # Manual trigger anytime — runs both jobs
+    # Manual trigger only — run from GitHub Actions tab when needed
 
 jobs:
-  # ── Content pipeline: runs every 2h ──────────────────────────────────────────
   content:
     name: Content — Generate & Post
     runs-on: ubuntu-latest
@@ -30,7 +28,6 @@ jobs:
           APP="${APP:-https://the-hive-iota.vercel.app}"
           curl -sf --max-time 180 "$APP/api/cron/business" | head -c 300 || echo "business done"
 
-  # ── Client Finder: Find clients who need websites built ──────────────────────
   clients:
     name: Find Clients — Reddit/HN/IndieHackers
     runs-on: ubuntu-latest
