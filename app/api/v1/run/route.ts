@@ -105,7 +105,7 @@ export async function GET() {
     agents: {
       total: log.length,
       succeeded: successCount,
-      results: log.map(r => ({ agent: r.agent, status: r.status, ms: r.ms, error: r.error })),
+      results: log.map(r => ({ agent: r.agent, status: r.status, ms: r.ms, error: r.error, output: r.output })),
     },
     leads: hunterResult.leads,
     claws: {

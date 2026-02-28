@@ -180,45 +180,48 @@ export async function buzz(
 
 export async function hunter(): Promise<V1Result & { leads?: string[]; emailCount?: number }> {
   const t = Date.now();
+  console.log("[Hunter] Starting...");
   try {
     const realLeads = await getHNLeads();
+    console.log(`[Hunter] Found ${realLeads.length} real leads`);
 
     if (realLeads.length > 0) {
       // 1. Notify Kevin on Telegram
       const msg = formatLeadsForTelegram(realLeads);
       await postToTelegram(msg);
 
-      // 2. Email the first lead + CC Kevin so he sees it in his inbox
-      const lead = realLeads[0];
+      // 2. Email the first real lead (Gmail SMTP — sends to ANY external address)
       const KEVIN = process.env.FOUNDER_EMAIL || "klenin795@gmail.com";
-      const emailHtml = `
-        <p>Hi ${lead.company},</p>
+      const lead = realLeads[0];
+      const outreachHtml = `
+        <p>Hi,</p>
         <p>I came across your post on Hacker News and wanted to reach out.</p>
-        <p>We're The Hive — an AI-powered team that builds automated systems,
-        custom tools, and web apps. Based on your post, we might be a good fit.</p>
-        <p>Happy to have a quick call or share some examples of what we've built.</p>
-        <p>Best,<br/>Kevin<br/>The Hive</p>
-        <p style="color:#999;font-size:12px;">Source: ${lead.hnUrl}</p>
+        <p>We're <b>The Hive</b> — an AI-powered team that builds custom automation,
+        web apps, and AI tools. Based on your post, we think we can help.</p>
+        <p>Would you be open to a quick chat this week?</p>
+        <p>Best,<br/>Kevin<br/>The Hive<br/>${KEVIN}</p>
       `;
-      const emailResult = await sendEmail(
-        lead.email,
-        `Quick note — The Hive`,
-        emailHtml
+      const clientEmail = await sendEmail(lead.email, "Quick note from The Hive", outreachHtml);
+
+      // 3. Send summary to Kevin so he sees what was sent
+      const leadsHtml = realLeads.slice(0, 5).map(l =>
+        `<li><b>${l.company}</b> — ${l.email}<br/><small>${l.snippet.slice(0, 100)}...</small></li>`
+      ).join("");
+      console.log(`[Hunter] Client email result:`, clientEmail);
+      await sendEmail(
+        KEVIN,
+        `[Hunter] Emailed ${lead.company} + ${realLeads.length} leads found`,
+        `<h2>Hunter sent outreach to: ${lead.company} &lt;${lead.email}&gt;</h2>
+         <p>Status: ${clientEmail.success ? "✅ Delivered" : "❌ " + clientEmail.error}</p>
+         <h3>All leads this run:</h3><ul>${leadsHtml}</ul>`
       );
-      // CC Kevin so he sees the real sent email in his inbox
-      if (emailResult.success) {
-        await sendEmail(
-          KEVIN,
-          `[Hunter sent] Email to ${lead.company} <${lead.email}>`,
-          `<p><strong>Hunter just sent this email to a real lead:</strong></p>${emailHtml}`
-        );
-      }
+      console.log(`[Hunter] Summary email to Kevin done`);
 
       const leads = realLeads.map(l => `${l.company} <${l.email}>`);
       return {
         agent: "Hunter",
         status: "ok",
-        output: `Found ${realLeads.length} leads. Emailed ${lead.company} <${lead.email}>. CC sent to ${KEVIN}. Email sent: ${emailResult.success}`,
+        output: `Found ${realLeads.length} leads. Emailed ${lead.company} <${lead.email}>: ${clientEmail.success ? "✅ sent" : "❌ " + clientEmail.error}`,
         leads,
         emailCount: realLeads.length,
         ms: Date.now() - t,

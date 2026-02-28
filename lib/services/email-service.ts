@@ -86,23 +86,51 @@ async function sendViaSMTP2Go(to: string, subject: string, html: string): Promis
   }
 }
 
+// ── Send via Gmail SMTP (nodemailer) — sends to ANY external client ───────────
+async function sendViaGmail(to: string, subject: string, html: string): Promise<EmailResult> {
+  const user = process.env.GMAIL_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) return { success: false, error: "GMAIL_USER or GMAIL_APP_PASSWORD not set" };
+
+  try {
+    const nodemailer = await import("nodemailer");
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
+      auth: { user, pass },
+    });
+    const info = await transporter.sendMail({
+      from: `"Kevin @ The Hive" <${user}>`,
+      to,
+      subject,
+      html,
+    });
+    return { success: true, messageId: info.messageId };
+  } catch (e) {
+    return { success: false, error: String(e) };
+  }
+}
+
 // ── Send with automatic fallback ─────────────────────────────────────────────
 export async function sendEmail(to: string, subject: string, html: string): Promise<EmailResult> {
-  // Try Resend first
+  // Try Gmail first (sends to ANY recipient, no domain verification needed)
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
+    const result = await sendViaGmail(to, subject, html);
+    if (result.success) return result;
+    console.warn("[Email] Gmail failed:", result.error);
+  }
+
+  // Fallback: Resend (only works for verified domains or owner email)
   if (process.env.RESEND_API_KEY) {
     const result = await sendViaResend(to, subject, html);
     if (result.success) return result;
-    console.warn("[Email] Resend failed, trying SMTP2Go:", result.error);
-  }
-
-  // Fallback to SMTP2Go
-  if (process.env.SMTP2GO_API_KEY) {
-    return sendViaSMTP2Go(to, subject, html);
+    console.warn("[Email] Resend failed:", result.error);
   }
 
   return {
     success: false,
-    error: "No email provider configured. Add RESEND_API_KEY to .env.local (free at resend.com)",
+    error: "No email provider worked. Check GMAIL_USER + GMAIL_APP_PASSWORD in .env.local",
   };
 }
 

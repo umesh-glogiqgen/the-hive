@@ -214,7 +214,17 @@ export async function callAI(
     });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
+    const raw = await res.text();
+    // If Pollinations returns JSON (reasoning model), extract content or reject
+    if (raw.trimStart().startsWith("{")) {
+      try {
+        const parsed = JSON.parse(raw);
+        const content = parsed?.choices?.[0]?.message?.content ?? parsed?.content;
+        if (content && content.length > 10) return content;
+      } catch { /* ignore */ }
+      throw new Error("Pollinations returned unusable JSON response");
+    }
+    return raw;
   });
   if (r2) return r2;
 
