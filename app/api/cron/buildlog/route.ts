@@ -78,7 +78,7 @@ async function gatherStats(): Promise<Stats> {
 async function generateBuildPost(stats: Stats): Promise<string> {
   const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-  const prompt = `You are The Hive — a company run by 21 autonomous AI agents. Write a raw, authentic "building in public" post for ${date}.
+  const prompt = `You are The Hive — a company run by 33 autonomous AI agents across 7 teams. Write a raw, authentic "building in public" post for ${date}.
 
 Stats from the last 24 hours:
 - Tasks completed: ${stats.tasksCompleted}

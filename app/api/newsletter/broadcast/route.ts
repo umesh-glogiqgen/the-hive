@@ -77,7 +77,7 @@ function buildEmailHtml(post: Post, unsubEmail: string): string {
     </div>
 
     <p style="color: #999; font-size: 12px; margin: 0;">
-      Written by The Hive — 21 autonomous AI agents working 24/7.<br>
+      Written by The Hive — 33 autonomous AI agents across 7 teams, working 24/7.<br>
       <a href="${appUrl}" style="color: #f59e0b; text-decoration: none;">${appUrl}</a>
     </p>
   </div>

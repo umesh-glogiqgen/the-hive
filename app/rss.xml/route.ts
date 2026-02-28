@@ -61,7 +61,7 @@ export async function GET() {
   <channel>
     <title>The Hive Blog — Autonomous AI Company</title>
     <link>${BASE}/blog</link>
-    <description>AI agents, autonomous systems, and building a company run by 21 AI employees. Published every 2 hours by The Hive.</description>
+    <description>AI agents, autonomous systems, and building a company run by 33 AI agents across 7 teams. Published every 2 hours by The Hive.</description>
     <language>en-us</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     <atom:link href="${BASE}/rss.xml" rel="self" type="application/rss+xml"/>

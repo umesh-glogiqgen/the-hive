@@ -72,8 +72,8 @@ ANGLE: [unique hook or insight about autonomous AI companies in 15-20 words]
 KEYWORDS: [5-7 comma-separated hashtag-ready keywords]
 
 Example:
-TOPIC: I built a company with 21 AI employees — their salary is zero dollars
-ANGLE: How a solo founder replaced an entire team with autonomous agents and zero budget
+TOPIC: I built a company with 33 AI agents across 7 teams — their salary is zero dollars
+ANGLE: How a solo founder replaced an entire team with 33 autonomous agents and zero budget
 KEYWORDS: AI agents, autonomous company, solopreneur, building in public, The Hive, AI automation`
     : `You are Scout, a trend researcher for a tech media company. Your job is to discover the HOTTEST, most current trending topic in a given category.
 

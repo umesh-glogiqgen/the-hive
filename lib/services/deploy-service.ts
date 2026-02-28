@@ -58,8 +58,8 @@ export async function deployProject(
   } else if (process.env.NETLIFY_TOKEN) {
     deployment = await deployToNetlify(slug, htmlContent, taskId, agentId);
   } else {
-    // No deployment credentials — save to Supabase storage for manual deploy
-    deployment = await saveForManualDeploy(slug, htmlContent, taskId, agentId);
+    // No deploy tokens — use GitHub Gist (anonymous, zero credentials, renders via htmlpreview.github.io)
+    deployment = await deployToGist(slug, htmlContent, taskId, agentId);
   }
 
   // Store in database with problem documentation
@@ -414,6 +414,57 @@ function crc32(buf: Buffer): number {
     }
   }
   return (crc ^ 0xffffffff) >>> 0;
+}
+
+// Deploy to GitHub Gist (anonymous, zero credentials, free forever)
+// Renders via htmlpreview.github.io — works without any token
+async function deployToGist(
+  slug: string,
+  htmlContent: string,
+  taskId: string,
+  agentId: string
+): Promise<Deployment> {
+  try {
+    await createSignal(agentId as "xalt", "started", `Deploying ${slug} to GitHub Gist...`);
+
+    // Use GITHUB_TOKEN if available for higher rate limits (60/h anon → 5000/h auth)
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (process.env.GITHUB_TOKEN) headers["Authorization"] = `token ${process.env.GITHUB_TOKEN}`;
+
+    const res = await fetch("https://api.github.com/gists", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        description: `The Hive — ${slug}`,
+        public: true,
+        files: { "index.html": { content: htmlContent } },
+      }),
+    });
+
+    if (!res.ok) throw new Error(`Gist create failed: ${await res.text()}`);
+
+    const data = await res.json();
+    const gistId = data.id as string;
+    // htmlpreview.github.io renders raw Gist HTML files in-browser
+    const url = `https://htmlpreview.github.io/?https://gist.githubusercontent.com/${data.owner?.login || "anonymous"}/${gistId}/raw/index.html`;
+
+    await createSignal(agentId as "xalt", "completed", `Deployed to Gist: ${url}`);
+
+    return {
+      id: gistId,
+      projectName: slug,
+      platform: "gist",
+      url,
+      status: "live",
+      taskId,
+      agentId,
+      metadata: { gistId, gistUrl: data.html_url },
+      createdAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    await createSignal(agentId as "xalt", "error", `Gist deploy failed: ${err instanceof Error ? err.message : "Unknown"}`);
+    return saveForManualDeploy(slug, htmlContent, taskId, agentId);
+  }
 }
 
 // Fallback: save to database for manual deployment
