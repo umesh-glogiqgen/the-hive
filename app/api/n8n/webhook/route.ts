@@ -184,17 +184,49 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true });
   }
 
+  // ── V1 Pipeline events (new clean 7-agent pipeline) ─────────────────────
+  if (event === "v1_run") {
+    // Trigger full V1 pipeline: Scout→Quill→Pixel→Buzz→Hunter→Minion→Ledger
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const res = await fetch(`${APP_URL}/api/v1/run`, { signal: AbortSignal.timeout(290_000) });
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json({ success: true, triggered: "v1_pipeline", ...data });
+  }
+
+  if (event === "v1_content") {
+    // Just content: Scout+Quill+Pixel+Buzz (no Hunter/Minion)
+    const { topic } = body;
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const url = topic ? `${APP_URL}/api/v1/run?topic=${encodeURIComponent(topic)}` : `${APP_URL}/api/v1/run`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(290_000) });
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json({ success: true, triggered: "v1_content", ...data });
+  }
+
+  if (event === "v1_status") {
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const res = await fetch(`${APP_URL}/api/v1/status`, { signal: AbortSignal.timeout(10_000) });
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json({ success: true, ...data });
+  }
+
+  if (event === "v1_hunt") {
+    // Just run Hunter agent — find client leads
+    const { callAI } = await import("@/lib/services/ai-service");
+    const leads = await callAI([
+      { role: "system", content: "You are Hunter, business development agent at The Hive." },
+      { role: "user", content: "List 5 specific businesses that need AI agent automation right now. For each: company type, pain point, what we build, estimated budget. Be specific." },
+    ], 400, 0.8).catch(() => "No leads generated");
+    return NextResponse.json({ success: true, triggered: "v1_hunt", leads });
+  }
+
   return NextResponse.json(
     {
       error: "Unknown event",
       supported: [
-        "prospect_hunt",
-        "send_followup",
-        "prospect_found",
-        "outreach_start",
-        "reply_received",
-        "daily_pipeline",
-        "mark_won",
+        "prospect_hunt", "send_followup", "prospect_found", "outreach_start",
+        "reply_received", "daily_pipeline", "mark_won",
+        "v1_run", "v1_content", "v1_status", "v1_hunt",
       ],
     },
     { status: 400 }
