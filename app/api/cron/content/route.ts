@@ -72,16 +72,22 @@ export async function GET() {
   const log: string[] = [`[CRON:content] Topic: "${topic}"`];
 
   try {
-    // ── 1. Generate 3 viral variants and pick the BEST (AutoViralAI strategy) ──
-    log.push("Generating 3 viral variants + scoring...");
-    const variants = await generateViralVariants(topic, 3);
-    const bestVariant = variants[0]; // Sorted by score, best first
-    const socialPost = bestVariant.content;
-
-    log.push(
-      `Best variant: score ${bestVariant.score.score}/100 (${bestVariant.score.prediction}), ` +
-      `estimated reach: ${bestVariant.score.estimatedReach}`
-    );
+    // ── 1. Generate social post (with viral scoring if available) ──────────
+    log.push("Generating social post...");
+    let socialPost: string;
+    try {
+      const variants = await generateViralVariants(topic, 3);
+      const bestVariant = variants[0];
+      socialPost = bestVariant.content;
+      log.push(`Viral score: ${bestVariant.score.score}/100 (${bestVariant.score.prediction})`);
+    } catch (vsErr) {
+      // Fallback: simple direct generation if viral scoring fails
+      log.push(`Viral scoring failed (${vsErr instanceof Error ? vsErr.message : "unknown"}), using direct generation`);
+      socialPost = await callAI([
+        { role: "system", content: "You are Buzz, social media expert at The Hive. Write viral, punchy posts." },
+        { role: "user", content: `Write a compelling 200-character social media post about: "${topic}". Include 2 hashtags. Be bold and specific.` },
+      ], 300, 0.9);
+    }
 
     // ── 2. Full blog article (700-900 words, Markdown) ──────────────────
     log.push("Generating blog article...");

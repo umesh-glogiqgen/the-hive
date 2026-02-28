@@ -220,13 +220,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, triggered: "v1_hunt", leads });
   }
 
+  if (event === "v1_build") {
+    // Dev team: Spark→Flux→Minion→Lint→Xalt — builds a real app + sends code to Telegram
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const res = await fetch(`${APP_URL}/api/v1/build`, { signal: AbortSignal.timeout(290_000) });
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json({ success: true, triggered: "v1_build", ...data });
+  }
+
+  if (event === "v1_money") {
+    // MoneyPrinterV2: generate YouTube Shorts scripts → send all 3 to Telegram
+    const { runMoneyPrinterPipeline } = await import("@/lib/v1/money-printer");
+    const result = await runMoneyPrinterPipeline();
+    return NextResponse.json({
+      success: true, triggered: "v1_money",
+      scripts: result.scripts.length, telegramSent: result.telegramSent,
+      niches: result.scripts.map(s => s.niche),
+    });
+  }
+
   return NextResponse.json(
     {
       error: "Unknown event",
       supported: [
         "prospect_hunt", "send_followup", "prospect_found", "outreach_start",
         "reply_received", "daily_pipeline", "mark_won",
-        "v1_run", "v1_content", "v1_status", "v1_hunt",
+        "v1_run", "v1_content", "v1_status", "v1_hunt", "v1_build", "v1_money",
       ],
     },
     { status: 400 }
