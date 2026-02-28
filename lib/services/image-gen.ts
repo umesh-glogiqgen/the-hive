@@ -49,8 +49,75 @@ async function generateLocal(prompt: string, width: number, height: number): Pro
 // Provider rotation index (rotates between cloud APIs)
 let providerIndex = 0;
 
-// Provider list with working free APIs
+// ── Provider list — ordered by reliability (most stable first) ────────────────
 const PROVIDERS = [
+  // 1. api.airforce — free, no key, multiple models
+  {
+    name: "api.airforce (flux-2-dev)",
+    generate: async (prompt: string, width: number, height: number) => {
+      const res = await fetch("https://api.airforce/v1/images/generations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "flux-2-dev", prompt, size: `${width}x${height}` }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const url = data?.data?.[0]?.url;
+      if (!url) throw new Error("No URL returned");
+      return url;
+    },
+  },
+  {
+    name: "api.airforce (imagen-4)",
+    generate: async (prompt: string, width: number, height: number) => {
+      const res = await fetch("https://api.airforce/v1/images/generations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "imagen-4", prompt, size: `${width}x${height}` }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const url = data?.data?.[0]?.url;
+      if (!url) throw new Error("No URL returned");
+      return url;
+    },
+  },
+  {
+    name: "api.airforce (z-image)",
+    generate: async (prompt: string, width: number, height: number) => {
+      const res = await fetch("https://api.airforce/v1/images/generations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "z-image", prompt, size: `${width}x${height}` }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const url = data?.data?.[0]?.url;
+      if (!url) throw new Error("No URL returned");
+      return url;
+    },
+  },
+  // 2. Nexra — free image API, no key
+  {
+    name: "nexra",
+    generate: async (prompt: string) => {
+      const res = await fetch("https://nexra.aryahcr.cc/api/image/v2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, model: "midjourney", response: "url" }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const url = data?.url || data?.images?.[0];
+      if (!url) throw new Error("No URL returned");
+      return url;
+    },
+  },
+  // 3. Pollinations — download & upload to Supabase, or return lazy URL
   {
     name: "Pollinations.ai",
     generate: async (prompt: string, width: number, height: number) => {
@@ -58,8 +125,6 @@ const PROVIDERS = [
       const seed = Math.floor(Math.random() * 999999);
       const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
 
-      // Download ONCE and upload to Supabase — prevents 10+ platforms from
-      // hammering Pollinations simultaneously, which causes rate-limit failures.
       try {
         const res = await fetch(lazyUrl, { signal: AbortSignal.timeout(30_000) });
         if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
@@ -72,60 +137,10 @@ const PROVIDERS = [
         const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
         return urlData.publicUrl;
       } catch {
-        // Supabase upload failed — return lazy URL as last resort
+        // If download/upload fails, return the lazy URL directly
+        // Social platforms (Telegram, Twitter) can fetch it themselves
         return lazyUrl;
       }
-    },
-  },
-  {
-    name: "api.airforce (flux-2-dev)",
-    generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "flux-2-dev",
-          prompt,
-          size: `${width}x${height}`
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.data?.[0]?.url;
-    },
-  },
-  {
-    name: "api.airforce (imagen-4)",
-    generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "imagen-4",
-          prompt,
-          size: `${width}x${height}`
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.data?.[0]?.url;
-    },
-  },
-  {
-    name: "api.airforce (z-image)",
-    generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "z-image",
-          prompt,
-          size: `${width}x${height}`
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.data?.[0]?.url;
     },
   },
 ];

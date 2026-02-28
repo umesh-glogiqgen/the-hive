@@ -309,16 +309,16 @@ create index if not exists posts_slug_idx on posts(slug);
 alter table posts enable row level security;
 
 -- Anyone can read published blog posts (public SEO pages)
-create policy if not exists "Public read posts"
+create policy "Public read posts"
   on posts for select
   using (true);
 
 -- Only service role can insert/update posts (written by auto-post.mjs)
-create policy if not exists "Service insert posts"
+create policy "Service insert posts"
   on posts for insert
   with check (true);
 
-create policy if not exists "Service update posts"
+create policy "Service update posts"
   on posts for update
   using (true);
 
@@ -337,11 +337,11 @@ create index if not exists newsletter_subscribers_created_at_idx on newsletter_s
 alter table newsletter_subscribers enable row level security;
 
 -- No public read — subscriber emails are private
-create policy if not exists "Service read newsletter"
+create policy "Service read newsletter"
   on newsletter_subscribers for select
   using (false);  -- only service role can read
 
-create policy if not exists "Anyone subscribe"
+create policy "Anyone subscribe"
   on newsletter_subscribers for insert
   with check (true);  -- anyone can subscribe (server validates email format)
 
@@ -364,19 +364,19 @@ values (
 ) on conflict (id) do nothing;
 
 -- Allow public read access to both buckets
-create policy if not exists "Public read images"
+create policy "Public read images"
   on storage.objects for select
   using (bucket_id = 'images');
 
-create policy if not exists "Public read videos"
+create policy "Public read videos"
   on storage.objects for select
   using (bucket_id = 'videos');
 
 -- Allow service role to upload (server-side only)
-create policy if not exists "Service role upload images"
+create policy "Service role upload images"
   on storage.objects for insert
   with check (bucket_id = 'images');
 
-create policy if not exists "Service role upload videos"
+create policy "Service role upload videos"
   on storage.objects for insert
   with check (bucket_id = 'videos');
