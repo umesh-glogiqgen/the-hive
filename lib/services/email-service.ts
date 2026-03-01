@@ -8,6 +8,8 @@
  * This service sends them as real emails.
  */
 
+import nodemailer from "nodemailer";
+
 export interface EmailResult {
   success: boolean;
   messageId?: string;
@@ -93,7 +95,6 @@ async function sendViaGmail(to: string, subject: string, html: string): Promise<
   if (!user || !pass) return { success: false, error: "GMAIL_USER or GMAIL_APP_PASSWORD not set" };
 
   try {
-    const nodemailer = await import("nodemailer");
     const transporter = nodemailer.createTransport({
       host: "smtp.gmail.com",
       port: 587,
