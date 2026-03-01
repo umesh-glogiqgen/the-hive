@@ -173,7 +173,13 @@ export async function callAI(
     // Ollama not running — fall through to cloud providers silently
   }
 
-  // 1. API.Airforce (UNLIMITED, NO API KEY, NEVER RATE LIMITED)
+  // 1. Gemini 2.0 Flash FIRST — most reliable free tier (2M tokens/day × 3 keys = 6M/day)
+  if (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3) {
+    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
+    if (r) return r;
+  }
+
+  // 2. API.Airforce (UNLIMITED, NO API KEY, NEVER RATE LIMITED)
   const r1 = await tryProvider("airforce", async () => {
     const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
     const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
@@ -227,12 +233,6 @@ export async function callAI(
     return raw;
   });
   if (r2) return r2;
-
-  // 3. Gemini 2.0 Flash — 3 keys = 3x daily quota (2M tokens each = 6M/day)
-  if (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3) {
-    const r = await tryProvider("gemini", () => callGemini(messages, maxTokens, temperature));
-    if (r) return r;
-  }
 
   // 4. Groq — 3 keys = 3x rate limit capacity
   for (let i = 0; i < GROQ_CLIENTS.length; i++) {
