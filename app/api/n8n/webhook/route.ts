@@ -279,6 +279,70 @@ export async function POST(req: Request) {
     }
   }
 
+  // ── NEXUS: Voice command → route to best Hive event ─────────────────────
+  if (event === "voice_command") {
+    const { command } = body;
+    if (!command) return NextResponse.json({ error: "command required" }, { status: 400 });
+
+    // Natural language → Hive event mapping
+    const eventMap: [string, string][] = [
+      ["find client", "v1_hunt"],   ["hunt", "v1_hunt"],    ["outreach", "v1_hunt"],
+      ["post content", "v1_content"], ["write", "v1_content"], ["publish", "v1_content"],
+      ["build", "v1_build"],         ["code", "v1_build"],    ["develop", "v1_build"],
+      ["run pipeline", "v1_run"],    ["full pipeline", "v1_run"],
+      ["money printer", "v1_money"], ["youtube", "v1_money"], ["short", "v1_money"],
+      ["daily", "daily_pipeline"],   ["pipeline", "v1_run"],
+      ["status", "v1_status"],       ["how are", "v1_status"],
+    ];
+
+    const cmd = command.toLowerCase();
+    const matched = eventMap.find(([keyword]) => cmd.includes(keyword));
+    const targetEvent = matched ? matched[1] : "v1_status";
+
+    // Recursively trigger the matched event
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const res = await fetch(`${APP_URL}/api/n8n/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: targetEvent }),
+      signal: AbortSignal.timeout(60_000),
+    }).catch(() => null);
+
+    const data = res ? await res.json().catch(() => ({})) : {};
+    return NextResponse.json({ success: true, triggered: targetEvent, from_command: command, ...data });
+  }
+
+  // ── NEXUS: Analyze a screenshot (Gemini Vision) ──────────────────────────
+  if (event === "screen_analyze") {
+    const { imageBase64, question = "What is on the screen?" } = body;
+    if (!imageBase64) return NextResponse.json({ error: "imageBase64 required" }, { status: 400 });
+
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!geminiKey) return NextResponse.json({ error: "GEMINI_API_KEY not set" }, { status: 500 });
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: `${question}\n\nAnalyze this screenshot and answer concisely.` },
+              { inline_data: { mime_type: "image/jpeg", data: imageBase64 } },
+            ],
+          }],
+          generationConfig: { maxOutputTokens: 300, temperature: 0.3 },
+        }),
+        signal: AbortSignal.timeout(20_000),
+      }
+    );
+
+    const data = await res.json().catch(() => ({}));
+    const analysis = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "Could not analyze screenshot";
+    return NextResponse.json({ success: true, triggered: "screen_analyze", analysis });
+  }
+
   // ── Ollama local AI (free, unlimited, offline) ────────────────────────────
   if (event === "ollama_ask") {
     const { prompt, model = "llama3.2" } = body;
@@ -309,6 +373,7 @@ export async function POST(req: Request) {
         "reply_received", "daily_pipeline", "mark_won",
         "v1_run", "v1_content", "v1_status", "v1_hunt", "v1_build", "v1_money",
         "claw_route", "claw_status", "ollama_ask",
+        "voice_command", "screen_analyze",
       ],
     },
     { status: 400 }
