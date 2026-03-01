@@ -210,10 +210,10 @@ export async function hunter(): Promise<V1Result & { leads?: string[]; emailCoun
       const lead = realLeads[0];
       const outreachHtml = `
         <p>Hi,</p>
-        <p>I came across your post on Hacker News and wanted to reach out.</p>
-        <p>We're <b>The Hive</b> — an AI-powered team that builds custom automation,
-        web apps, and AI tools. Based on your post, we think we can help.</p>
-        <p>Would you be open to a quick chat this week?</p>
+        <p>I saw your post on Hacker News looking for freelance help.</p>
+        <p>We're <b>The Hive</b> — a small AI-powered dev team. We build websites,
+        web apps, and automation tools fast and affordably.</p>
+        <p>We'd love to help with your project. Can we jump on a quick call this week?</p>
         <p>Best,<br/>Kevin<br/>The Hive<br/>${KEVIN}</p>
       `;
       const clientEmail = await sendEmail(lead.email, "Quick note from The Hive", outreachHtml);

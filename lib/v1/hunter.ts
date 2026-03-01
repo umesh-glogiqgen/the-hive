@@ -52,17 +52,19 @@ export async function getHNLeads(): Promise<RealLead[]> {
 
   try {
     // 1. Find latest "Ask HN: Who is hiring?" thread
+    // Search HN for "Seeking freelancer" monthly thread
     const searchRes = await fetch(
-      "https://hn.algolia.com/api/v1/search?query=Ask+HN+Who+is+hiring&tags=story,author_whoishiring&hitsPerPage=1",
+      "https://hn.algolia.com/api/v1/search?query=Ask+HN+Freelancer+Seeking+freelancer&tags=story&hitsPerPage=3",
       { signal: AbortSignal.timeout(8000) }
     );
     if (!searchRes.ok) return leads;
 
     const searchData = await searchRes.json();
+    // Pick the most recent thread
     const threadId = searchData?.hits?.[0]?.objectID;
     if (!threadId) return leads;
 
-    // 2. Get the thread to get comment IDs
+    // 2. Get the thread comments
     const threadRes = await fetch(
       `https://hacker-news.firebaseio.com/v0/item/${threadId}.json`,
       { signal: AbortSignal.timeout(8000) }
@@ -70,6 +72,7 @@ export async function getHNLeads(): Promise<RealLead[]> {
     if (!threadRes.ok) return leads;
 
     const thread = await threadRes.json();
+    // Seeking freelancer section = companies looking to hire freelancers
     const commentIds: number[] = (thread.kids || []).slice(0, 80);
 
     // 3. Fetch comments in batches — look for ones with emails
