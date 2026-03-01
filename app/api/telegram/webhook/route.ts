@@ -114,7 +114,7 @@ async function handleAgents(): Promise<string> {
     return `*${team.toUpperCase()}*\n${rows}`;
   });
 
-  return `*⬡ All Agents (21)*\n\n${lines.join("\n\n")}`;
+  return `*⬡ All Agents (33)*\n\n${lines.join("\n\n")}`;
 }
 
 // ── /signals command ─────────────────────────────────────────────────────────
@@ -179,6 +179,44 @@ async function handleHire(): Promise<string> {
   });
 
   return `*⬡ Recent Hire Inquiries*\n\n${lines.join("\n\n")}\n\n[See Hire Page](${APP_URL}/hire)`;
+}
+
+// ── /hunt command — trigger V1 Hunter right now ──────────────────────────────
+async function handleHunt(chatId: number): Promise<string> {
+  // Fire and forget — Hunter takes ~30s, send ack first
+  fetch(`${APP_URL}/api/v1/run`, { method: "POST" })
+    .then(async r => {
+      if (!r.ok) {
+        await sendMessage(chatId, `⚠️ Hunter finished with HTTP ${r.status}`);
+        return;
+      }
+      const data = await r.json();
+      const hunterResult = data?.results?.find((r: { agent: string }) => r.agent === "Hunter");
+      const output = hunterResult?.output || "No Hunter output";
+      await sendMessage(chatId, `🎯 *Hunter done*\n\n${output}`);
+    })
+    .catch(e => sendMessage(chatId, `❌ Hunter error: ${String(e).slice(0, 100)}`));
+
+  return "🔄 *Hunter started* — finding leads from HN + Reddit...\n\nResults coming in ~30s.";
+}
+
+// ── /run command — trigger full V1 pipeline ───────────────────────────────────
+async function handleRun(chatId: number): Promise<string> {
+  fetch(`${APP_URL}/api/v1/run`, { method: "POST" })
+    .then(async r => {
+      if (!r.ok) {
+        await sendMessage(chatId, `⚠️ V1 pipeline finished with HTTP ${r.status}`);
+        return;
+      }
+      const data = await r.json();
+      const ok = data?.results?.filter((r: { status: string }) => r.status === "ok").length || 0;
+      const total = data?.results?.length || 0;
+      const ms = data?.totalMs ? `${(data.totalMs / 1000).toFixed(1)}s` : "";
+      await sendMessage(chatId, `✅ *V1 pipeline done* — ${ok}/${total} agents succeeded ${ms}`);
+    })
+    .catch(e => sendMessage(chatId, `❌ Pipeline error: ${String(e).slice(0, 100)}`));
+
+  return "🔄 *V1 pipeline started* — Scout→Quill→Pixel→Buzz→Hunter→Minion→Ledger\n\nResults in ~60s.";
 }
 
 // ── /post <topic> command ────────────────────────────────────────────────────
@@ -273,6 +311,14 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
       reply = await triggerPipeline("ops");
       break;
 
+    case "/hunt":
+      reply = await handleHunt(chatId);
+      break;
+
+    case "/run":
+      reply = await handleRun(chatId);
+      break;
+
     case "/post":
       reply = await handleCustomPost(args);
       break;
@@ -280,6 +326,10 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
     case "/help":
     case "/start":
       reply = `*⬡ The Hive — Command Center*
+
+*Quick Actions:*
+/hunt — Find leads NOW (HN + Reddit emails)
+/run — Run full V1 pipeline NOW
 
 *Pipeline Commands:*
 /content — Content pipeline (write + post)
