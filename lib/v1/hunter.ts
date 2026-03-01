@@ -126,6 +126,51 @@ export async function getHNLeads(): Promise<RealLead[]> {
   return leads;
 }
 
+/** Get freelance leads from Reddit r/forhire via RSS (no API key needed) */
+export async function getRedditLeads(): Promise<RealLead[]> {
+  const leads: RealLead[] = [];
+  try {
+    // Reddit RSS — posts in r/forhire tagged [HIRING]
+    const res = await fetch(
+      "https://www.reddit.com/r/forhire/search.json?q=hiring+developer+email&sort=new&limit=25&restrict_sr=1",
+      {
+        headers: { "User-Agent": "TheHive/1.0 (lead finder)" },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return leads;
+
+    const data = await res.json();
+    const posts = data?.data?.children || [];
+
+    for (const post of posts) {
+      const p = post?.data;
+      if (!p?.selftext) continue;
+
+      // Only [HIRING] posts
+      if (!p.title?.toLowerCase().includes("hiring")) continue;
+
+      const text = p.selftext + " " + p.title;
+      const emails = extractEmails(text);
+      const skipPrefixes = ["jobs@", "hr@", "careers@", "noreply@", "no-reply@"];
+      const personalEmail = emails.find(e => !skipPrefixes.some(s => e.toLowerCase().startsWith(s)));
+      if (!personalEmail) continue;
+
+      leads.push({
+        company: p.author || "Reddit user",
+        email: personalEmail,
+        snippet: p.title + " — " + p.selftext.slice(0, 150),
+        hnUrl: `https://reddit.com${p.permalink}`,
+      });
+
+      if (leads.length >= 5) break;
+    }
+  } catch {
+    // Reddit unavailable
+  }
+  return leads;
+}
+
 /** Format leads for Telegram notification */
 export function formatLeadsForTelegram(leads: RealLead[]): string {
   if (leads.length === 0) {

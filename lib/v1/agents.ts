@@ -16,7 +16,7 @@
 import { callAI } from "@/lib/services/ai-service";
 import { generateImage } from "@/lib/services/image-gen";
 import { postToTelegram, postToBluesky } from "@/lib/services/social-post";
-import { getHNLeads, formatLeadsForTelegram } from "@/lib/v1/hunter";
+import { getHNLeads, getRedditLeads, formatLeadsForTelegram } from "@/lib/v1/hunter";
 import { sendEmail } from "@/lib/services/email-service";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -197,8 +197,10 @@ export async function hunter(): Promise<V1Result & { leads?: string[]; emailCoun
   const t = Date.now();
   console.log("[Hunter] Starting...");
   try {
-    const realLeads = await getHNLeads();
-    console.log(`[Hunter] Found ${realLeads.length} real leads`);
+    // Fetch from both sources in parallel
+    const [hnLeads, redditLeads] = await Promise.all([getHNLeads(), getRedditLeads()]);
+    const realLeads = [...hnLeads, ...redditLeads];
+    console.log(`[Hunter] Found ${hnLeads.length} HN leads + ${redditLeads.length} Reddit leads = ${realLeads.length} total`);
 
     if (realLeads.length > 0) {
       // 1. Notify Kevin on Telegram
@@ -236,18 +238,18 @@ export async function hunter(): Promise<V1Result & { leads?: string[]; emailCoun
       return {
         agent: "Hunter",
         status: "ok",
-        output: `Found ${realLeads.length} leads. Emailed ${lead.company} <${lead.email}>: ${clientEmail.success ? "✅ sent" : "❌ " + clientEmail.error}`,
+        output: `HN:${hnLeads.length} + Reddit:${redditLeads.length} = ${realLeads.length} leads. Emailed ${lead.company} <${lead.email}>: ${clientEmail.success ? "✅ sent" : "❌ " + clientEmail.error}`,
         leads,
         emailCount: realLeads.length,
         ms: Date.now() - t,
       };
     }
 
-    // HN thread empty or unavailable — log but don't fail
+    // Both sources empty — log but don't fail
     return {
       agent: "Hunter",
       status: "ok",
-      output: "HN thread scanned — no emails found this run (thread may not be fresh)",
+      output: "HN + Reddit scanned — no emails found this run (threads may not be fresh)",
       leads: [],
       emailCount: 0,
       ms: Date.now() - t,
