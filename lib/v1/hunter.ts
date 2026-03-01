@@ -91,7 +91,12 @@ export async function getHNLeads(): Promise<RealLead[]> {
 
         const raw = String(r.value.text);
         const emails = extractEmails(raw);
-        if (emails.length === 0) continue; // Skip if no email found
+        if (emails.length === 0) continue;
+
+        // Skip generic company/HR emails — they bounce on cold outreach
+        const skipPrefixes = ["jobs@", "hr@", "careers@", "recruiting@", "hiring@", "noreply@", "no-reply@", "info@", "contact@", "hello@", "support@"];
+        const personalEmail = emails.find(e => !skipPrefixes.some(p => e.toLowerCase().startsWith(p)));
+        if (!personalEmail) continue; // Only personal emails get through
 
         const clean = raw
           .replace(/<[^>]+>/g, " ")
@@ -103,7 +108,7 @@ export async function getHNLeads(): Promise<RealLead[]> {
 
         leads.push({
           company: author,
-          email: emails[0],
+          email: personalEmail,
           snippet: clean,
           hnUrl: `https://news.ycombinator.com/user?id=${author}`,
         });
