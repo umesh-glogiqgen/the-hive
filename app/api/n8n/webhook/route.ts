@@ -211,13 +211,21 @@ export async function POST(req: Request) {
   }
 
   if (event === "v1_hunt") {
-    // Just run Hunter agent — find client leads
-    const { callAI } = await import("@/lib/services/ai-service");
-    const leads = await callAI([
-      { role: "system", content: "You are Hunter, business development agent at The Hive." },
-      { role: "user", content: "List 5 specific businesses that need AI agent automation right now. For each: company type, pain point, what we build, estimated budget. Be specific." },
-    ], 400, 0.8).catch(() => "No leads generated");
-    return NextResponse.json({ success: true, triggered: "v1_hunt", leads });
+    // Real Hunter — HN + Reddit leads with actual emails
+    const { getHNLeads, getRedditLeads } = await import("@/lib/v1/hunter");
+    const { sendEmail } = await import("@/lib/services/email-service");
+    const { postToTelegram } = await import("@/lib/services/social-post");
+    const [hnLeads, redditLeads] = await Promise.all([getHNLeads(), getRedditLeads()]);
+    const leads = [...hnLeads, ...redditLeads];
+    if (leads.length > 0) {
+      const KEVIN = process.env.FOUNDER_EMAIL || "klenin795@gmail.com";
+      const lead = leads[0];
+      const html = `<p>Hi,</p><p>I saw your post looking for freelance help.</p><p>We're <b>The Hive</b> — AI-powered dev team. We build websites, apps, and automation fast.</p><p>Can we jump on a quick call?</p><p>Best,<br/>Kevin<br/>${KEVIN}</p>`;
+      const emailResult = await sendEmail(lead.email, "Quick note from The Hive", html).catch(() => ({ success: false }));
+      await postToTelegram(`🎯 n8n Hunter: ${leads.length} leads (HN:${hnLeads.length} Reddit:${redditLeads.length})\nEmailed: ${lead.email} ${emailResult.success ? "✅" : "❌"}`).catch(() => {});
+      return NextResponse.json({ success: true, triggered: "v1_hunt", total: leads.length, emailed: lead.email, emailSent: emailResult.success });
+    }
+    return NextResponse.json({ success: true, triggered: "v1_hunt", total: 0, message: "No leads with emails found this run" });
   }
 
   if (event === "v1_build") {
@@ -239,6 +247,60 @@ export async function POST(req: Request) {
     });
   }
 
+  // ── Claws: ZeroClaw task router (local port 8080) ────────────────────────
+  if (event === "claw_route") {
+    const { task, priority = "normal" } = body;
+    if (!task) return NextResponse.json({ error: "task required" }, { status: 400 });
+    try {
+      const res = await fetch("http://localhost:8080/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, priority }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await res.json().catch(() => ({}));
+      return NextResponse.json({ success: true, triggered: "claw_route", zeroclaw: data });
+    } catch {
+      // ZeroClaw not running locally — fall back to V1 pipeline
+      const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+      await fetch(`${APP_URL}/api/v1/run`, { signal: AbortSignal.timeout(30_000) }).catch(() => {});
+      return NextResponse.json({ success: true, triggered: "claw_route", fallback: "v1_pipeline", note: "ZeroClaw not running locally" });
+    }
+  }
+
+  // ── Claws: ClawDeck kanban status (local port 3010) ───────────────────────
+  if (event === "claw_status") {
+    try {
+      const res = await fetch("http://localhost:3010/api/v1/tasks", { signal: AbortSignal.timeout(5_000) });
+      const data = await res.json().catch(() => ({}));
+      return NextResponse.json({ success: true, triggered: "claw_status", clawdeck: data });
+    } catch {
+      return NextResponse.json({ success: true, triggered: "claw_status", note: "ClawDeck not running locally — start it on port 3010" });
+    }
+  }
+
+  // ── Ollama local AI (free, unlimited, offline) ────────────────────────────
+  if (event === "ollama_ask") {
+    const { prompt, model = "llama3.2" } = body;
+    if (!prompt) return NextResponse.json({ error: "prompt required" }, { status: 400 });
+    const host = process.env.OLLAMA_HOST || "http://localhost:11434";
+    try {
+      const res = await fetch(`${host}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, prompt, stream: false }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const data = await res.json();
+      return NextResponse.json({ success: true, triggered: "ollama_ask", response: data.response, model });
+    } catch {
+      // Ollama not running — use callAI fallback chain (Gemini/Groq/etc)
+      const { callAI } = await import("@/lib/services/ai-service");
+      const response = await callAI([{ role: "user", content: prompt }], 800, 0.7).catch(() => "AI unavailable");
+      return NextResponse.json({ success: true, triggered: "ollama_ask", response, model: "cloud_fallback" });
+    }
+  }
+
   return NextResponse.json(
     {
       error: "Unknown event",
@@ -246,6 +308,7 @@ export async function POST(req: Request) {
         "prospect_hunt", "send_followup", "prospect_found", "outreach_start",
         "reply_received", "daily_pipeline", "mark_won",
         "v1_run", "v1_content", "v1_status", "v1_hunt", "v1_build", "v1_money",
+        "claw_route", "claw_status", "ollama_ask",
       ],
     },
     { status: 400 }
