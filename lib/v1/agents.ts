@@ -112,14 +112,29 @@ export async function quill(topic: string, angle: string): Promise<V1Result & { 
   const t = Date.now();
   try {
     // Sequential — avoid hitting api.airforce rate limit with two parallel requests
-    const socialPost = await callAI([
-      { role: "system", content: "You are Buzz, viral social media expert at The Hive. Write punchy, specific, bold posts." },
-      { role: "user", content: `Write a viral 200-character social post about: "${topic}"\nAngle: ${angle}\nRules: Bold hook, specific number, 2 hashtags at end. No fluff.` },
+    const rawPost = await callAI([
+      { role: "system", content: "You are Buzz, viral social media expert at The Hive. Write punchy, specific, bold posts. Reply with ONLY the post text. No JSON. No explanation." },
+      { role: "user", content: `Write a viral 200-character social post about: "${topic}"\nAngle: ${angle}\nRules: Bold hook, specific number, 2 hashtags at end. No fluff. Plain text only.` },
     ], 250, 0.9);
+
+    // Strip JSON if AI returned raw object instead of text
+    let socialPost = rawPost?.trim() ?? "";
+    if (socialPost.startsWith("{") || socialPost.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(socialPost);
+        socialPost = parsed?.choices?.[0]?.message?.content
+          ?? parsed?.content
+          ?? `🤖 ${topic} — built by The Hive AI agents. #AI #Automation`;
+      } catch {
+        socialPost = `🤖 ${topic} — built by The Hive AI agents. #AI #Automation`;
+      }
+    }
+
     const blogExcerpt = await callAI([
       { role: "system", content: "You are Quill, lead writer at The Hive. Write like Seth Godin: short sentences, big ideas." },
       { role: "user", content: `Write a 3-paragraph blog excerpt about: "${topic}"\nAngle: ${angle}\nRules: Start with the hook, include The Hive's work as example, end with CTA to visit the-hive-iota.vercel.app` },
     ], 400, 0.75);
+
     return {
       agent: "Quill",
       status: "ok",
