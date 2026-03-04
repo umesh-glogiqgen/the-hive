@@ -1,21 +1,90 @@
-name: 🐝 The Hive — V1 Auto Post
+name: 🐝 The Hive — Autonomous Operations
 
 on:
   schedule:
-    # V1 pipeline: every 6 hours (4x/day)
-    - cron: '0 7,13,19,1 * * *'
+    - cron: '0 7,13,19,1 * * *'   # V1 pipeline: 4x/day
+    - cron: '0 6 * * *'            # Enrich: daily 6am
+    - cron: '0 8 * * *'            # Outreach: daily 8am
+    - cron: '30 */4 * * *'         # Content: every 4h
+    - cron: '0 9 * * *'            # Business: daily 9am
+    - cron: '15 */6 * * *'         # Find clients: every 6h
   workflow_dispatch:
 
 jobs:
   v1-pipeline:
     name: V1 — Content + Leads + Build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 15
+    if: contains(fromJSON('["0 7,13,19,1 * * *",""]'), github.event.schedule) || github.event_name == 'workflow_dispatch'
     steps:
       - name: Run V1 content pipeline
         run: |
           APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
           APP="${APP:-https://the-hive-iota.vercel.app}"
-          echo "Running V1 pipeline: $APP/api/v1/run"
+          echo "V1 pipeline: $APP/api/v1/run"
           curl -sf --max-time 300 "$APP/api/v1/run" | head -c 500 || echo "v1/run done"
+
+  enrich-prospects:
+    name: Hunter — Find Emails for Prospects
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.schedule == '0 6 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Enrich prospects with emails
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Enriching: $APP/api/cron/enrich"
+          curl -sf --max-time 180 "$APP/api/cron/enrich" | head -c 400 || echo "enrich done"
+
+  send-outreach:
+    name: Forge — Send Cold Emails
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.schedule == '0 8 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Send outreach emails to prospects
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Outreach: $APP/api/cron/outreach"
+          curl -sf --max-time 180 "$APP/api/cron/outreach" | head -c 400 || echo "outreach done"
+
+  content-pipeline:
+    name: Quill + Buzz — Publish Content
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event.schedule == '30 */4 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Run content pipeline
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Content: $APP/api/cron/content"
+          curl -sf --max-time 240 "$APP/api/cron/content" | head -c 400 || echo "content done"
+
+  business-pipeline:
+    name: Hunter + Forge — Business Pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.schedule == '0 9 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Run business pipeline
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Business: $APP/api/cron/business"
+          curl -sf --max-time 180 "$APP/api/cron/business" | head -c 400 || echo "business done"
+
+  find-new-clients:
+    name: Hunter — Find New Clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.schedule == '15 */6 * * *' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Find potential clients
+        run: |
+          APP="${{ secrets.NEXT_PUBLIC_APP_URL }}"
+          APP="${APP:-https://the-hive-iota.vercel.app}"
+          echo "Find clients: $APP/api/cron/find-clients"
+          curl -sf --max-time 180 "$APP/api/cron/find-clients" | head -c 400 || echo "find-clients done"

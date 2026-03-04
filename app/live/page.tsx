@@ -5,14 +5,17 @@ import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-function Ticker({ value, label, color }: { value: number; label: string; color: string }) {
+interface Stats { tasks: number; prospects: number; posts: number; sites: number }
+
+function Ticker({ value, label, color, sub }: { value: number | string; label: string; color: string; sub?: string }) {
   return (
-    <div className="flex flex-col items-center p-8 rounded-2xl border border-white/5 bg-white/[0.02]">
-      <div className="text-6xl md:text-8xl font-black tabular-nums mb-2"
+    <div className="flex flex-col items-center p-6 rounded-2xl border border-white/5 bg-white/[0.02]">
+      <div className="text-5xl md:text-7xl font-black tabular-nums mb-1"
         style={{ color, textShadow: `0 0 60px ${color}50` }}>
-        {value.toLocaleString()}
+        {typeof value === 'number' ? value.toLocaleString() : value}
       </div>
       <div className="text-xs uppercase tracking-[0.3em] text-white/30">{label}</div>
+      {sub && <div className="text-[10px] text-white/20 mt-1">{sub}</div>}
     </div>
   )
 }
@@ -21,9 +24,23 @@ export default function LivePage() {
   const { agents } = useRealtimeAgents()
   const { signals } = useRealtimeSignals()
   const [now, setNow] = useState(new Date())
+  const [stats, setStats] = useState<Stats>({ tasks: 0, prospects: 0, posts: 0, sites: 0 })
+  const [uptime] = useState(() => {
+    // The Hive launched ~Feb 2026, count days since then
+    const launch = new Date('2026-02-01').getTime()
+    return Math.floor((Date.now() - launch) / (1000 * 60 * 60 * 24))
+  })
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/stats').then(r => r.json()).then(setStats).catch(() => {})
+    const t = setInterval(() => {
+      fetch('/api/stats').then(r => r.json()).then(setStats).catch(() => {})
+    }, 30_000)
     return () => clearInterval(t)
   }, [])
 
@@ -70,12 +87,40 @@ export default function LivePage() {
 
         {/* MAIN COUNTERS */}
         <div className="grid grid-cols-2 gap-4 mb-4">
-          <Ticker value={33} label="Total Agents" color="#f59e0b" />
-          <Ticker value={active} label="Active Right Now" color="#10b981" />
+          <Ticker value={33} label="Total Agents" color="#f59e0b" sub="7 teams" />
+          <Ticker value={active} label="Active Right Now" color="#10b981" sub="real-time" />
         </div>
-        <div className="grid grid-cols-2 gap-4 mb-12">
-          <Ticker value={tasks} label="Tasks Completed" color="#6366f1" />
-          <Ticker value={signals.length} label="Live Signals" color="#ec4899" />
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <Ticker value={tasks} label="Tasks Completed" color="#6366f1" sub="all-time" />
+          <Ticker value={stats.posts || signals.length} label="Content Published" color="#ec4899" sub="articles + posts" />
+        </div>
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <Ticker value={stats.prospects} label="Prospects Found" color="#06b6d4" sub="potential clients" />
+          <Ticker value={uptime} label="Days Running" color="#a3e635" sub="fully autonomous" />
+        </div>
+        {/* Revenue row */}
+        <div className="mb-12 p-6 rounded-2xl border border-yellow-500/20 bg-yellow-500/[0.03]">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-yellow-400/60">Revenue Pipeline</div>
+            <div className="text-xs text-white/20">updated live</div>
+          </div>
+          <div className="grid grid-cols-3 gap-4 text-center">
+            <div>
+              <div className="text-2xl font-black text-yellow-400">{stats.prospects}</div>
+              <div className="text-[10px] text-white/30 uppercase tracking-wider mt-0.5">Leads</div>
+            </div>
+            <div>
+              <div className="text-2xl font-black text-orange-400">→</div>
+              <div className="text-[10px] text-white/30 uppercase tracking-wider mt-0.5">Pipeline</div>
+            </div>
+            <div>
+              <div className="text-2xl font-black text-green-400">$0</div>
+              <div className="text-[10px] text-white/30 uppercase tracking-wider mt-0.5">Revenue</div>
+            </div>
+          </div>
+          <div className="mt-3 text-center text-xs text-white/20">
+            First paying client = $800 → 33 agents run their business 24/7
+          </div>
         </div>
 
         {/* TEAM BREAKDOWN */}
