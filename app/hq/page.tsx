@@ -10,7 +10,31 @@
 import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
 import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
+
+// ── A2A message feed hook ──────────────────────────────────────────────────────
+function useAgentMessages() {
+  const [messages, setMessages] = useState<Array<{
+    id: string; from_agent: string; to_agent: string;
+    type: string; payload: Record<string, unknown>; created_at: string;
+  }>>([])
+
+  useEffect(() => {
+    // Fetch recent A2A messages (last 20)
+    const fetchMessages = async () => {
+      try {
+        const res = await fetch('/api/agent/message?agent=all&limit=20')
+        const data = await res.json()
+        if (data.ok) setMessages(data.messages || [])
+      } catch { /* ignore */ }
+    }
+    fetchMessages()
+    const interval = setInterval(fetchMessages, 15_000) // refresh every 15s
+    return () => clearInterval(interval)
+  }, [])
+
+  return messages
+}
 
 // ── Team config ────────────────────────────────────────────
 const TEAMS = [
@@ -71,6 +95,66 @@ function HealthBadge({ label, status }: { label: string; status: 'green' | 'yell
       <div className="flex items-center gap-1.5">
         <div className="w-1.5 h-1.5 rounded-full" style={{ background: colors[status], boxShadow: `0 0 4px ${colors[status]}` }} />
         <span className="text-[10px] font-bold" style={{ color: colors[status] }}>{labels[status]}</span>
+      </div>
+    </div>
+  )
+}
+
+// ── A2A Message Feed Component ─────────────────────────────────────────────────
+const MSG_TYPE_COLOR: Record<string, string> = {
+  delegate_task:  '#6366f1',
+  task_complete:  '#22c55e',
+  request_help:   '#f59e0b',
+  data_share:     '#0ea5e9',
+  spawn_request:  '#ef4444',
+  coordination:   '#a78bfa',
+  escalate:       '#f97316',
+  broadcast:      '#ec4899',
+  ping:           '#94a3b8',
+  load_alert:     '#ef4444',
+}
+
+function AgentMeshFeed() {
+  const messages = useAgentMessages()
+  return (
+    <div className="rounded-xl border border-purple-500/20 bg-purple-500/[0.03] p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-400/70">
+          ⬡ Agent Mesh — AI-to-AI
+        </h3>
+        <div className="flex items-center gap-1">
+          <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+          <span className="text-[9px] text-purple-400/50 font-bold">LIVE</span>
+        </div>
+      </div>
+      <div className="space-y-1.5 max-h-40 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
+        {messages.length === 0 ? (
+          <div className="text-[10px] text-white/20 font-mono">
+            No messages yet — agents communicate here as they work
+          </div>
+        ) : messages.map(m => (
+          <div key={m.id} className="flex items-start gap-2 font-mono text-[9px]">
+            <span className="text-white/30 shrink-0 w-12 truncate">{m.from_agent}</span>
+            <span className="text-white/20">→</span>
+            <span className="text-white/40 shrink-0 w-14 truncate">{m.to_agent.replace('team:', '')}</span>
+            <span className="px-1 rounded text-[8px] font-bold shrink-0"
+              style={{ background: (MSG_TYPE_COLOR[m.type] || '#6366f1') + '25', color: MSG_TYPE_COLOR[m.type] || '#6366f1' }}>
+              {m.type.replace('_', ' ')}
+            </span>
+            <span className="text-white/25 truncate">
+              {String(m.payload?.action || m.payload?.message || '').slice(0, 40)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 pt-2 border-t border-white/5 flex gap-2">
+        <button
+          onClick={() => fetch('/api/agent/spawn').then(r => r.json()).then(d => alert(JSON.stringify(d.teams, null, 2)))}
+          className="text-[9px] text-purple-400/40 hover:text-purple-400/70 transition-colors"
+        >
+          Check Load →
+        </button>
+        <span className="text-[9px] text-white/10">{messages.length} messages</span>
       </div>
     </div>
   )
@@ -525,6 +609,9 @@ export default function HQPage() {
 
         {/* ── ROW 4: PIPELINE LOG + PLATFORMS ── */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
+
+          {/* A2A Message Feed */}
+          <AgentMeshFeed />
 
           {/* Pipeline Run Log */}
           <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">

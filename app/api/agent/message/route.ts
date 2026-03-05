@@ -208,20 +208,38 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const agentId = searchParams.get("agent") || "hivemind";
   const ack = searchParams.get("ack") === "true";
+  const limit = Math.min(Number(searchParams.get("limit") || "20"), 50);
 
-  const messages = await agentInbox(agentId, 20);
+  // Special: "all" fetches recent messages across all agents (for dashboard feed)
+  let messages;
+  if (agentId === "all") {
+    const { supabaseAdmin } = await import("@/lib/supabase/server");
+    const { data } = await supabaseAdmin
+      .from("agent_inbox")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    messages = data || [];
+  } else {
+    messages = await agentInbox(agentId, limit);
+  }
 
-  if (ack && messages.length > 0) {
-    await agentAck(messages.map(m => m.id));
+  if (ack && messages.length > 0 && agentId !== "all") {
+    await agentAck(messages.map((m: { id: string }) => m.id));
   }
 
   return NextResponse.json({
     ok: true,
     agent: agentId,
     count: messages.length,
-    messages: messages.map(m => ({
+    messages: messages.map((m: {
+      id: string; from_agent: string; to_agent: string; type: string;
+      priority: number; payload: Record<string, unknown>; created_at: string;
+    }) => ({
       id: m.id,
       from: m.from_agent,
+      from_agent: m.from_agent,
+      to_agent: m.to_agent,
       type: m.type,
       priority: m.priority,
       payload: m.payload,

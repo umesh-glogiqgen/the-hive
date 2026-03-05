@@ -5,6 +5,7 @@ import { generateVideo4D } from "@/lib/services/video-gen"; // Note: video-gen.t
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { generateViralVariants, scoreContent } from "@/lib/services/viral-score";
+import { agentSend } from "@/lib/services/agent-mesh";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 minutes — pipeline needs time
@@ -88,6 +89,14 @@ export async function GET() {
         { role: "user", content: `Write a compelling 200-character social media post about: "${topic}". Include 2 hashtags. Be bold and specific.` },
       ], 300, 0.9);
     }
+
+    // A2A: Quill tells Radar to track this post's performance later
+    await agentSend("quill", "radar", "delegate_task", {
+      action: "track_performance",
+      topic,
+      content: socialPost.slice(0, 200),
+      scheduledAt: new Date().toISOString(),
+    }, 3).catch(() => {});
 
     // ── 2. Full blog article (700-900 words, Markdown) ──────────────────
     log.push("Generating blog article...");
@@ -196,6 +205,25 @@ Output full article in Markdown.`,
       log.push(`Saved: ${savedPost?.slug}`);
     }
 
+    // A2A: Quill hands off to Buzz for posting + Canvas for image variant
+    await Promise.all([
+      agentSend("quill", "buzz", "delegate_task", {
+        action: "schedule_and_post",
+        content: socialPost,
+        imageUrl,
+        videoUrl,
+        topic,
+        postUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/blog/${slug}`,
+        timestamp: new Date().toISOString(),
+      }, 7),
+      agentSend("quill", "canvas", "delegate_task", {
+        action: "create_image_variant",
+        topic,
+        originalImageUrl: imageUrl,
+        useFor: "instagram_story",
+      }, 4),
+    ]).catch(() => {});
+
     // ── 5. Post to all configured platforms ────────────────────────────
     log.push("Posting to all platforms...");
     const APP_URL =
@@ -229,6 +257,27 @@ Output full article in Markdown.`,
           .eq("id", savedPost.id);
       }
     }
+
+    // A2A: Buzz reports results back to Showcase for portfolio tracking
+    await agentSend("buzz", "showcase", "task_complete", {
+      action: "log_published_content",
+      topic,
+      title,
+      slug,
+      platforms: succeeded,
+      platformCount: succeeded.length,
+      imageUrl,
+      publishedAt: new Date().toISOString(),
+    }, 3).catch(() => {});
+
+    // A2A: Rank agent picks up SEO optimization for this new blog post
+    await agentSend("buzz", "rank", "delegate_task", {
+      action: "optimize_seo",
+      slug,
+      title,
+      topic,
+      postUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app"}/blog/${slug}`,
+    }, 4).catch(() => {});
 
     // ── 6. Ping search engines ──────────────────────────────────────────
     await Promise.allSettled([
