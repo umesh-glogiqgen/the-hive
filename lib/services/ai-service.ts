@@ -1,4 +1,5 @@
 import Groq from "groq-sdk";
+import { zc } from "@/lib/services/zeroclaw-service";
 
 // ── Multi-provider AI: Groq → Cerebras → OpenRouter → Gemini + more (all free) ────────
 // Multiple Groq SDK clients — when key 1 rate-limits, key 2 takes over (3x capacity)
@@ -51,13 +52,17 @@ async function callGemini(
   maxTokens: number = 1500,
   temperature: number = 0.7
 ): Promise<string> {
-  const keys = [
-    process.env.GEMINI_API_KEY,
-    process.env.GEMINI_API_KEY_2,
-    process.env.GEMINI_API_KEY_3,
-  ].filter(Boolean) as string[];
-
-  if (keys.length === 0) throw new Error("No Gemini API keys configured");
+  // ZeroClaw: get all Gemini keys sorted by health score (best first)
+  const keys = zc.getAllKeys("gemini");
+  if (keys.length === 0) {
+    // Fallback to env vars directly if ZeroClaw hasn't initialized yet
+    const envKeys = [
+      process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2,
+      process.env.GEMINI_API_KEY_3, process.env.GEMINI_API_KEY_4,
+    ].filter(Boolean) as string[];
+    if (envKeys.length === 0) throw new Error("No Gemini API keys configured");
+    keys.push(...envKeys);
+  }
 
   const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
   const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
@@ -78,20 +83,23 @@ async function callGemini(
         }
       );
 
-      // Rate limited or suspended — try next key silently
+      // Rate limited — tell ZeroClaw to back off this key
       if (res.status === 429 || res.status === 403) {
-        console.warn(`[Gemini] Key ...${apiKey.slice(-6)} hit ${res.status}, trying next key`);
+        zc.markRateLimit("gemini", apiKey, `HTTP ${res.status}`);
+        console.warn(`[Gemini/ZeroClaw] Key ...${apiKey.slice(-6)} hit ${res.status}, trying next`);
         continue;
       }
 
       if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = await res.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "No output generated.";
+      zc.markSuccess("gemini", apiKey);
+      return text;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      // Rate-limit errors in the error message — try next key
       if (msg.includes("429") || msg.includes("403") || msg.includes("RESOURCE_EXHAUSTED")) {
-        console.warn(`[Gemini] Key ...${apiKey.slice(-6)} error: ${msg.slice(0, 80)}, trying next key`);
+        zc.markRateLimit("gemini", apiKey, msg.slice(0, 80));
+        console.warn(`[Gemini/ZeroClaw] Key ...${apiKey.slice(-6)} rate-limited, trying next`);
         continue;
       }
       throw e;
@@ -234,19 +242,30 @@ export async function callAI(
   });
   if (r2) return r2;
 
-  // 4. Groq — 3 keys = 3x rate limit capacity
-  for (let i = 0; i < GROQ_CLIENTS.length; i++) {
-    const groqClient = GROQ_CLIENTS[i];
-    const r = await tryProvider(`groq-${i + 1}`, async () => {
-      const response = await groqClient.chat.completions.create({
+  // 4. Groq — 3 keys × ZeroClaw smart rotation
+  const groqKeys = zc.getAllKeys("groq");
+  const groqPairs = groqKeys.length > 0
+    ? groqKeys.map((key, i) => ({ key, client: new Groq({ apiKey: key }), label: `groq-zc-${i + 1}` }))
+    : GROQ_CLIENTS.map((client, i) => ({ key: `groq-${i}`, client, label: `groq-${i + 1}` }));
+
+  for (const { key, client, label } of groqPairs) {
+    const r = await tryProvider(label, async () => {
+      const response = await client.chat.completions.create({
         model: "llama-3.3-70b-versatile",
         messages,
         max_tokens: maxTokens,
         temperature,
       });
-      return response.choices[0]?.message?.content ?? "No output generated.";
+      const text = response.choices[0]?.message?.content ?? "No output generated.";
+      zc.markSuccess("groq", key);
+      return text;
     });
     if (r) return r;
+    // If this Groq key failed with 429, tell ZeroClaw
+    const lastErr = errors[errors.length - 1] || "";
+    if (lastErr.includes("429") || lastErr.includes("rate_limit")) {
+      zc.markRateLimit("groq", key, lastErr.slice(0, 80));
+    }
   }
 
   // 5. NVIDIA NIM — Kimi K2.5 (OpenAI-compatible, very capable)
