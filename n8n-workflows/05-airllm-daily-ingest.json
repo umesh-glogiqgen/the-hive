@@ -1,0 +1,69 @@
+{
+  "name": "05 — AirLLM Daily Knowledge Ingest",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "days", "daysInterval": 1 }] } },
+      "name": "Daily at 3am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HIVE_URL }}/api/airllm/ingest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [{ "name": "preset", "value": "business-books" }]
+        }
+      },
+      "name": "Ingest Business Books",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.HIVE_URL }}/api/airllm/documents"
+      },
+      "name": "List Knowledge Base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HIVE_URL }}/api/airllm/query",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "question", "value": "What are the top 3 strategies for growing a software business from 0 to $10K/month?" }
+          ]
+        }
+      },
+      "name": "Daily Strategy Query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Daily at 3am": { "main": [[{ "node": "Ingest Business Books", "type": "main", "index": 0 }]] },
+    "Ingest Business Books": { "main": [[{ "node": "List Knowledge Base", "type": "main", "index": 0 }]] },
+    "List Knowledge Base": { "main": [[{ "node": "Daily Strategy Query", "type": "main", "index": 0 }]] }
+  },
+  "meta": {
+    "description": "Daily: ingest free business books into AirLLM → query for daily strategy insight. REQUIRES local AirLLM server.",
+    "importInstructions": "AirLLM must be running locally. HIVE_URL must be localhost:3000 or tunneled URL."
+  }
+}

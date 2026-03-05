@@ -365,6 +365,55 @@ export async function POST(req: Request) {
     }
   }
 
+  // ── Phase 9: Perplexica search via n8n ───────────────────────────────────
+  if (event === "perplexica_search") {
+    const { query, mode = "balanced" } = body;
+    if (!query) return NextResponse.json({ error: "query required" }, { status: 400 });
+    const { smartSearch, formatForAgent } = await import("@/lib/services/perplexica-service");
+    const result = await smartSearch(query, mode);
+    return NextResponse.json({ success: true, query, answer: result.answer, sources: result.sources, formatted: formatForAgent(result) });
+  }
+
+  // ── Phase 9: AirLLM RAG query via n8n ────────────────────────────────────
+  if (event === "airllm_query") {
+    const { question } = body;
+    if (!question) return NextResponse.json({ error: "question required" }, { status: 400 });
+    const { isAirLLMAvailable, sageResearch } = await import("@/lib/services/airllm-rag-service");
+    const running = await isAirLLMAvailable();
+    if (!running) return NextResponse.json({ success: false, error: "AirLLM offline", startCommand: "cd _repos/airllm && python api_wrapper.py" });
+    const answer = await sageResearch(question);
+    return NextResponse.json({ success: true, question, answer });
+  }
+
+  // ── Phase 9: FOUNDERS scan via n8n ───────────────────────────────────────
+  if (event === "founders_scan") {
+    const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel.app";
+    const res = await fetch(`${APP_URL}/api/cron/founders`, { signal: AbortSignal.timeout(290_000) });
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json({ success: true, triggered: "founders_scan", ...data });
+  }
+
+  // ── Phase 9: Sovereign agent tick via n8n ────────────────────────────────
+  if (event === "agent_tick") {
+    const { agentId, task } = body;
+    const { runAgentTurn } = await import("@/lib/services/automaton-service");
+    if (!agentId || !task) return NextResponse.json({ error: "agentId and task required" }, { status: 400 });
+    const result = await runAgentTurn(agentId, task);
+    return NextResponse.json({ success: true, ...result });
+  }
+
+  // ── Phase 9: content_posted / content_failed log ─────────────────────────
+  if (event === "content_posted" || event === "content_failed") {
+    const { createSignal } = await import("@/lib/services/signal-service");
+    const agent = event === "content_posted" ? "buzz" : "sentinel";
+    const type = event === "content_posted" ? "completed" : "error";
+    const msg = event === "content_posted"
+      ? `n8n: Content posted successfully — ${body.platforms || "unknown"}`
+      : `n8n: Content pipeline failed — ${body.error || "unknown error"}`;
+    await createSignal(agent, type, msg);
+    return NextResponse.json({ success: true, logged: event });
+  }
+
   return NextResponse.json(
     {
       error: "Unknown event",
@@ -374,6 +423,9 @@ export async function POST(req: Request) {
         "v1_run", "v1_content", "v1_status", "v1_hunt", "v1_build", "v1_money",
         "claw_route", "claw_status", "ollama_ask",
         "voice_command", "screen_analyze",
+        // Phase 9
+        "perplexica_search", "airllm_query", "founders_scan", "agent_tick",
+        "content_posted", "content_failed",
       ],
     },
     { status: 400 }

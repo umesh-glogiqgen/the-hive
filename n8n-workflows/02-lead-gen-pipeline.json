@@ -1,0 +1,73 @@
+{
+  "name": "02 — Lead Gen Pipeline (every 6h)",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HIVE_URL }}/api/n8n/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-webhook-token", "value": "={{ $env.N8N_WEBHOOK_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [{ "name": "event", "value": "prospect_hunt" }]
+        }
+      },
+      "name": "Hunt Prospects",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.HIVE_URL }}/api/cron/find-clients"
+      },
+      "name": "Find Clients Worldwide",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HIVE_URL }}/api/n8n/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-webhook-token", "value": "={{ $env.N8N_WEBHOOK_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [{ "name": "event", "value": "daily_pipeline" }]
+        }
+      },
+      "name": "Run Business Pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": { "main": [[{ "node": "Hunt Prospects", "type": "main", "index": 0 }]] },
+    "Hunt Prospects": { "main": [[{ "node": "Find Clients Worldwide", "type": "main", "index": 0 }]] },
+    "Find Clients Worldwide": { "main": [[{ "node": "Run Business Pipeline", "type": "main", "index": 0 }]] }
+  },
+  "meta": {
+    "description": "Every 6h: hunt prospects worldwide → find clients → run business pipeline → proposals generated",
+    "importInstructions": "Set HIVE_URL and N8N_WEBHOOK_TOKEN in n8n env vars."
+  }
+}

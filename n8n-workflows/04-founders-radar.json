@@ -1,0 +1,70 @@
+{
+  "name": "04 — Founders Radar (startup idea alerts)",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.HIVE_URL }}/api/cron/founders"
+      },
+      "name": "Run Founders Scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.summary.topIdea.urgency }}",
+              "rightValue": "critical",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "name": "High Priority?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HIVE_URL }}/api/boss",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "message", "value": "=Critical startup idea found: {{ $('Run Founders Scan').item.json.summary.topIdea.name }} — {{ $('Run Founders Scan').item.json.summary.topIdea.successProbability }}% success. Should Dev Team build this?" },
+            { "name": "source", "value": "n8n-founders-radar" }
+          ]
+        }
+      },
+      "name": "Escalate to Boss",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 200]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": { "main": [[{ "node": "Run Founders Scan", "type": "main", "index": 0 }]] },
+    "Run Founders Scan": { "main": [[{ "node": "High Priority?", "type": "main", "index": 0 }]] },
+    "High Priority?": { "main": [[{ "node": "Escalate to Boss", "type": "main", "index": 0 }], []] }
+  },
+  "meta": {
+    "description": "Runs Founders startup radar every 6h. If critical idea found → escalate to Boss endpoint immediately.",
+    "importInstructions": "Set HIVE_URL. Works as backup alongside Vercel cron."
+  }
+}

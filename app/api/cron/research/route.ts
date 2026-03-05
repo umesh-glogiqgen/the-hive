@@ -4,6 +4,9 @@ import { sendAlert } from "@/lib/services/social-post";
 import { discoverMarketOpportunity } from "@/lib/services/market-service";
 import { createSignal } from "@/lib/services/signal-service";
 import { supabaseAdmin } from "@/lib/supabase/server";
+// Phase 9: Perplexica + AirLLM for deep research
+import { deepResearch } from "@/lib/services/perplexica-service";
+import { isAirLLMAvailable, sageResearch } from "@/lib/services/airllm-rag-service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -45,13 +48,37 @@ export async function GET() {
     log.push(`Opportunity: "${opportunity}"`);
     await createSignal("sage", "completed", `Identified opportunity: "${opportunity}"`);
 
-    // ── 2. Scout: market scan & competitors ───────────────────────────────
-    log.push("Scout: scanning market...");
+    // ── 2. Scout: market scan with Perplexica + AirLLM ────────────────────
+    log.push("Scout: scanning market with Perplexica + AirLLM...");
     await createSignal("scout", "started", `Scout scanning market for: ${opportunity}`);
+
+    // Phase 9: Try Perplexica deep research first, fall back to AI
+    let webResearch = "";
+    try {
+      const researchResult = await deepResearch(opportunity);
+      if (researchResult && !researchResult.includes("[Research failed")) {
+        webResearch = `\n\nWEB RESEARCH (Perplexica):\n${researchResult.slice(0, 1000)}`;
+        log.push("Scout: Perplexica deep research complete ✓");
+      }
+    } catch { /* fallback to AI-only */ }
+
+    // Phase 9: If AirLLM running, query knowledge base for additional context
+    let kbContext = "";
+    try {
+      const airllmRunning = await isAirLLMAvailable();
+      if (airllmRunning) {
+        kbContext = await sageResearch(`What does the research say about ${opportunity}?`);
+        if (kbContext && !kbContext.includes("[AirLLM offline]") && !kbContext.includes("[No books")) {
+          kbContext = `\n\nKNOWLEDGE BASE (AirLLM):\n${kbContext.slice(0, 600)}`;
+          log.push("Scout: AirLLM knowledge base query complete ✓");
+        }
+      }
+    } catch { /* non-critical */ }
+
     const marketScan = await callAI([
       { role: "system", content: "You are Scout, market intelligence agent at The Hive. Find real data, real competitors, real gaps. Be specific and current (2026)." },
       { role: "user", content: `Research the market opportunity: "${opportunity}"
-Market context: ${market}
+Market context: ${market}${webResearch}${kbContext}
 
 Find and report:
 1. Top 5 competitors (name, what they do, pricing, weakness)

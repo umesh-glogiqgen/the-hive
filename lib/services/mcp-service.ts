@@ -41,6 +41,11 @@ function getMcpServers(): Record<string, string> {
     filesystem: process.env.MCP_FILESYSTEM_URL ?? "",
     postgres: process.env.MCP_POSTGRES_URL ?? "",
     linear: process.env.MCP_LINEAR_URL ?? "",
+    // Phase 9 additions
+    duckduckgo: process.env.MCP_DUCKDUCKGO_URL ?? "http://localhost:3010",
+    supabase: process.env.MCP_SUPABASE_URL ?? "",
+    stripe: process.env.MCP_STRIPE_URL ?? "",
+    n8n: process.env.MCP_N8N_URL ?? "http://localhost:5678/mcp",
   };
 
   for (const [name, url] of Object.entries(envMap)) {
