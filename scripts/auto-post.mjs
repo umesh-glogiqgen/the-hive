@@ -71,12 +71,12 @@ const HIVE_TOPICS = [
   {
     topic: "Week 1 of running an AI company: what the agents actually produced",
     angle: "The real numbers behind an autonomous AI system — no hype, just results.",
-    prompt: `Write a building-in-public post about running an autonomous AI company with 21 agents for the first week. Show real metrics or facts. First-person. Punchy. Include hashtags #AIAgents #BuildingInPublic #TheHive.`
+    prompt: `Write a building-in-public post about running an autonomous AI company with 33 agents for the first week. Show real metrics or facts. First-person. Punchy. Include hashtags #AIAgents #BuildingInPublic #TheHive.`
   },
   {
-    topic: "21 AI agents, 5 teams, $0 cost. Here's how it works.",
+    topic: "33 AI agents, 7 teams, $0 cost. Here's how it works.",
     angle: "Breaking down an autonomous AI company architecture for founders and developers.",
-    prompt: `Write a technical but accessible thread (5 tweets) explaining how an autonomous AI company with 21 agents works. Cover: the 5 teams (Content, Dev, Research, Business, Ops), the tools used (Groq, Gemini, Pollinations, Supabase), and why cost is near-zero. Developer-friendly. Include #AIAgents #Automation #SoloFounder.`
+    prompt: `Write a technical but accessible thread (5 tweets) explaining how an autonomous AI company with 33 agents works. Cover: the 7 teams (Dev, Social, Research, Business, Growth, Intelligence, Ops), the tools used (Groq, Gemini, Pollinations, Supabase), and why cost is near-zero. Developer-friendly. Include #AIAgents #Automation #SoloFounder.`
   },
   {
     topic: "How AI agents are hunting freelance clients while I sleep",
@@ -207,7 +207,7 @@ const EXTENDED_HIVE_TOPICS = [
   },
   {
     topic: "How The Hive uses free AI APIs to run an entire company",
-    angle: "Step-by-step technical breakdown of the zero-cost AI stack powering 21 agents.",
+    angle: "Step-by-step technical breakdown of the zero-cost AI stack powering 33 agents.",
     prompt: `Write a technical 5-tweet thread explaining the exact free API stack powering a 21-agent AI company: Groq (primary LLM, 30K tokens/min), Gemini (fallback LLM, 2M tokens/day), Pollinations.ai (images, unlimited), Supabase (free tier database + realtime), GitHub Actions (free cron jobs every 2h), Vercel (free hosting). Hashtags: #TheHive #AIStack #FreeAPIs #Bootstrapped.`
   },
   {
@@ -250,7 +250,7 @@ const EXTENDED_HIVE_TOPICS = [
   {
     topic: "The Hive vs agency vs solo freelancer: which wins for your startup?",
     angle: "Honest comparison founders wish they had before their first hire.",
-    prompt: `Write a useful 5-tweet thread comparing 3 options for startup founders who need design + dev work: 1. Solo freelancer ($3K–$16K, slow, single-threaded), 2. Agency ($15K–$50K, bloated, generic), 3. AI-powered team like The Hive ($800–$4,500, fast, 21 agents). Be balanced — mention where humans still win (complex strategy, ultra-niche taste). End with: for most early-stage founders, The Hive is the clear ROI winner. thehive.ai/hire. Hashtags: #Startup #Freelance #Agency #AITeam.`
+    prompt: `Write a useful 5-tweet thread comparing 3 options for startup founders who need design + dev work: 1. Solo freelancer ($3K–$16K, slow, single-threaded), 2. Agency ($15K–$50K, bloated, generic), 3. AI-powered team like The Hive ($800–$4,500, fast, 33 agents). Be balanced — mention where humans still win (complex strategy, ultra-niche taste). End with: for most early-stage founders, The Hive is the clear ROI winner. thehive.ai/hire. Hashtags: #Startup #Freelance #Agency #AITeam.`
   },
 ];
 
