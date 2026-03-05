@@ -1,16 +1,21 @@
 {
   "crons": [
-    { "path": "/api/v1/run",           "schedule": "0 7 * * *"  },
-    { "path": "/api/cron/enrich",      "schedule": "0 6 * * *"  },
-    { "path": "/api/cron/outreach",    "schedule": "0 8 * * *"  },
-    { "path": "/api/cron/find-clients","schedule": "0 */6 * * *"},
-    { "path": "/api/cron/content",     "schedule": "0 */4 * * *"},
-    { "path": "/api/cron/business",    "schedule": "0 9 * * *"  },
-    { "path": "/api/cron/research",    "schedule": "0 10 * * *" },
-    { "path": "/api/cron/buildlog",    "schedule": "0 23 * * *" },
-    { "path": "/api/cron/briefing",    "schedule": "0 7 * * 1"  },
-    { "path": "/api/cron/newsletter",  "schedule": "0 9 * * 1"  },
-    { "path": "/api/cron/weekly",      "schedule": "0 8 * * 0"  },
-    { "path": "/api/cron/followup",    "schedule": "0 10 * * 2,4"}
+    { "path": "/api/v1/run",              "schedule": "0 7 * * *"   },
+    { "path": "/api/cron/enrich",         "schedule": "0 6 * * *"   },
+    { "path": "/api/cron/outreach",       "schedule": "0 8 * * *"   },
+    { "path": "/api/cron/find-clients",   "schedule": "0 */6 * * *" },
+    { "path": "/api/cron/content",        "schedule": "0 */4 * * *" },
+    { "path": "/api/cron/business",       "schedule": "0 9 * * *"   },
+    { "path": "/api/cron/research",       "schedule": "0 10 * * *"  },
+    { "path": "/api/cron/buildlog",       "schedule": "0 23 * * *"  },
+    { "path": "/api/cron/briefing",       "schedule": "0 7 * * 1"   },
+    { "path": "/api/cron/newsletter",     "schedule": "0 9 * * 1"   },
+    { "path": "/api/cron/weekly",         "schedule": "0 8 * * 0"   },
+    { "path": "/api/cron/followup",       "schedule": "0 10 * * 2,4"},
+    { "path": "/api/cron/dev",            "schedule": "0 11 * * *"  },
+    { "path": "/api/cron/ops",            "schedule": "0 12 * * *"  },
+    { "path": "/api/cron/money",          "schedule": "0 13 * * *"  },
+    { "path": "/api/cron/auto-freelance", "schedule": "0 14 * * *"  },
+    { "path": "/api/cron/master",         "schedule": "0 6 * * 1"   }
   ]
 }

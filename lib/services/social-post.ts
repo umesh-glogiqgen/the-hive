@@ -114,7 +114,7 @@ export async function sendAlert(message: string): Promise<void> {
 
 // ── Bluesky — direct AT Protocol (bypasses crosspost library bugs) ────
 
-export async function postToBluesky(text: string, imageUrl?: string): Promise<PostResult> {
+export async function postToBluesky(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
   const identifier = process.env.BLUESKY_HANDLE;
   const password   = process.env.BLUESKY_APP_PASSWORD;
 
@@ -159,6 +159,18 @@ export async function postToBluesky(text: string, imageUrl?: string): Promise<Po
       } catch { /* image upload optional — post without it */ }
     }
 
+    // Step 2b: External link card for video (when no image embed was created)
+    if (!embed && videoUrl) {
+      embed = {
+        $type: "app.bsky.embed.external",
+        external: {
+          uri: videoUrl,
+          title: "🎬 Watch Video from The Hive",
+          description: text.slice(0, 150),
+        },
+      };
+    }
+
     // Step 3: Create post record
     const record: Record<string, unknown> = {
       $type:     "app.bsky.feed.post",
@@ -198,7 +210,7 @@ export async function postToBluesky(text: string, imageUrl?: string): Promise<Po
 
 // ── Twitter/X ─────────────────────────────────────────────────────────
 
-export async function postToTwitter(text: string, imageUrl?: string): Promise<PostResult> {
+export async function postToTwitter(text: string, imageUrl?: string, videoUrl?: string): Promise<PostResult> {
   const apiConsumerKey    = process.env.TWITTER_API_KEY;
   const apiConsumerSecret = process.env.TWITTER_API_SECRET;
   const accessTokenKey    = process.env.TWITTER_ACCESS_TOKEN;
@@ -208,11 +220,19 @@ export async function postToTwitter(text: string, imageUrl?: string): Promise<Po
     return { platform: "twitter", success: false, draft: true, error: "Twitter not configured — need Access Token + Secret from developer.x.com" };
   }
 
+  // Twitter free API doesn't support video upload — include video URL as a link in the tweet text
+  // Twitter shortens all URLs to ~23 chars via t.co, so URL length doesn't affect 280 char limit much
+  let tweetText = text;
+  if (videoUrl) {
+    const suffix = `\n🎬 ${videoUrl}`;
+    tweetText = text.slice(0, 280 - suffix.length - 5) + suffix;
+  }
+
   // crosspost library handles OAuth 1.0a and media upload automatically
   return postWith(
     "twitter",
     new TwitterStrategy({ apiConsumerKey, apiConsumerSecret, accessTokenKey, accessTokenSecret }),
-    text.slice(0, 280),
+    tweetText.slice(0, 280),
     imageUrl,
   );
 }
@@ -929,8 +949,8 @@ export async function postToAllConfigured(
 
   const checks = await Promise.allSettled([
     postToTelegram(text, imageUrl, videoUrl),
-    postToBluesky(text.slice(0, 300), imageUrl),
-    postToTwitter(text.slice(0, 280), imageUrl),
+    postToBluesky(text.slice(0, 300), imageUrl, videoUrl),
+    postToTwitter(text.slice(0, 280), imageUrl, videoUrl),
     postToDiscord(text, imageUrl, videoUrl),
     postToLinkedIn(text, imageUrl),
     postToMastodon(text.slice(0, 500), imageUrl),

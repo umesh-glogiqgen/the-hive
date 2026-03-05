@@ -252,6 +252,118 @@ async function handleCustomPost(topic: string): Promise<string> {
   }
 }
 
+// ── /build <idea> command — Dev team builds a product idea ──────────────────
+async function handleBuild(idea: string, chatId: number): Promise<string> {
+  if (!idea.trim()) return "Usage: /build <your idea>\nExample: /build a SaaS for restaurant waitlists";
+
+  try {
+    const res = await fetch(`${APP_URL}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId: "spark",
+        title: `Build: ${idea}`,
+        description: `Dev team mission: research, design, build, and deploy — ${idea}. Full pipeline: Spark → Flux → Minion → Lint → Probe → Xalt. Deploy to Vercel and notify boss when live.`,
+        priority: "high",
+        input: { source: "boss_command", idea },
+      }),
+    });
+
+    if (res.ok) {
+      fetch(`${APP_URL}/api/engine/autopilot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team: "dev" }),
+      }).catch(() => {});
+
+      return `🔨 *Build task queued!*\n\nIdea: "${idea}"\n\nDev team activated:\nSpark (research) → Flux (design) → Minion (code) → Lint (review) → Probe (test) → Xalt (deploy)\n\nYou'll get a Telegram when it's live.`;
+    }
+    return `⚠️ Could not queue build — HTTP ${res.status}`;
+  } catch (e) {
+    return `❌ Error: ${String(e).slice(0, 100)}`;
+  }
+}
+
+// ── /brief command — Intelligence team delivers morning briefing now ──────────
+async function handleBrief(chatId: number): Promise<string> {
+  // Trigger research pipeline which includes Intel team
+  fetch(`${APP_URL}/api/cron/research`, { method: "GET" })
+    .then(async r => {
+      const summary = r.ok ? "✅ Research pipeline complete" : `⚠️ HTTP ${r.status}`;
+      await sendMessage(chatId, `📋 *Intelligence Briefing Done*\n\n${summary}\n\nCheck signals for full report.`);
+    })
+    .catch(e => sendMessage(chatId, `❌ Brief error: ${String(e).slice(0, 100)}`));
+
+  return "📋 *Generating intelligence briefing...*\n\nPhantom + Echo + Rival + Oracle + Herald activated.\n\nFull report in ~60s.";
+}
+
+// ── /team <1-7> <task> command — Override any specific team ──────────────────
+async function handleTeam(args: string): Promise<string> {
+  const parts = args.trim().split(" ");
+  const teamNum = parts[0];
+  const task = parts.slice(1).join(" ");
+
+  const teamMap: Record<string, { id: string; name: string; agentId: string }> = {
+    "1": { id: "dev",         name: "Dev Team",          agentId: "spark" },
+    "2": { id: "content",     name: "Social/Content Team", agentId: "quill" },
+    "3": { id: "research",    name: "Research Team",      agentId: "scout" },
+    "4": { id: "business",    name: "Business Team",      agentId: "hunter" },
+    "5": { id: "growth",      name: "Growth Team",        agentId: "pulse" },
+    "6": { id: "intelligence",name: "Intelligence Team",  agentId: "phantom" },
+    "7": { id: "ops",         name: "Ops Team",           agentId: "hivemind" },
+  };
+
+  const team = teamMap[teamNum];
+  if (!team) return "Usage: /team <1-7> <task>\n\nTeams:\n1=Dev, 2=Social, 3=Research, 4=Business, 5=Growth, 6=Intelligence, 7=Ops\n\nExample: /team 4 Target fintech startups in London";
+
+  if (!task.trim()) return `Usage: /team ${teamNum} <task>\n\nExample: /team ${teamNum} Focus on AI startups needing dev help`;
+
+  try {
+    const res = await fetch(`${APP_URL}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId: team.agentId,
+        title: `Boss override: ${task}`,
+        description: `BOSS PRIORITY OVERRIDE for ${team.name}: ${task}. Stop default work and execute this immediately. Report back when done.`,
+        priority: "critical",
+        input: { source: "boss_override", team: team.id, task },
+      }),
+    });
+
+    if (res.ok) {
+      return `🎯 *${team.name} override activated!*\n\nTask: "${task}"\n\nAll agents in this team are now focused on your request. Check /signals for updates.`;
+    }
+    return `⚠️ Override failed — HTTP ${res.status}`;
+  } catch (e) {
+    return `❌ Error: ${String(e).slice(0, 100)}`;
+  }
+}
+
+// ── /fix <issue> command — Ops team investigates an issue ────────────────────
+async function handleFix(issue: string, chatId: number): Promise<string> {
+  if (!issue.trim()) return "Usage: /fix <issue>\nExample: /fix emails not sending\n/fix content cron failed\n/fix database connection error";
+
+  fetch(`${APP_URL}/api/tasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      agentId: "sentinel",
+      title: `Fix: ${issue}`,
+      description: `URGENT: Boss reported issue — ${issue}. Sentinel: investigate immediately. Check logs, Supabase, Vercel, all APIs. Identify root cause and fix or report back with findings.`,
+      priority: "critical",
+      input: { source: "boss_fix_request", issue },
+    }),
+  })
+    .then(async r => {
+      const msg = r.ok ? `✅ Ops team is on it` : `⚠️ Task queue issue: HTTP ${r.status}`;
+      await sendMessage(chatId, `🔧 *Ops investigating: "${issue}"*\n\n${msg}\n\nSentinel + Tempo + Hivemind activated. Check /signals for findings.`);
+    })
+    .catch(e => sendMessage(chatId, `❌ Fix request error: ${String(e).slice(0, 100)}`));
+
+  return `🔧 *Ops team activated!*\n\nIssue: "${issue}"\n\nSentinel is investigating... results in ~30s.`;
+}
+
 // ── Main command router ──────────────────────────────────────────────────────
 async function handleCommand(text: string, chatId: number): Promise<void> {
   const [cmd, ...rest] = text.trim().split(" ");
@@ -323,6 +435,22 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
       reply = await handleCustomPost(args);
       break;
 
+    case "/build":
+      reply = await handleBuild(args, chatId);
+      break;
+
+    case "/brief":
+      reply = await handleBrief(chatId);
+      break;
+
+    case "/team":
+      reply = await handleTeam(args);
+      break;
+
+    case "/fix":
+      reply = await handleFix(args, chatId);
+      break;
+
     case "/help":
     case "/start":
       reply = `*⬡ The Hive — Command Center*
@@ -330,6 +458,13 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
 *Quick Actions:*
 /hunt — Find leads NOW (HN + Reddit emails)
 /run — Run full V1 pipeline NOW
+/brief — Intelligence briefing NOW
+
+*Boss Override:*
+/build <idea> — Dev team builds it NOW
+/post <topic> — Social team posts it NOW
+/team <1-7> <task> — Override any team
+/fix <issue> — Ops team investigates NOW
 
 *Pipeline Commands:*
 /content — Content pipeline (write + post)
@@ -345,11 +480,13 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
 /stats — Numbers (tasks, posts, subscribers)
 /hire — Recent hire inquiries
 
-*Custom:*
-/post <topic> — Write + post on any topic
+*Teams:* 1=Dev 2=Social 3=Research 4=Business 5=Growth 6=Intel 7=Ops
 
-*Example:*
-\`/post Why every startup needs AI agents in 2026\``;
+*Examples:*
+\`/build a SaaS for restaurant waitlists\`
+\`/post Why AI beats freelancers in 2026\`
+\`/team 4 Target fintech startups in London\`
+\`/fix emails not sending to clients\``;
       break;
 
     default:
