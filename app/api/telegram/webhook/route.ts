@@ -114,7 +114,7 @@ async function handleAgents(): Promise<string> {
     return `*${team.toUpperCase()}*\n${rows}`;
   });
 
-  return `*⬡ All Agents (33)*\n\n${lines.join("\n\n")}`;
+  return `*⬡ All Agents (40)*\n\n${lines.join("\n\n")}`;
 }
 
 // ── /signals command ─────────────────────────────────────────────────────────
@@ -451,6 +451,21 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
       reply = await handleFix(args, chatId);
       break;
 
+    case "/founders":
+      await sendMessage(chatId, "🔭 Running Founders Radar scan (80+ platforms)...");
+      fetch(`${APP_URL}/api/cron/founders`, { method: "GET" })
+        .then(async r => {
+          const data = r.ok ? await r.json() : null;
+          const topIdea = data?.summary?.topIdea;
+          const msg = topIdea
+            ? `🔭 *Founders Scan Done*\n\nTop idea: *${topIdea.name}*\nUrgency: ${topIdea.urgency}\nSuccess: ${topIdea.successProbability}%\n\n${topIdea.marketGap || ""}\n\n[View All Ideas](${APP_URL}/founders)`
+            : `🔭 *Founders Scan Done*\n\nCheck ${APP_URL}/founders for ideas.`;
+          await sendMessage(chatId, msg);
+        })
+        .catch(e => sendMessage(chatId, `❌ Founders error: ${String(e).slice(0, 100)}`));
+      reply = "🔭 *Founders team activated* — Lens+Drift+Gap+Nova+Proof+Blueprint+Flare scanning 80+ platforms...\n\nResults in ~2 min.";
+      break;
+
     case "/help":
     case "/start":
       reply = `*⬡ The Hive — Command Center*
@@ -475,12 +490,13 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
 
 *Info Commands:*
 /status — Agent status + recent activity
-/agents — All 33 agents overview
+/agents — All 40 agents overview
 /signals — Last 10 actions taken
 /stats — Numbers (tasks, posts, subscribers)
 /hire — Recent hire inquiries
 
-*Teams:* 1=Dev 2=Social 3=Research 4=Business 5=Growth 6=Intel 7=Ops
+*Teams:* 1=Dev 2=Social 3=Research 4=Business 5=Growth 6=Intel 7=Ops 8=Founders
+/founders — Scan 80+ platforms for startup ideas
 
 *Examples:*
 \`/build a SaaS for restaurant waitlists\`

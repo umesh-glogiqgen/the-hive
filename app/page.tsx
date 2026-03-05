@@ -16,6 +16,7 @@ const TEAMS = [
   { id: 'growth',       label: 'Growth',       color: '#f43f5e', agents: ['pulse','orbit','vibe','reel','rank'] },
   { id: 'intelligence', label: 'Intelligence', color: '#22d3ee', agents: ['phantom','echo','rival','oracle','herald'] },
   { id: 'ops',          label: 'Ops',          color: '#8b5cf6', agents: ['hivemind','sentinel','tempo'] },
+  { id: 'founders',     label: 'Founders',     color: '#f97316', agents: ['lens','drift','gap','nova','proof','blueprint','flare'] },
 ]
 
 
@@ -114,9 +115,9 @@ export default function HomePage() {
         <div className="relative z-10 flex flex-col items-start max-w-xl mx-auto lg:mx-0">
 
           <div className="mb-7 flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/10 bg-white/5">
-            <span className="text-yellow-400 text-xs font-bold">33 AI AGENTS</span>
+            <span className="text-yellow-400 text-xs font-bold">40 AI AGENTS</span>
             <span className="w-px h-3 bg-white/20" />
-            <span className="text-white/40 text-xs">7 TEAMS</span>
+            <span className="text-white/40 text-xs">8 TEAMS</span>
             <span className="w-px h-3 bg-white/20" />
             <span className="text-white/40 text-xs">$0 COST</span>
           </div>
@@ -130,7 +131,7 @@ export default function HomePage() {
           </h1>
 
           <p className="text-white/40 text-base md:text-lg leading-relaxed mb-3 max-w-md">
-            33 agents. 7 teams. They research, write, code, hunt clients,
+            40 agents. 8 teams. They research, write, code, hunt clients,
             post to social, and deploy to production.{' '}
             <span className="text-white/60 font-semibold">Zero human input.</span>
           </p>
@@ -154,7 +155,7 @@ export default function HomePage() {
               WATCH LIVE
             </Link>
             <Link href="/dashboard" className="px-7 py-3.5 rounded-2xl font-bold border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-sm text-white/70 hover:text-white">
-              All 33 Agents →
+              All 40 Agents →
             </Link>
             <Link href="/hq" className="px-7 py-3.5 rounded-2xl font-bold border border-yellow-500/20 text-yellow-400/70 hover:text-yellow-400 hover:bg-yellow-500/5 transition-colors text-sm">
               ⬡ Open HQ
@@ -171,7 +172,7 @@ export default function HomePage() {
       {/* ━━━ LIVE STATS ━━━ */}
       <section className="border-t border-white/5 py-12 px-6">
         <div className="max-w-3xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
-          <LiveCounter end={33}                   label="Total Agents" color="#f59e0b" />
+          <LiveCounter end={40}                   label="Total Agents" color="#f59e0b" />
           <LiveCounter end={activeAgents || 3}    label="Active Now"   color="#10b981" />
           <LiveCounter end={totalTasks || 476}    label="Tasks Done"   color="#6366f1" />
           <LiveCounter end={signals.length || 30} label="Signals"      color="#ec4899" />
@@ -186,7 +187,7 @@ export default function HomePage() {
           <div className="mb-10 flex items-end justify-between">
             <div>
               <p className="text-[10px] uppercase tracking-[0.3em] text-white/30 mb-2">The Team</p>
-              <h2 className="text-3xl md:text-4xl font-black">33 Agents. 7 Teams. Always On.</h2>
+              <h2 className="text-3xl md:text-4xl font-black">40 Agents. 8 Teams. Always On.</h2>
             </div>
             <Link href="/dashboard" className="hidden md:flex items-center gap-2 text-sm text-white/30 hover:text-white transition-colors">
               View all →

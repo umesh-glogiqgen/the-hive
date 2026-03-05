@@ -4,6 +4,7 @@ import { createTask, getRecentTasks } from "@/lib/services/task-service";
 // Force dynamic rendering (skip during build)
 export const dynamic = 'force-dynamic';
 import { routeTask } from "@/lib/services/ai-service";
+import { routeTask as agenticFlowRoute } from "@/lib/services/agentic-flow-service";
 import { createSignal } from "@/lib/services/signal-service";
 import { processQueuedTasks } from "@/lib/services/engine";
 import type { AgentId } from "@/lib/agents/types";
@@ -29,8 +30,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Task title is required" }, { status: 400 });
     }
 
-    // Route the task to the best agent
-    const agentId = await routeTask(title.trim());
+    // Route the task: try agentic-flow Q-learning router first, fallback to AI service
+    let agentId: string;
+    const afRoute = await agenticFlowRoute(title.trim());
+    if (afRoute.confidence >= 0.8) {
+      agentId = afRoute.agent;
+    } else {
+      agentId = await routeTask(title.trim());
+    }
 
     // Create the task
     const task = await createTask(title.trim(), description, agentId as AgentId, 0);

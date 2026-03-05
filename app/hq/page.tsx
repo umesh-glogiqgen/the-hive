@@ -661,7 +661,13 @@ export default function HQPage() {
             { href: '/revenue',  label: '💰 Revenue' },
             { href: '/results',  label: '📊 All Outputs' },
             { href: '/pipeline', label: '⚙ Pipeline' },
-            { href: '/settings', label: '⚙ Settings' },
+            { href: '/settings',    label: '⚙ Settings' },
+            { href: '/founders',    label: '🚀 Founders' },
+            { href: '/hive-agents', label: '🤖 Sovereign' },
+            { href: '/phase9',      label: '⚡ Phase 9' },
+            { href: '/office',      label: '🏢 Office' },
+            { href: '/tools',       label: '🔧 Tools' },
+            { href: '/arsenal',     label: '🗡 Arsenal' },
           ].map(({ href, label }) => (
             <Link key={href} href={href}
               className="px-3 py-1.5 rounded-lg border border-white/5 text-[10px] text-white/30 hover:text-white/60 hover:border-white/20 transition-all">

@@ -6,10 +6,10 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://the-hive-iota.vercel
 export const metadata: Metadata = {
   title: "The Hive — Autonomous AI Company",
   description:
-    "33 AI agents, 7 teams, $0 cost. Watch them research, build, write, and ship — autonomously.",
+    "40 AI agents, 8 teams, $0 cost. Watch them research, build, write, and ship — autonomously.",
   openGraph: {
     title: "The Hive — Autonomous AI Company",
-    description: "33 AI agents working 24/7. Content, code, research, business, growth, intelligence — all autonomous.",
+    description: "40 AI agents working 24/7. Content, code, research, business, growth, intelligence — all autonomous.",
     url: APP_URL,
     siteName: "The Hive",
     type: "website",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "The Hive — Autonomous AI Company",
-    description: "33 AI agents, 7 teams, $0 cost. Building in public.",
+    description: "40 AI agents, 8 teams, $0 cost. Building in public.",
   },
   alternates: {
     types: {
