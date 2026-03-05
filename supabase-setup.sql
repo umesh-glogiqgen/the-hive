@@ -380,3 +380,29 @@ create policy "Service role upload images"
 create policy "Service role upload videos"
   on storage.objects for insert
   with check (bucket_id = 'videos');
+
+-- ============================================================
+-- Agent Inbox (AI-to-AI Communication Bus)
+-- Added: Phase 1 A2A messaging (Ruflo+Automaton pattern)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS agent_inbox (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_agent  TEXT NOT NULL,
+  to_agent    TEXT NOT NULL,
+  type        TEXT NOT NULL CHECK (type IN (
+    'delegate_task','task_complete','request_help','data_share',
+    'spawn_request','load_alert','coordination','escalate','ping','broadcast'
+  )),
+  payload     JSONB NOT NULL DEFAULT '{}',
+  priority    INTEGER NOT NULL DEFAULT 5 CHECK (priority BETWEEN 1 AND 10),
+  reply_to    UUID REFERENCES agent_inbox(id) ON DELETE SET NULL,
+  read        BOOLEAN NOT NULL DEFAULT false,
+  processed   BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_agent_inbox_to    ON agent_inbox(to_agent) WHERE processed = false;
+CREATE INDEX IF NOT EXISTS idx_agent_inbox_prio  ON agent_inbox(priority DESC, created_at ASC) WHERE processed = false;
+ALTER TABLE agent_inbox REPLICA IDENTITY FULL;
+ALTER TABLE agent_inbox ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "svc_full_inbox"  ON agent_inbox FOR ALL    USING (auth.role() = 'service_role');
+CREATE POLICY "anon_read_inbox" ON agent_inbox FOR SELECT USING (true);

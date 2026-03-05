@@ -3,6 +3,11 @@ import { callAI } from "@/lib/services/ai-service";
 import { sendAlert } from "@/lib/services/social-post";
 import { createSignal } from "@/lib/services/signal-service";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { detectHighLoad, spawnExtraWorkers } from "@/lib/services/agent-mesh";
+
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://the-hive-iota.vercel.app");
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -117,10 +122,23 @@ Keep each cycle under 80 words. Be decisive.` },
       `<b>Time:</b> ${elapsed}s`
     );
 
+    // ── 5. Load balancer — auto-spawn extra workers if teams overloaded ──────
+    const overloaded = await detectHighLoad();
+    let spawned: string[] = [];
+    if (overloaded.length > 0) {
+      spawned = await spawnExtraWorkers(overloaded, APP_URL);
+      await createSignal(
+        "sentinel",
+        "spawn",
+        `Load balancer: ${spawned.length} extra workers spawned for ${overloaded.map(t => t.team).join(", ")}`
+      );
+    }
+
     console.log("[CRON:ops] Done");
     return NextResponse.json({
       success: true,
       stats: { agents: agentCount, tasks: taskCount, signals: signalCount, recentCompleted: completed },
+      loadBalancer: { overloadedTeams: overloaded.length, spawned },
       elapsedMs: Date.now() - startedAt,
     });
 
