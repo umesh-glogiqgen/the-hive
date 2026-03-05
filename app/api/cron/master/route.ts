@@ -37,6 +37,7 @@ export async function GET() {
     ["find-clients",   "/api/cron/find-clients"],    // Hunter worldwide prospect search
     ["auto-freelance", "/api/cron/auto-freelance"],  // apply to freelance jobs
     ["money",          "/api/cron/money"],           // YouTube scripts + affiliate
+    ["founders",       "/api/cron/founders"],        // FOUNDERS team: global startup radar
   ];
 
   const triggered: string[] = [];
