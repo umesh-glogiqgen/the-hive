@@ -4,6 +4,7 @@ import { sendAlert } from "@/lib/services/social-post";
 import { createSignal } from "@/lib/services/signal-service";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { detectHighLoad, spawnExtraWorkers } from "@/lib/services/agent-mesh";
+import { distributeDaily } from "@/lib/services/automaton-service";
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -132,6 +133,12 @@ Keep each cycle under 80 words. Be decisive.` },
         "spawn",
         `Load balancer: ${spawned.length} extra workers spawned for ${overloaded.map(t => t.team).join(", ")}`
       );
+    }
+
+    // ── 6. Sovereign agent daily grant ────────────────────────────────────
+    const grantResult = await distributeDaily().catch(() => ({ updated: 0 }));
+    if (grantResult.updated > 0) {
+      await createSignal("hivemind", "coordination", `Daily credit grant: +10 credits to ${grantResult.updated} sovereign agents`);
     }
 
     console.log("[CRON:ops] Done");

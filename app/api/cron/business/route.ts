@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { findProspectsWorldwide } from "@/lib/services/prospect-service";
 import { findJobsAndGenerateProposals } from "@/lib/services/upwork-proposals";
+import { assignGigToAgent } from "@/lib/services/automaton-service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -36,6 +37,22 @@ export async function GET() {
       proposals_generated: proposals.proposalsGenerated,
       platforms: proposals.platforms,
     });
+
+    // ── Step 3: Assign top gig to a sovereign agent (Automaton-inspired) ──
+    let agentAssigned = null;
+    try {
+      if (proposals.jobsFound > 0) {
+        agentAssigned = await assignGigToAgent({
+          title: "Top gig from business pipeline",
+          description: "Apply to the best freelance opportunity found this run",
+          platform: proposals.platforms?.[0] || "Upwork",
+          budget: "TBD",
+        });
+      }
+    } catch { /* non-critical */ }
+    if (agentAssigned) {
+      results.push({ step: 3, action: "sovereign_agent_assigned", ...agentAssigned });
+    }
 
     return NextResponse.json({
       success: true,
