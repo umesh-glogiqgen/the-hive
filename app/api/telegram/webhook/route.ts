@@ -492,9 +492,22 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
     default:
       if (text.startsWith("/")) {
         reply = `Unknown command: ${cmd}\n\nType /help for all commands.`;
+      } else {
+        // Free-text message — route through natural language boss endpoint
+        await sendMessage(chatId, "🧠 Hivemind is processing your request...");
+        try {
+          const bossRes = await fetch(`${APP_URL}/api/boss`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text, source: "telegram" }),
+          });
+          const bossData = await bossRes.json();
+          reply = bossData.response || "I processed your request.";
+        } catch {
+          reply = "I had trouble processing that. Try a slash command like /help";
+        }
       }
-      // Ignore non-command messages
-      return;
+      break;
   }
 
   if (reply) {
