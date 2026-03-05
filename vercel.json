@@ -16,6 +16,8 @@
     { "path": "/api/cron/ops",            "schedule": "0 12 * * *"  },
     { "path": "/api/cron/money",          "schedule": "0 13 * * *"  },
     { "path": "/api/cron/auto-freelance", "schedule": "0 14 * * *"  },
-    { "path": "/api/cron/master",         "schedule": "0 6 * * 1"   }
+    { "path": "/api/cron/master",         "schedule": "0 6 * * 1"   },
+    { "path": "/api/cron/growth",         "schedule": "0 */6 * * *" },
+    { "path": "/api/cron/intel",          "schedule": "0 7 * * *"   }
   ]
 }
