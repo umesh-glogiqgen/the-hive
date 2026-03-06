@@ -19,6 +19,7 @@ import {
   extractEmailFromWebsite,
 } from "./camofox-search";
 import { sendIntroductionEmail } from "./outreach-service";
+import { validateEmail, isBusinessEmail, fetchGraphQLJobs, fetchDevITJobs } from "./free-apis-service";
 
 export interface Prospect {
   id: string;
@@ -1049,13 +1050,24 @@ export async function findProspectsWorldwide(): Promise<{
   // ── PHASE 1: Direct free APIs — always work on Vercel/GitHub Actions ─────
   await createSignal("hunter", "started", "Searching Reddit, HN, RemoteOK via direct APIs (no browser needed)...");
 
-  const [hnResult, remoteOKResult, redditDirectResult, arbeitnowResult, remotiveResult, hnHiringResult] = await Promise.allSettled([
+  const [hnResult, remoteOKResult, redditDirectResult, arbeitnowResult, remotiveResult, hnHiringResult, graphqlJobsResult, devitJobsResult] = await Promise.allSettled([
     searchHackerNewsDirect(),
     searchRemoteOKDirect(),
     searchRedditDirect(),
     searchArbeitnowDirect(),
     searchRemotiveDirect(),
     searchHNHiringThread(),  // monthly "Who is hiring?" thread — companies post emails directly
+    // NEW: free public APIs from github.com/public-apis/public-apis
+    fetchGraphQLJobs(["react", "nextjs", "typescript", "node"]).then(jobs => jobs.map(j => ({
+      company_name: j.company, contact_name: "", email: "", website: `https://${j.company.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`,
+      platform: "GraphQL Jobs", source_url: j.url, need: j.title, budget: j.salary ?? "",
+      industry: j.tags?.join(", ") ?? "", location: j.location, score: 82, found_by: "hunter",
+    } as NewProspect))),
+    fetchDevITJobs().then(jobs => jobs.map(j => ({
+      company_name: j.company, contact_name: "", email: "", website: guessCompanyWebsite(j.company) ?? "",
+      platform: "DevITjobs", source_url: j.url, need: j.title, budget: "",
+      industry: "Tech", location: j.location, score: 78, found_by: "hunter",
+    } as NewProspect))),
   ]);
 
   if (hnResult.status === "fulfilled" && hnResult.value.length > 0) {
@@ -1081,6 +1093,14 @@ export async function findProspectsWorldwide(): Promise<{
   if (hnHiringResult.status === "fulfilled" && hnHiringResult.value.length > 0) {
     allProspects.push(...hnHiringResult.value);
     platformsSearched.push("HackerNews-Hiring");
+  }
+  if (graphqlJobsResult.status === "fulfilled" && graphqlJobsResult.value.length > 0) {
+    allProspects.push(...graphqlJobsResult.value);
+    platformsSearched.push("GraphQL-Jobs");
+  }
+  if (devitJobsResult.status === "fulfilled" && devitJobsResult.value.length > 0) {
+    allProspects.push(...devitJobsResult.value);
+    platformsSearched.push("DevITjobs");
   }
 
   // ── PHASE 2: Camofox — deeper searches when running locally ─────────────
@@ -1211,12 +1231,24 @@ Output ONLY a JSON array (no email field — leave it out entirely):
       if (extracted) prospect.email = extracted;
     }
 
+    // Validate email before saving — skip disposable/invalid addresses
+    if (prospect.email && prospect.platform !== "AI-Generated") {
+      const validation = await validateEmail(prospect.email).catch(() => null);
+      if (validation && (validation.disposable || !validation.valid)) {
+        prospect.email = ""; // clear bad email — don't send to disposable addresses
+      }
+      // Prefer business emails — flag personal emails in notes
+      if (prospect.email && !isBusinessEmail(prospect.email)) {
+        prospect.notes = (prospect.notes ?? "") + " [personal email]";
+      }
+    }
+
     const result = await saveProspect(prospect);
     if (result) {
       saved++;
-      // Only auto-send intro email for REAL prospects with REAL emails
+      // Only auto-send intro email for REAL verified business emails
       // Never email AI-Generated platform prospects (their addresses are fictional)
-      if (result.email && result.platform !== "AI-Generated") {
+      if (result.email && result.platform !== "AI-Generated" && isBusinessEmail(result.email)) {
         sendIntroductionEmail(result.id).catch(console.error); // fire and forget
       }
     }
