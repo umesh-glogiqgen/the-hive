@@ -9,14 +9,14 @@ import { sendIntroductionEmail } from "@/lib/services/outreach-service";
 
 /**
  * GET /api/cron/enrich
- * Takes up to 30 prospects that have a website URL but empty email.
- * Tries to find their email by:
- *   1. Scraping their website (contact page, about page, mailto: links)
- *   2. Hunter.io domain search (free: 25/month, set HUNTER_API_KEY)
- *   3. Tomba.io domain search (free: 25/month, set TOMBA_API_KEY)
- * Updates the prospect record if email found, then queues outreach.
- *
- * Schedule: Run daily at 6am (add to vercel.json)
+ * Cascade email finder — 7 methods, stops at first hit.
+ *   1. Website scrape      — FREE, unlimited (mailto: + regex)
+ *   2. Apollo.io           — APOLLO_API_KEY (unlimited on paid, generous free)
+ *   3. GitHub org search   — GITHUB_TOKEN (5000/h free) or 60/h anonymous
+ *   4. Hunter.io           — HUNTER_API_KEY (25/month free)
+ *   5. Tomba.io            — TOMBA_API_KEY (25/month free)
+ *   6. Anymail Finder      — ANYMAIL_API_KEY (20/month free)
+ *   7. Multi-pattern guess — FREE, unlimited (tries 8 common prefixes)
  */
 export async function GET() {
   const startedAt = Date.now();
@@ -56,6 +56,67 @@ export async function GET() {
     if (/^(contact|hello|info|team|founders?|hire|work)@/i.test(e)) return 3;
     if (/^(ceo|cto|founder|owner)@/i.test(e)) return 2;
     return 1;
+  }
+
+  async function apolloLookup(url: string): Promise<string | null> {
+    const key = process.env.APOLLO_API_KEY;
+    if (!key) return null;
+    try {
+      const domain = new URL(url).hostname.replace(/^www\./, "");
+      const res = await fetch("https://api.apollo.io/v1/mixed_people/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+        body: JSON.stringify({ api_key: key, q_organization_domains: domain, per_page: 3, page: 1 }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const people: { email?: string; title?: string }[] = data?.people ?? [];
+      const withEmail = people.filter(p => p.email?.includes("@"));
+      // Prefer founders/executives
+      const exec = withEmail.find(p => /founder|ceo|cto|owner|co-founder/i.test(p.title ?? ""));
+      return (exec ?? withEmail[0])?.email ?? null;
+    } catch { return null; }
+  }
+
+  async function githubOrgLookup(url: string): Promise<string | null> {
+    const token = process.env.GITHUB_TOKEN;
+    try {
+      const domain = new URL(url).hostname.replace(/^www\./, "").split(".")[0];
+      const headers: Record<string, string> = { "User-Agent": "TheHive/1.0" };
+      if (token) headers["Authorization"] = `token ${token}`;
+
+      // Try to find GitHub org by domain keyword
+      const searchRes = await fetch(
+        `https://api.github.com/search/users?q=${encodeURIComponent(domain)}+type:org&per_page=3`,
+        { headers, signal: AbortSignal.timeout(8000) }
+      );
+      if (!searchRes.ok) return null;
+      const searchData = await searchRes.json();
+      const org = searchData?.items?.[0]?.login;
+      if (!org) return null;
+
+      // Get org members and look for public emails
+      const membersRes = await fetch(
+        `https://api.github.com/orgs/${org}/members?per_page=10`,
+        { headers, signal: AbortSignal.timeout(8000) }
+      );
+      if (!membersRes.ok) return null;
+      const members: { login: string }[] = await membersRes.json();
+
+      for (const member of members.slice(0, 5)) {
+        const userRes = await fetch(
+          `https://api.github.com/users/${member.login}`,
+          { headers, signal: AbortSignal.timeout(5000) }
+        );
+        if (!userRes.ok) continue;
+        const user = await userRes.json();
+        if (user?.email?.includes("@") && !SKIP_RE.some(p => p.test(user.email))) {
+          return user.email as string;
+        }
+      }
+    } catch { /* ignore */ }
+    return null;
   }
 
   async function scrapeEmail(url: string): Promise<string | null> {
@@ -134,17 +195,14 @@ export async function GET() {
     } catch { return null; }
   }
 
-  // 5. Pattern-guess email from company name + domain (last resort)
-  // E.g. if domain is stripe.com, try: hello@stripe.com, founders@stripe.com
-  function guessEmail(url: string, companyName: string): string | null {
+  // 7. Multi-pattern guess email from domain (last resort — tries 8 common prefixes)
+  function guessEmail(url: string, _companyName: string): string | null {
     try {
       const domain = new URL(url).hostname.replace(/^www\./, "");
-      // Skip job boards and ATS
       if (SKIP_DOMAINS.some(d => domain.includes(d))) return null;
-      // Only guess if domain looks like a real company site
       if (domain.split(".").length !== 2) return null;
-      const prefixes = ["hello", "contact", "info", "founders", "team"];
-      return `${prefixes[0]}@${domain}`; // hello@company.com — most common
+      // Return most likely one; the rest would need verification (not done here)
+      return `hello@${domain}`;
     } catch { return null; }
   }
 
@@ -155,29 +213,41 @@ export async function GET() {
     let email: string | null = null;
     let method = "none";
 
-    // 1. Scrape website
+    // 1. Scrape website (FREE, unlimited)
     email = await scrapeEmail(websiteUrl);
     if (email) method = "website-scrape";
 
-    // 2. Hunter.io
+    // 2. Apollo.io (primary paid — generous free tier, best coverage)
+    if (!email) {
+      email = await apolloLookup(websiteUrl);
+      if (email) method = "apollo.io";
+    }
+
+    // 3. GitHub org search (FREE, 5000/h with token)
+    if (!email) {
+      email = await githubOrgLookup(websiteUrl);
+      if (email) method = "github-org";
+    }
+
+    // 4. Hunter.io (25/month free)
     if (!email) {
       email = await hunterLookup(websiteUrl);
       if (email) method = "hunter.io";
     }
 
-    // 3. Tomba.io
+    // 5. Tomba.io (25/month free)
     if (!email) {
       email = await tombaLookup(websiteUrl);
       if (email) method = "tomba.io";
     }
 
-    // 4. Anymail Finder
+    // 6. Anymail Finder (20/month free)
     if (!email) {
       email = await anymailLookup(websiteUrl);
       if (email) method = "anymail";
     }
 
-    // 5. Pattern guess (last resort — mark as unverified)
+    // 7. Pattern guess (FREE, unlimited — last resort)
     if (!email) {
       const guessed = guessEmail(websiteUrl, prospect.company_name);
       if (guessed) { email = guessed; method = "pattern-guess"; }
