@@ -80,6 +80,8 @@ export async function GET() {
   const posted = {
     telegram: buzzResult.telegram ?? false,
     bluesky:  buzzResult.bluesky ?? false,
+    twitter:  buzzResult.twitter  ?? false,
+    discord:  buzzResult.discord  ?? false,
   };
 
   const output = ledger(

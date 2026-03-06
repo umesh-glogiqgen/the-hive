@@ -34,7 +34,7 @@ export interface V1PipelineOutput {
   socialPost: string;
   blogExcerpt: string;
   imageUrl: string;
-  posted: { telegram: boolean; bluesky: boolean };
+  posted: { telegram: boolean; bluesky: boolean; twitter?: boolean; discord?: boolean };
   leads?: string[];
   codeTemplate?: string;
   log: V1Result[];
