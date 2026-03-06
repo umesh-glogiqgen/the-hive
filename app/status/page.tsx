@@ -155,24 +155,55 @@ export default function StatusPage() {
           </div>
         </div>
 
+        {/* Quick Actions */}
+        <div className="bg-zinc-900 border border-zinc-700 rounded-xl p-6 mb-8">
+          <h2 className="text-lg font-semibold mb-4">Trigger Pipelines Now</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {[
+              { label: "Content + Post", path: "/api/cron/content", color: "bg-amber-500" },
+              { label: "Find Clients", path: "/api/cron/find-clients", color: "bg-pink-500" },
+              { label: "Send Outreach", path: "/api/cron/outreach", color: "bg-green-600" },
+              { label: "Enrich Emails", path: "/api/cron/enrich", color: "bg-blue-500" },
+              { label: "V1 Pipeline", path: "/api/v1/run", color: "bg-purple-500" },
+              { label: "Master (All)", path: "/api/cron/master", color: "bg-red-500" },
+            ].map(({ label, path, color }) => (
+              <a
+                key={path}
+                href={path}
+                target="_blank"
+                className={`${color} hover:opacity-80 text-white text-xs font-bold px-4 py-3 rounded-lg text-center transition-opacity`}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+        </div>
+
         {/* What Kevin Must Do */}
         <div className="bg-zinc-900 border border-amber-700 rounded-xl p-6">
           <h2 className="text-lg font-semibold text-amber-400 mb-4">Kevin Must Do (to unlock everything)</h2>
           <ol className="space-y-3 text-sm">
             {[
+              { done: true,  task: "Database set up — 40 agents, 25K signals, 229 posts ✅" },
               { done: false, task: "Vercel → Environment Variables → NEXT_PUBLIC_APP_URL = https://the-hive-iota.vercel.app" },
               { done: false, task: "Vercel → Environment Variables → APOLLO_API_KEY = U_OwJFeMWE_u9YHSXTVm2Q" },
-              { done: false, task: "Supabase → SQL Editor → run MASTER-MIGRATION.sql (in the-hive/ folder)" },
+              { done: false, task: "Vercel → Environment Variables → GMAIL_USER = klenin795@gmail.com + GMAIL_APP_PASSWORD (create App Password at myaccount.google.com/apppasswords)" },
               { done: false, task: "LinkedIn → developer.linkedin.com → re-auth → get new LINKEDIN_ACCESS_TOKEN" },
               { done: false, task: "Reddit → create app at reddit.com/prefs/apps → get REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET" },
               { done: false, task: "Instagram → Meta Business → get INSTAGRAM_BUSINESS_ACCOUNT_ID + INSTAGRAM_ACCESS_TOKEN" },
             ].map((item, i) => (
               <li key={i} className="flex gap-3">
-                <span className="text-amber-500 font-bold">{i + 1}.</span>
-                <span className="text-zinc-300">{item.task}</span>
+                <span className={item.done ? "text-green-400 font-bold" : "text-amber-500 font-bold"}>{i + 1}.</span>
+                <span className={item.done ? "text-green-300 line-through opacity-60" : "text-zinc-300"}>{item.task}</span>
               </li>
             ))}
           </ol>
+
+          <div className="mt-6 p-4 bg-amber-950/40 border border-amber-800/50 rounded-lg text-sm text-amber-200">
+            <p className="font-bold mb-2">📧 Email Outreach Status:</p>
+            <p>2,891 emails generated. Currently previewing via Telegram (not sent to real clients yet).</p>
+            <p className="mt-1 text-amber-300/70">Set GMAIL_USER + GMAIL_APP_PASSWORD → emails go directly to real clients automatically.</p>
+          </div>
         </div>
 
       </div>
