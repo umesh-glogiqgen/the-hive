@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   postToTelegram,
   postToBluesky,
+  postToTwitter,
   postToDiscord,
   postToMastodon,
   postToDevTo,
@@ -28,16 +29,17 @@ export async function POST(req: Request) {
   const results = await Promise.allSettled([
     postToTelegram(testMessage),
     postToBluesky(testMessage.slice(0, 300)),
+    postToTwitter(testMessage.slice(0, 280)),
     postToDiscord(testMessage),
     postToMastodon(testMessage.slice(0, 500)),
     postToDevTo(
-      `The Hive — 33 AI Agents Running Autonomously (${new Date().toLocaleDateString()})`,
+      `The Hive — 40 AI Agents Running Autonomously (${new Date().toLocaleDateString()})`,
       testMessage + "\n\nBuilt with Next.js + Groq + Supabase + Pollinations.ai",
       ["ai", "automation", "buildinpublic", "agents"]
     ),
   ]);
 
-  const platforms = ["telegram", "bluesky", "discord", "mastodon", "devto"];
+  const platforms = ["telegram", "bluesky", "twitter", "discord", "mastodon", "devto"];
   const summary = results.map((r, i) => {
     if (r.status === "fulfilled") {
       return {
