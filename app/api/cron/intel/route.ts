@@ -17,6 +17,8 @@ import { callAI } from "@/lib/services/ai-service";
 import { sendAlert } from "@/lib/services/social-post";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSignal } from "@/lib/services/signal-service";
+import { getDailyCompetitorDigest, analyzeCompetitor } from "@/lib/services/rival-service";
+import { analyzeSystemPerformance, getWeeklySummary } from "@/lib/services/oracle-service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -232,12 +234,14 @@ export async function GET() {
             "Multi-agent systems showing 10x productivity gains",
           ];
 
-    // ── 2. Run analysis pipeline in parallel ───────────────────────────────
-    log.push("Running competitor analysis + threat assessment + forecast...");
-    const [compResult, threatResult, forecastResult] = await Promise.allSettled([
+    // ── 2. Run analysis pipeline in parallel — real services ───────────────
+    log.push("Rival + Oracle + Phantom: running parallel intelligence gathering...");
+    const [compResult, threatResult, forecastResult, rivalDigest, oracleReport] = await Promise.allSettled([
       analyzeCompetitors(newsItems),
       assessThreats(newsItems, ""),
       generateMarketForecast(newsItems),
+      getDailyCompetitorDigest(),           // Rival service — structured alerts
+      analyzeSystemPerformance(1),          // Oracle service — yesterday's performance
     ]);
 
     const competitorAnalysis =
@@ -252,6 +256,33 @@ export async function GET() {
       forecastResult.status === "fulfilled"
         ? forecastResult.value
         : "Forecast unavailable.";
+
+    // Process Rival structured alerts
+    if (rivalDigest.status === "fulfilled" && rivalDigest.value.length > 0) {
+      const highAlert = rivalDigest.value.find((a) => a.urgency === "high");
+      if (highAlert) {
+        await sendAlert(
+          `⚠️ <b>Rival Alert [HIGH]</b>\n\n<b>${highAlert.competitor}</b>: ${highAlert.summary}\n\n<b>Action:</b> ${highAlert.actionable}`
+        );
+        await createSignal("rival", "competitor_alert", `[HIGH] ${highAlert.competitor}: ${highAlert.summary.slice(0, 100)}`);
+        log.push(`Rival: HIGH alert for ${highAlert.competitor}`);
+      }
+      // Save all alerts
+      for (const alert of rivalDigest.value) {
+        await createSignal("rival", "intel", `[${alert.urgency.toUpperCase()}] ${alert.competitor}: ${alert.summary.slice(0, 80)}`);
+      }
+    }
+
+    // Process Oracle performance report
+    if (oracleReport.status === "fulfilled") {
+      const report = oracleReport.value;
+      await createSignal(
+        "oracle",
+        "performance_report",
+        `Oracle: ${report.totalSignals} signals · top agents: ${report.topPerformingAgents.slice(0,3).map(a=>a.agentName).join(",")} · outlook: ${report.predictedRevenue}`
+      );
+      log.push(`Oracle: ${report.totalSignals} signals analyzed, revenue outlook: ${report.predictedRevenue}`);
+    }
 
     log.push("Analysis complete.");
 
@@ -287,10 +318,32 @@ export async function GET() {
       `Daily intel briefing sent: ${uniqueNews.length} signals analyzed`
     );
 
-    // ── 7. Check if Monday — send weekly competitor report ─────────────────
+    // ── 7. Check if Monday — weekly reports ────────────────────────────────
     const isMonday = new Date().getDay() === 1;
     if (isMonday) {
-      log.push("Monday: generating weekly competitor deep-dive...");
+      log.push("Monday: Oracle weekly summary + Rival deep-dive...");
+
+      // Oracle weekly summary
+      try {
+        const oracleWeeklySummary = await getWeeklySummary();
+        await sendAlert(`📊 <b>Oracle Weekly Performance Report</b>\n\n${oracleWeeklySummary}\n\n<i>Oracle agent — data-driven analysis</i>`);
+        await createSignal("oracle", "weekly_report", oracleWeeklySummary.slice(0, 200));
+        log.push("Oracle weekly report sent.");
+      } catch { /* non-critical */ }
+
+      // Top competitor deep-dive: pick the #1 competitor
+      try {
+        const topComp = await analyzeCompetitor("CrewAI", "AI multi-agent framework, direct competitor to The Hive");
+        await sendAlert(
+          `🔍 <b>Deep Dive: ${topComp.name}</b>\n\n` +
+          `Positioning: ${topComp.positioning}\n` +
+          `Weaknesses: ${topComp.weaknesses.join(" · ")}\n\n` +
+          `The Hive opportunities:\n${topComp.opportunities.map(o => `• ${o}`).join("\n")}`
+        );
+        log.push(`Rival: deep-dive on ${topComp.name} sent.`);
+      } catch { /* non-critical */ }
+
+      log.push("Monday: generating weekly competitor landscape report...");
       const weeklyCompReport = await callAI(
         [
           {

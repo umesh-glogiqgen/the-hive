@@ -18,6 +18,9 @@ import { callAI } from "@/lib/services/ai-service";
 import { postToAllConfigured, sendAlert } from "@/lib/services/social-post";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSignal } from "@/lib/services/signal-service";
+import { researchKeywords, auditPageSEO } from "@/lib/services/rank-service";
+import { generateReelScript, generateReelIdeas } from "@/lib/services/reel-service";
+import { postToLinkedInViral, isOptimalLinkedInTime } from "@/lib/services/linkedin-viral";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -301,27 +304,81 @@ export async function GET() {
     await saveGrowthInsight("twitter_thread", thread);
     log.push("Twitter thread generated.");
 
-    // ── 5. SEO analysis ────────────────────────────────────────────────────
-    log.push("Running SEO analysis...");
-    const seoAnalysis = await generateSEOAnalysis(allTrends);
-    if (seoAnalysis) {
-      results.seoInsights = seoAnalysis.slice(0, 200);
-      await saveGrowthInsight("seo", seoAnalysis);
+    // ── 5. SEO analysis — Rank agent keyword research ──────────────────────
+    log.push("Rank agent: running keyword research...");
+    const primaryTopic = allTrends[0] || "AI agents for business automation";
+    const [seoAnalysis, keywordCluster] = await Promise.allSettled([
+      generateSEOAnalysis(allTrends),
+      researchKeywords(primaryTopic),
+    ]);
+    if (seoAnalysis.status === "fulfilled" && seoAnalysis.value) {
+      results.seoInsights = seoAnalysis.value.slice(0, 200);
+      await saveGrowthInsight("seo", seoAnalysis.value);
+    }
+    if (keywordCluster.status === "fulfilled") {
+      const kw = keywordCluster.value;
+      results.keywords = { primary: kw.primary, secondary: kw.secondary, difficulty: kw.difficulty };
+      await createSignal("rank", "seo_research", `Keywords: "${kw.primary}" (${kw.difficulty}) — ${kw.monthlySearches}/mo`);
+      log.push(`Rank: target keyword "${kw.primary}" (${kw.difficulty} difficulty)`);
     }
 
-    // ── 6. Community engagement plan ──────────────────────────────────────
-    log.push("Generating community engagement plan...");
+    // ── 5b. Homepage SEO audit ──────────────────────────────────────────────
+    try {
+      const homeAudit = await auditPageSEO(APP_URL, "The Hive — 40 AI agents, 8 teams, autonomous company");
+      results.seoAudit = { score: homeAudit.score, quickWins: homeAudit.quickWins };
+      await createSignal("rank", "seo_audit", `Homepage SEO score: ${homeAudit.score}/100 — ${homeAudit.quickWins[0] || "no quick wins"}`);
+      log.push(`Rank: homepage SEO score ${homeAudit.score}/100`);
+    } catch { /* non-critical */ }
+
+    // ── 6. Reel agent — generate short-form video scripts ─────────────────
+    log.push("Reel agent: generating video scripts...");
+    try {
+      const reelTopic = allTrends[1] || "How AI agents replaced my entire team";
+      const [reelScript, reelIdeas] = await Promise.allSettled([
+        generateReelScript(reelTopic, "reels"),
+        generateReelIdeas("AI agents + autonomous business"),
+      ]);
+      if (reelScript.status === "fulfilled") {
+        const rs = reelScript.value;
+        results.reelScript = { hook: rs.hook, duration: rs.duration, hashtags: rs.hashtags };
+        await saveGrowthInsight("reel_script", `Hook: ${rs.hook}\n\nScript: ${rs.script}\n\nCaption: ${rs.caption}`);
+        await createSignal("reel", "content_created", `Reel script: "${rs.hook.slice(0, 60)}"`);
+        log.push(`Reel: "${rs.hook.slice(0, 50)}..."`);
+      }
+      if (reelIdeas.status === "fulfilled") {
+        results.reelIdeas = reelIdeas.value;
+        log.push(`Reel: ${reelIdeas.value.length} video ideas generated`);
+      }
+    } catch { /* non-critical */ }
+
+    // ── 6b. Community engagement plan ────────────────────────────────────
+    log.push("Orbit agent: community engagement plan...");
     const engagementPlan = await generateEngagementPlan(
       allTrends.length > 0 ? allTrends.slice(0, 5) : ["AI agents autonomy", "SaaS automation"]
     );
     results.engagementPlan = engagementPlan.slice(0, 200);
     await saveGrowthInsight("engagement", engagementPlan);
 
-    // ── 7. Post LinkedIn content to social platforms ───────────────────────
-    log.push("Posting LinkedIn-style content to platforms...");
+    // ── 7. Post to LinkedIn (viral-optimized) + all platforms ──────────────
+    log.push("Posting LinkedIn-style content (viral-optimized)...");
     const fullPost = `${linkedInPost.slice(0, 250)}\n\n#AIAgents #TheHive #BuildInPublic`;
-    const postResults = await postToAllConfigured(fullPost, undefined, threadTopic);
-    const posted = postResults.filter((r) => r.success).map((r) => r.platform);
+
+    // LinkedIn viral posting (optimal timing aware)
+    const linkedInSchedule = isOptimalLinkedInTime();
+    log.push(`LinkedIn optimal time: ${linkedInSchedule ? "YES — posting now" : "not optimal — posting anyway"}`);
+
+    const [liResult, otherResults] = await Promise.allSettled([
+      postToLinkedInViral(linkedInPost, undefined, threadTopic),
+      postToAllConfigured(fullPost, undefined, threadTopic),
+    ]);
+
+    const posted: string[] = [];
+    if (liResult.status === "fulfilled" && liResult.value.success) {
+      posted.push(`linkedin(viral,score:${liResult.value.viralScore ?? "?"})`);
+    }
+    if (otherResults.status === "fulfilled") {
+      posted.push(...otherResults.value.filter((r) => r.success && r.platform !== "linkedin").map((r) => r.platform));
+    }
     log.push(`Posted to: ${posted.join(", ") || "none"}`);
     results.posted = posted;
 
@@ -345,10 +402,14 @@ export async function GET() {
     const elapsed = Math.round((Date.now() - startedAt) / 1000);
     const trendList = allTrends.slice(0, 3).map((t) => `• ${t.slice(0, 60)}`).join("\n");
 
+    const kwInfo = results.keywords ? ` · Rank: "${(results.keywords as {primary:string}).primary}"` : "";
+    const reelInfo = results.reelScript ? ` · Reel: ${(results.reelScript as {duration:number}).duration}s script` : "";
+    const seoInfo = results.seoAudit ? ` · SEO: ${(results.seoAudit as {score:number}).score}/100` : "";
+
     await sendAlert(
       `🌱 <b>Daily Growth Pipeline Done</b>\n\n` +
         `<b>Top Trends:</b>\n${trendList || "• No trends found today"}\n\n` +
-        `<b>Actions:</b> LinkedIn post + Twitter thread + engagement plan\n` +
+        `<b>Agents:</b> Rank${kwInfo}${seoInfo} · Reel${reelInfo} · Orbit engaged · Vibe posted\n` +
         `<b>Posted to:</b> ${posted.length} platforms\n` +
         `<b>Time:</b> ${elapsed}s`
     );

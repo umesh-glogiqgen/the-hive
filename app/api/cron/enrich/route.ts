@@ -119,6 +119,35 @@ export async function GET() {
     } catch { return null; }
   }
 
+  // 4. Anymail Finder — free 20 lookups/month. Sign up: anymailfinder.com
+  async function anymailLookup(url: string): Promise<string | null> {
+    const key = process.env.ANYMAIL_API_KEY;
+    if (!key) return null;
+    try {
+      const domain = new URL(url).hostname.replace(/^www\./, "");
+      const res = await fetch(`https://api.anymailfinder.com/v5.0/search/company.json?domain=${domain}&api_key=${key}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.emails?.[0]?.email ?? null;
+    } catch { return null; }
+  }
+
+  // 5. Pattern-guess email from company name + domain (last resort)
+  // E.g. if domain is stripe.com, try: hello@stripe.com, founders@stripe.com
+  function guessEmail(url: string, companyName: string): string | null {
+    try {
+      const domain = new URL(url).hostname.replace(/^www\./, "");
+      // Skip job boards and ATS
+      if (SKIP_DOMAINS.some(d => domain.includes(d))) return null;
+      // Only guess if domain looks like a real company site
+      if (domain.split(".").length !== 2) return null;
+      const prefixes = ["hello", "contact", "info", "founders", "team"];
+      return `${prefixes[0]}@${domain}`; // hello@company.com — most common
+    } catch { return null; }
+  }
+
   for (const prospect of prospects) {
     const websiteUrl = prospect.website || prospect.source_url;
     if (!websiteUrl) continue;
@@ -140,6 +169,18 @@ export async function GET() {
     if (!email) {
       email = await tombaLookup(websiteUrl);
       if (email) method = "tomba.io";
+    }
+
+    // 4. Anymail Finder
+    if (!email) {
+      email = await anymailLookup(websiteUrl);
+      if (email) method = "anymail";
+    }
+
+    // 5. Pattern guess (last resort — mark as unverified)
+    if (!email) {
+      const guessed = guessEmail(websiteUrl, prospect.company_name);
+      if (guessed) { email = guessed; method = "pattern-guess"; }
     }
 
     results.push({ company: prospect.company_name, email, method });
