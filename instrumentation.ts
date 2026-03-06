@@ -18,6 +18,10 @@ export async function register() {
   // Don't auto-run during Vercel builds
   if (process.env.VERCEL_ENV === "preview") return;
 
+  // Don't auto-run locally — pipelines consume too much RAM when firing all at once
+  // Use the /today page trigger buttons instead, or run curl manually
+  if (!process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL.includes("localhost")) return;
+
   // NEXT_PUBLIC_APP_URL must be set in Vercel dashboard (e.g. https://your-app.vercel.app)
   // VERCEL_URL is auto-set by Vercel to the deployment URL (no https:// prefix)
   const BASE_URL =

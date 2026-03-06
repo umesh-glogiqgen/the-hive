@@ -50,22 +50,50 @@ async function generateLocal(prompt: string, width: number, height: number): Pro
 let providerIndex = 0;
 
 // Validate that an image URL actually has real content (not blank/dark/broken)
-// Real images are >15KB. Dark/blank Pollinations images are often <5KB.
+// Uses HEAD request only — no memory allocation, no ArrayBuffer crash
 async function validateImageUrl(url: string): Promise<boolean> {
-  // Skip data URLs (can't validate easily) and placehold.co (always valid)
   if (url.startsWith("data:") || url.includes("placehold.co")) return true;
   try {
     const res = await fetch(url, {
-      method: "GET",
-      signal: AbortSignal.timeout(15_000),
+      method: "HEAD",
+      signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return false;
     const contentLength = res.headers.get("content-length");
-    if (contentLength && parseInt(contentLength) < 10_000) return false; // <10KB = blank image
-    const buf = await res.arrayBuffer();
-    return buf.byteLength > 10_000; // must be > 10KB to be a real image
+    if (contentLength) return parseInt(contentLength) > 10_000;
+    return true;
   } catch {
     return false;
+  }
+}
+
+// Upload any image URL to Supabase Storage for a permanent public URL.
+// Downloads one image at a time (safe for memory — single image ~100-500KB).
+async function uploadToSupabase(imageUrl: string): Promise<string> {
+  try {
+    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) return imageUrl; // fallback to original URL
+
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength < 5_000) return imageUrl; // too small = broken
+
+    const ext = imageUrl.includes(".png") ? "png" : "jpg";
+    const fileName = `hive-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error } = await supabaseAdmin.storage
+      .from("images")
+      .upload(fileName, buf, { contentType: `image/${ext === "png" ? "png" : "jpeg"}`, upsert: false });
+
+    if (error) {
+      console.warn("[ImageGen] Supabase upload failed:", error.message, "— using original URL");
+      return imageUrl;
+    }
+
+    const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
+    console.log(`[ImageGen] Uploaded to Supabase: ${fileName}`);
+    return urlData.publicUrl;
+  } catch (err) {
+    console.warn("[ImageGen] Upload failed:", err instanceof Error ? err.message : "unknown");
+    return imageUrl; // fallback to original URL
   }
 }
 
@@ -144,27 +172,7 @@ const PROVIDERS = [
       const encoded = encodeURIComponent(prompt);
       const seed = Math.floor(Math.random() * 999999);
       const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
-
-      const res = await fetch(lazyUrl, { signal: AbortSignal.timeout(45_000) });
-      if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-
-      // Validate: real images are >10KB. Dark/blank images from Pollinations are very small.
-      if (buf.byteLength < 10_000) throw new Error(`Pollinations returned tiny image (${buf.byteLength} bytes) — likely blank/dark`);
-
-      const fileName = `pollinations-${Date.now()}-${seed}.jpg`;
-      try {
-        const { error } = await supabaseAdmin.storage
-          .from("images")
-          .upload(fileName, buf, { contentType: "image/jpeg", upsert: false });
-        if (!error) {
-          const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
-          return urlData.publicUrl;
-        }
-      } catch {
-        // Supabase upload failed — lazy URL is validated already (we fetched it above)
-      }
-      // Return lazy URL only if we confirmed content was real (>10KB)
+      // Pollinations lazy URLs expire — must upload to Supabase for permanent storage
       return lazyUrl;
     },
   },
@@ -212,9 +220,10 @@ export async function generateImage(prompt: string, width = 1024, height = 1024)
         }
 
         console.log(`✓ Image generated via ${provider.name}`);
-        // Move to next provider for next request (load balancing)
         providerIndex = (currentIndex + 1) % PROVIDERS.length;
-        return url;
+        // Upload to Supabase for a permanent URL (temporary URLs break after hours)
+        const permanentUrl = await uploadToSupabase(url);
+        return permanentUrl;
       }
     } catch (err) {
       console.error(`✗ ${provider.name} failed:`, err instanceof Error ? err.message : "unknown");
