@@ -585,11 +585,15 @@ async function searchRemoteOKDirect(): Promise<NewProspect[]> {
       for (const job of jobs) {
         if (!job.company || !job.position) continue;
         const jobTags = Array.isArray(job.tags) ? (job.tags as string[]).join(", ") : "";
+        // apply_url is often the ATS link — try to get the real company site
+        const remoteOKSite = inferCompanyWebsiteFromATS(String(job.apply_url || ""))
+          || guessCompanyWebsite(String(job.company))
+          || String(job.company_url || "");
         prospects.push({
           company_name: String(job.company),
           contact_name: "",
-          email:        "",   // RemoteOK never exposes emails — intentionally empty
-          website:      String(job.apply_url || job.url || ""),
+          email:        "",   // RemoteOK never exposes emails — will be enriched later
+          website:      remoteOKSite,
           platform:     "RemoteOK",
           source_url:   String(job.url || `https://remoteok.io/l/${job.slug}`),
           need:         `${String(job.position)} — ${jobTags}`,
@@ -627,6 +631,21 @@ function extractEmailsFromText(text: string): string[] {
   }
 
   return [...results];
+}
+
+// ── Infer company website from company name (for job board prospects) ─────────
+function guessCompanyWebsite(companyName: string): string | null {
+  if (!companyName || companyName.length < 2) return null;
+  // Clean: lowercase, remove punctuation, collapse whitespace
+  const slug = companyName
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .trim()
+    .replace(/\s+(gmbh|llc|inc|ltd|co|corp|technologies|tech|solutions|group|ag|bv|sas|sarl|ug)$/gi, "")
+    .trim()
+    .replace(/\s+/g, "");
+  if (!slug || slug.length < 2) return null;
+  return `https://${slug}.com`;
 }
 
 // ── Infer real company website from ATS tracker URLs ─────────────────────────
@@ -765,11 +784,13 @@ async function searchArbeitnowDirect(): Promise<NewProspect[]> {
       );
       if (!isRelevant) continue;
 
+      // Use company_url if available, else guess from company name
+      const arbeitnowSite = String(job.company_url || guessCompanyWebsite(String(job.company_name)) || "");
       prospects.push({
         company_name: String(job.company_name),
         contact_name: "",
-        email:        "",  // Arbeitnow doesn't expose emails
-        website:      String(job.url || ""),
+        email:        "",  // Arbeitnow doesn't expose emails — will be enriched later
+        website:      arbeitnowSite,
         platform:     "Arbeitnow",
         source_url:   String(job.url || "https://arbeitnow.com"),
         need:         `${String(job.title)} — ${tags}`,
@@ -810,11 +831,13 @@ async function searchRemotiveDirect(): Promise<NewProspect[]> {
         );
         if (!isRelevant) continue;
 
+        const remotiveSite = String(job.company_website || "")
+          || guessCompanyWebsite(String(job.company_name));
         prospects.push({
           company_name: String(job.company_name),
           contact_name: "",
-          email:        "",  // Remotive doesn't expose contact emails
-          website:      String(job.url || ""),
+          email:        "",  // Remotive doesn't expose contact emails — will be enriched
+          website:      remotiveSite || "",
           platform:     "Remotive",
           source_url:   String(job.url || "https://remotive.com"),
           need:         `${String(job.title)} — ${tags}`,
