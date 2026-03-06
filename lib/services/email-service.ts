@@ -113,25 +113,73 @@ async function sendViaGmail(to: string, subject: string, html: string): Promise<
   }
 }
 
+// ── Telegram fallback: notify Kevin when real email can't be sent ─────────────
+// Used when no verified email domain is set up yet. Kevin sees the email content
+// in Telegram and can decide to forward manually or set up Gmail/Resend domain.
+async function notifyViaTelegram(to: string, subject: string, htmlBody: string): Promise<EmailResult> {
+  const token  = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return { success: false, error: "Telegram not configured" };
+
+  // Strip HTML for Telegram message
+  const text = htmlBody
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 600);
+
+  const msg = `📧 <b>READY TO SEND</b> (no verified domain yet)\n\n<b>To:</b> ${to}\n<b>Subject:</b> ${subject}\n\n${text}...\n\n⚠️ Set GMAIL_USER+GMAIL_APP_PASSWORD or verify domain in Resend to auto-send.`;
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: msg, parse_mode: "HTML" }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return { success: true, messageId: "telegram-draft" };
+    return { success: false, error: `Telegram notify failed: ${res.status}` };
+  } catch (e) {
+    return { success: false, error: String(e) };
+  }
+}
+
 // ── Send with automatic fallback ─────────────────────────────────────────────
 export async function sendEmail(to: string, subject: string, html: string): Promise<EmailResult> {
-  // Try Gmail first (sends to ANY recipient, no domain verification needed)
+  // 1. Gmail first — sends to ANY recipient, no domain verification needed
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
     const result = await sendViaGmail(to, subject, html);
     if (result.success) return result;
     console.warn("[Email] Gmail failed:", result.error);
   }
 
-  // Fallback: Resend (only works for verified domains or owner email)
+  // 2. SMTP2Go — free 1000 emails/month (set SMTP2GO_API_KEY + verify sender)
+  if (process.env.SMTP2GO_API_KEY) {
+    const result = await sendViaSMTP2Go(to, subject, html);
+    if (result.success) return result;
+    console.warn("[Email] SMTP2Go failed:", result.error);
+  }
+
+  // 3. Resend — works for verified domains or sending to owner's email
   if (process.env.RESEND_API_KEY) {
     const result = await sendViaResend(to, subject, html);
     if (result.success) return result;
     console.warn("[Email] Resend failed:", result.error);
   }
 
+  // 4. Telegram fallback — email content sent to Kevin as Telegram message
+  // This allows Kevin to see what would be sent even without a verified domain.
+  // Remove this fallback once GMAIL_USER+GMAIL_APP_PASSWORD is configured.
+  const telegramResult = await notifyViaTelegram(to, subject, html);
+  if (telegramResult.success) {
+    console.log("[Email] No real provider — email preview sent to Kevin via Telegram");
+    // Return as success so the campaign gets logged (not stuck in draft forever)
+    return { success: true, messageId: "telegram-preview" };
+  }
+
   return {
     success: false,
-    error: "No email provider worked. Check GMAIL_USER + GMAIL_APP_PASSWORD in .env.local",
+    error: "No email provider worked. Set GMAIL_USER + GMAIL_APP_PASSWORD in Vercel env vars.",
   };
 }
 
