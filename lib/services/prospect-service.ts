@@ -988,6 +988,31 @@ async function lookupEmailViaTomba(websiteUrl: string): Promise<string | null> {
   }
 }
 
+// ── Email finder via Apollo.io (1000+ lookups/month — most powerful free B2B DB)
+// Get key: apollo.io → Sign Up → API → Key: U_OwJFeMWE_u9YHSXTVm2Q
+// Set APOLLO_API_KEY in Vercel + .env.local
+async function lookupEmailViaApollo(websiteUrl: string): Promise<string | null> {
+  const key = process.env.APOLLO_API_KEY;
+  if (!key) return null;
+  let domain: string;
+  try { domain = new URL(websiteUrl).hostname.replace(/^www\./, ""); } catch { return null; }
+  try {
+    const res = await fetch("https://api.apollo.io/v1/mixed_people/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+      body: JSON.stringify({ api_key: key, q_organization_domains: domain, per_page: 5, page: 1 }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const people: { email?: string; title?: string }[] = data?.people ?? [];
+    const withEmail = people.filter(p => p.email?.includes("@"));
+    // Prefer founders/executives, fall back to first result
+    const exec = withEmail.find(p => /founder|ceo|cto|owner|co-founder|director|president/i.test(p.title ?? ""));
+    return (exec ?? withEmail[0])?.email ?? null;
+  } catch { return null; }
+}
+
 // ── Main: find prospects across ALL platforms ─────────────────────────────────
 export async function findProspectsWorldwide(): Promise<{
   found: number;
@@ -1137,22 +1162,27 @@ Output ONLY a JSON array (no email field — leave it out entirely):
       if (realSite) prospect.website = realSite;
     }
 
-    // Try lightweight direct extraction first (works on Vercel, no Camofox)
+    // METHOD 1: Direct website scraping (works on Vercel, no Camofox)
     if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
       const extracted = await extractEmailFromWebsiteDirect(prospect.website).catch(() => null);
       if (extracted) prospect.email = extracted;
     }
-    // If still no email, try Hunter.io free API (25 searches/month)
+    // METHOD 2: Apollo.io — most powerful B2B database (1000+ credits/month)
+    // Key: U_OwJFeMWE_u9YHSXTVm2Q (set APOLLO_API_KEY in Vercel + .env.local)
+    if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated" && process.env.APOLLO_API_KEY) {
+      prospect.email = await lookupEmailViaApollo(prospect.website).catch(() => null) ?? prospect.email;
+    }
+    // METHOD 3: Hunter.io free API (25 searches/month)
     if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
       const extracted = await lookupEmailViaHunterIO(prospect.website).catch(() => null);
       if (extracted) prospect.email = extracted;
     }
-    // If still no email, try Tomba.io free API (25 searches/month)
+    // METHOD 4: Tomba.io free API (25 searches/month)
     if (!prospect.email && prospect.website && prospect.platform !== "AI-Generated") {
       const extracted = await lookupEmailViaTomba(prospect.website).catch(() => null);
       if (extracted) prospect.email = extracted;
     }
-    // If still no email and Camofox is available, try the deeper browser-based extraction
+    // METHOD 5: Camofox browser-based extraction (deepest — only when running locally)
     if (!prospect.email && prospect.website && camofoxAvailable) {
       const extracted = await extractEmailFromWebsite(prospect.website).catch(() => null);
       if (extracted) prospect.email = extracted;

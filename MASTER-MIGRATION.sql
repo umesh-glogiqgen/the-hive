@@ -644,8 +644,62 @@ ON CONFLICT (id) DO UPDATE SET
   icon   = EXCLUDED.icon;
 
 -- ============================================================
--- DONE! All 17 tables created, 40 agents seeded.
+-- TABLE 18: AGENT OUTPUTS (real content agents create)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS agent_outputs (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id    TEXT NOT NULL,
+  agent_name  TEXT NOT NULL,
+  type        TEXT NOT NULL CHECK (type IN ('content','image','code','job','analysis','video','report')),
+  title       TEXT NOT NULL,
+  description TEXT,
+  content     JSONB DEFAULT '{}',
+  url         TEXT,
+  status      TEXT DEFAULT 'published' CHECK (status IN ('draft','published')),
+  created_at  TIMESTAMPTZ DEFAULT now(),
+  updated_at  TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_agent_outputs_created  ON agent_outputs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_agent_outputs_type     ON agent_outputs(type);
+CREATE INDEX IF NOT EXISTS idx_agent_outputs_agent    ON agent_outputs(agent_id);
+ALTER TABLE agent_outputs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public read outputs" ON agent_outputs;
+CREATE POLICY "Public read outputs" ON agent_outputs FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Service write outputs" ON agent_outputs;
+CREATE POLICY "Service write outputs" ON agent_outputs FOR ALL USING (true);
+
+-- ============================================================
+-- TABLE 19: RATE OBSERVATIONS (market rate intelligence)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS rate_observations (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  skill       TEXT NOT NULL,
+  platform    TEXT NOT NULL,
+  rate_min    NUMERIC,
+  rate_max    NUMERIC,
+  rate_type   TEXT NOT NULL,
+  raw_budget  TEXT NOT NULL,
+  job_title   TEXT NOT NULL,
+  job_url     TEXT NOT NULL,
+  job_id      TEXT NOT NULL,
+  observed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS rate_obs_job_id_idx  ON rate_observations(job_id);
+CREATE INDEX        IF NOT EXISTS rate_obs_skill_idx   ON rate_observations(skill);
+CREATE INDEX        IF NOT EXISTS rate_obs_platform_idx ON rate_observations(platform);
+
+-- ============================================================
+-- REALTIME (enable subscriptions for live dashboard)
+-- ============================================================
+DO $$ BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE agent_outputs;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- ============================================================
+-- DONE! All 19 tables created, 40 agents seeded.
 -- Next: Go to Supabase Realtime → enable for agents/tasks/signals/agent_inbox
+-- URL: https://supabase.com/dashboard/project/oyvcvqijzsmqbsjgoiza/editor
 -- ============================================================
 SELECT
   'Tables created: ' || count(*) AS status
@@ -655,5 +709,5 @@ WHERE table_schema = 'public'
     'agents','tasks','signals','prospects','posts','newsletter_subscribers',
     'email_outreach','intel_reports','revenue','deployments','research_reports',
     'agent_inbox','sovereign_agents','sovereign_tasks','startup_ideas',
-    'social_posts','hire_inquiries','growth_insights'
+    'social_posts','hire_inquiries','growth_insights','agent_outputs','rate_observations'
   );
