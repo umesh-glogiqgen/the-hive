@@ -260,6 +260,13 @@ CREATE TABLE IF NOT EXISTS revenue (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing revenue table (safe — no-op if already exists)
+ALTER TABLE revenue ADD COLUMN IF NOT EXISTS date        DATE DEFAULT CURRENT_DATE;
+ALTER TABLE revenue ADD COLUMN IF NOT EXISTS client      TEXT;
+ALTER TABLE revenue ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE revenue ADD COLUMN IF NOT EXISTS status      TEXT DEFAULT 'confirmed';
+ALTER TABLE revenue ADD COLUMN IF NOT EXISTS currency    TEXT DEFAULT 'USD';
+
 ALTER TABLE revenue ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all revenue" ON revenue;
 CREATE POLICY "Service all revenue" ON revenue FOR ALL USING (true);
@@ -474,13 +481,23 @@ CREATE INDEX IF NOT EXISTS idx_growth_type ON growth_insights(type);
 CREATE INDEX IF NOT EXISTS idx_growth_created ON growth_insights(created_at DESC);
 
 -- ============================================================
--- REALTIME: Enable on all key tables
+-- REALTIME: Enable on all key tables (safe — DROP+ADD to avoid duplicate errors)
 -- ============================================================
-ALTER PUBLICATION supabase_realtime ADD TABLE agents;
-ALTER PUBLICATION supabase_realtime ADD TABLE tasks;
-ALTER PUBLICATION supabase_realtime ADD TABLE signals;
-ALTER PUBLICATION supabase_realtime ADD TABLE agent_inbox;
-ALTER PUBLICATION supabase_realtime ADD TABLE startup_ideas;
+DO $$
+DECLARE
+  t TEXT;
+  pub TEXT := 'supabase_realtime';
+  tables TEXT[] := ARRAY['agents','tasks','signals','agent_inbox','startup_ideas'];
+BEGIN
+  FOREACH t IN ARRAY tables LOOP
+    BEGIN
+      EXECUTE format('ALTER PUBLICATION %I ADD TABLE %I', pub, t);
+    EXCEPTION WHEN duplicate_object THEN
+      NULL; -- already in publication, skip
+    END;
+  END LOOP;
+END
+$$;
 
 -- ============================================================
 -- SEED: 40 AGENTS — all 8 teams
