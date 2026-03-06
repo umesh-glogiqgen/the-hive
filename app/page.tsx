@@ -80,6 +80,7 @@ export default function HomePage() {
 
           {/* Nav links */}
           <div className="hidden md:flex items-center gap-5">
+            <Link href="/today"        className="text-xs font-bold text-yellow-400 hover:text-yellow-300 transition-colors border border-yellow-500/20 px-2.5 py-1 rounded-full bg-yellow-500/5">Today</Link>
             <Link href="/dashboard"    className="text-xs text-white/50 hover:text-white transition-colors font-medium">Dashboard</Link>
             <Link href="/live"         className="text-xs text-white/50 hover:text-white transition-colors font-medium">Live</Link>
             <Link href="/hq"           className="text-xs text-white/50 hover:text-white transition-colors font-medium">HQ</Link>
