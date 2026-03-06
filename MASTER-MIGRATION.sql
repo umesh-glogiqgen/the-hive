@@ -194,6 +194,13 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing newsletter_subscribers table
+ALTER TABLE newsletter_subscribers ADD COLUMN IF NOT EXISTS name         TEXT;
+ALTER TABLE newsletter_subscribers ADD COLUMN IF NOT EXISTS source       TEXT DEFAULT 'website';
+ALTER TABLE newsletter_subscribers ADD COLUMN IF NOT EXISTS confirmed    BOOLEAN DEFAULT false;
+ALTER TABLE newsletter_subscribers ADD COLUMN IF NOT EXISTS unsubscribed BOOLEAN DEFAULT false;
+ALTER TABLE newsletter_subscribers ADD COLUMN IF NOT EXISTS created_at   TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE newsletter_subscribers ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all subscribers" ON newsletter_subscribers;
 CREATE POLICY "Service all subscribers" ON newsletter_subscribers FOR ALL USING (true);
@@ -215,6 +222,14 @@ CREATE TABLE IF NOT EXISTS email_outreach (
   opened_at   TIMESTAMPTZ
 );
 
+-- Add missing columns to existing email_outreach table
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS body        TEXT;
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS status      TEXT DEFAULT 'sent';
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS resend_id   TEXT;
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS replied_at  TIMESTAMPTZ;
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS opened_at   TIMESTAMPTZ;
+ALTER TABLE email_outreach ADD COLUMN IF NOT EXISTS sent_at     TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE email_outreach ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all outreach" ON email_outreach;
 CREATE POLICY "Service all outreach" ON email_outreach FOR ALL USING (true);
@@ -235,6 +250,11 @@ CREATE TABLE IF NOT EXISTS intel_reports (
   agent_id    TEXT DEFAULT 'herald',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing intel_reports table
+ALTER TABLE intel_reports ADD COLUMN IF NOT EXISTS metadata   JSONB;
+ALTER TABLE intel_reports ADD COLUMN IF NOT EXISTS agent_id   TEXT DEFAULT 'herald';
+ALTER TABLE intel_reports ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE intel_reports ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all intel" ON intel_reports;
@@ -291,6 +311,16 @@ CREATE TABLE IF NOT EXISTS deployments (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing deployments table
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS url         TEXT;
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS repo_url    TEXT;
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS tech_stack  TEXT[];
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS status      TEXT DEFAULT 'deployed';
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS agent_id    TEXT DEFAULT 'xalt';
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS screenshot  TEXT;
+ALTER TABLE deployments ADD COLUMN IF NOT EXISTS created_at  TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE deployments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all deployments" ON deployments;
 CREATE POLICY "Service all deployments" ON deployments FOR ALL USING (true);
@@ -308,6 +338,12 @@ CREATE TABLE IF NOT EXISTS research_reports (
   agent_id    TEXT DEFAULT 'sage',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing research_reports table
+ALTER TABLE research_reports ADD COLUMN IF NOT EXISTS full_report TEXT;
+ALTER TABLE research_reports ADD COLUMN IF NOT EXISTS sources     JSONB;
+ALTER TABLE research_reports ADD COLUMN IF NOT EXISTS agent_id    TEXT DEFAULT 'sage';
+ALTER TABLE research_reports ADD COLUMN IF NOT EXISTS created_at  TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE research_reports ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all research" ON research_reports;
@@ -329,6 +365,11 @@ CREATE TABLE IF NOT EXISTS agent_inbox (
   parent_id   UUID REFERENCES agent_inbox(id),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing agent_inbox table
+ALTER TABLE agent_inbox ADD COLUMN IF NOT EXISTS payload    JSONB DEFAULT '{}';
+ALTER TABLE agent_inbox ADD COLUMN IF NOT EXISTS read       BOOLEAN DEFAULT false;
+ALTER TABLE agent_inbox ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE agent_inbox ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all inbox" ON agent_inbox;
@@ -407,6 +448,19 @@ CREATE TABLE IF NOT EXISTS startup_ideas (
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing startup_ideas table
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS tech_stack          TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS competitors         TEXT[];
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS success_probability INTEGER DEFAULT 50;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS urgency             TEXT DEFAULT 'medium';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS blueprint           TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS sources             JSONB;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS signals             JSONB;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS status              TEXT DEFAULT 'discovered';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS agent_id            TEXT DEFAULT 'nova';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS created_at          TIMESTAMPTZ DEFAULT now();
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS updated_at          TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE startup_ideas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all startup_ideas" ON startup_ideas;
 CREATE POLICY "Service all startup_ideas" ON startup_ideas FOR ALL USING (true);
@@ -433,6 +487,16 @@ CREATE TABLE IF NOT EXISTS social_posts (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing social_posts table
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS image_url  TEXT;
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS video_url  TEXT;
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS post_url   TEXT;
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS status     TEXT DEFAULT 'posted';
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS agent_id   TEXT DEFAULT 'buzz';
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS likes      INTEGER DEFAULT 0;
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS shares     INTEGER DEFAULT 0;
+ALTER TABLE social_posts ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE social_posts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all social" ON social_posts;
 CREATE POLICY "Service all social" ON social_posts FOR ALL USING (true);
@@ -457,6 +521,14 @@ CREATE TABLE IF NOT EXISTS hire_inquiries (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing hire_inquiries table
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS company    TEXT;
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS budget     TEXT;
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS timeline   TEXT;
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS status     TEXT DEFAULT 'new';
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS source     TEXT DEFAULT 'hire_page';
+ALTER TABLE hire_inquiries ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE hire_inquiries ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all hire" ON hire_inquiries;
 CREATE POLICY "Service all hire" ON hire_inquiries FOR ALL USING (true);
@@ -472,6 +544,11 @@ CREATE TABLE IF NOT EXISTS growth_insights (
   agent_id     TEXT,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing growth_insights table
+ALTER TABLE growth_insights ADD COLUMN IF NOT EXISTS metadata   JSONB;
+ALTER TABLE growth_insights ADD COLUMN IF NOT EXISTS agent_id   TEXT;
+ALTER TABLE growth_insights ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE growth_insights ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all growth" ON growth_insights;
