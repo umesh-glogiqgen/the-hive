@@ -15,7 +15,7 @@
 
 import { callAI } from "@/lib/services/ai-service";
 import { generateImage } from "@/lib/services/image-gen";
-import { postToTelegram, postToBluesky } from "@/lib/services/social-post";
+import { postToTelegram, postToBluesky, postToTwitter, postToDiscord } from "@/lib/services/social-post";
 import { getHNLeads, getRedditLeads, formatLeadsForTelegram } from "@/lib/v1/hunter";
 import { sendEmail } from "@/lib/services/email-service";
 
@@ -169,24 +169,35 @@ export async function pixel(topic: string): Promise<V1Result & { imageUrl?: stri
 export async function buzz(
   socialPost: string,
   imageUrl: string
-): Promise<V1Result & { telegram?: boolean; bluesky?: boolean }> {
+): Promise<V1Result & { telegram?: boolean; bluesky?: boolean; twitter?: boolean; discord?: boolean }> {
   const t = Date.now();
   const results = await Promise.allSettled([
     postToTelegram(socialPost, imageUrl),
-    postToBluesky(socialPost, imageUrl),
+    postToBluesky(socialPost.slice(0, 300), imageUrl),
+    postToTwitter(socialPost.slice(0, 280), imageUrl),
+    postToDiscord(socialPost, imageUrl),
   ]);
 
   const telegramOk = results[0].status === "fulfilled" && results[0].value.success;
-  const blueskyOk = results[1].status === "fulfilled" && results[1].value.success;
+  const blueskyOk  = results[1].status === "fulfilled" && results[1].value.success;
+  const twitterOk  = results[2].status === "fulfilled" && results[2].value.success;
+  const discordOk  = results[3].status === "fulfilled" && results[3].value.success;
 
-  const platforms = [telegramOk && "Telegram", blueskyOk && "Bluesky"].filter(Boolean).join(", ");
+  const platforms = [
+    telegramOk && "Telegram",
+    blueskyOk  && "Bluesky",
+    twitterOk  && "Twitter",
+    discordOk  && "Discord",
+  ].filter(Boolean).join(", ");
 
   return {
     agent: "Buzz",
-    status: telegramOk || blueskyOk ? "ok" : "failed",
+    status: telegramOk || blueskyOk || twitterOk ? "ok" : "failed",
     output: `Posted to: ${platforms || "none"}`,
     telegram: telegramOk,
     bluesky: blueskyOk,
+    twitter: twitterOk,
+    discord: discordOk,
     ms: Date.now() - t,
   };
 }
