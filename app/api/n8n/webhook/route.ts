@@ -399,7 +399,7 @@ export async function POST(req: Request) {
     const { runAgentTurn } = await import("@/lib/services/automaton-service");
     if (!agentId || !task) return NextResponse.json({ error: "agentId and task required" }, { status: 400 });
     const result = await runAgentTurn(agentId, task);
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ ...result, success: true });
   }
 
   // ── Phase 9: content_posted / content_failed log ─────────────────────────

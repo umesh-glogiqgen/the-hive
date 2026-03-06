@@ -68,7 +68,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await ingestDocument(source, { sourceType, title });
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ...result, ok: true });
   } catch (e) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   }

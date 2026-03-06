@@ -49,6 +49,26 @@ async function generateLocal(prompt: string, width: number, height: number): Pro
 // Provider rotation index (rotates between cloud APIs)
 let providerIndex = 0;
 
+// Validate that an image URL actually has real content (not blank/dark/broken)
+// Real images are >15KB. Dark/blank Pollinations images are often <5KB.
+async function validateImageUrl(url: string): Promise<boolean> {
+  // Skip data URLs (can't validate easily) and placehold.co (always valid)
+  if (url.startsWith("data:") || url.includes("placehold.co")) return true;
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return false;
+    const contentLength = res.headers.get("content-length");
+    if (contentLength && parseInt(contentLength) < 10_000) return false; // <10KB = blank image
+    const buf = await res.arrayBuffer();
+    return buf.byteLength > 10_000; // must be > 10KB to be a real image
+  } catch {
+    return false;
+  }
+}
+
 // ── Provider list — ordered by reliability (most stable first) ────────────────
 const PROVIDERS = [
   // 1. api.airforce — free, no key, multiple models
@@ -117,7 +137,7 @@ const PROVIDERS = [
       return url;
     },
   },
-  // 3. Pollinations — download & upload to Supabase, or return lazy URL
+  // 3. Pollinations — download & upload to Supabase (validates content before using)
   {
     name: "Pollinations.ai",
     generate: async (prompt: string, width: number, height: number) => {
@@ -125,22 +145,27 @@ const PROVIDERS = [
       const seed = Math.floor(Math.random() * 999999);
       const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
 
+      const res = await fetch(lazyUrl, { signal: AbortSignal.timeout(45_000) });
+      if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+
+      // Validate: real images are >10KB. Dark/blank images from Pollinations are very small.
+      if (buf.byteLength < 10_000) throw new Error(`Pollinations returned tiny image (${buf.byteLength} bytes) — likely blank/dark`);
+
+      const fileName = `pollinations-${Date.now()}-${seed}.jpg`;
       try {
-        const res = await fetch(lazyUrl, { signal: AbortSignal.timeout(30_000) });
-        if (!res.ok) throw new Error(`Pollinations HTTP ${res.status}`);
-        const buf = Buffer.from(await res.arrayBuffer());
-        const fileName = `pollinations-${Date.now()}-${seed}.jpg`;
         const { error } = await supabaseAdmin.storage
           .from("images")
           .upload(fileName, buf, { contentType: "image/jpeg", upsert: false });
-        if (error) throw error;
-        const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
-        return urlData.publicUrl;
+        if (!error) {
+          const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
+          return urlData.publicUrl;
+        }
       } catch {
-        // If download/upload fails, return the lazy URL directly
-        // Social platforms (Telegram, Twitter) can fetch it themselves
-        return lazyUrl;
+        // Supabase upload failed — lazy URL is validated already (we fetched it above)
       }
+      // Return lazy URL only if we confirmed content was real (>10KB)
+      return lazyUrl;
     },
   },
 ];
@@ -175,6 +200,17 @@ export async function generateImage(prompt: string, width = 1024, height = 1024)
       const url = await provider.generate(fullPrompt, width, height);
 
       if (url) {
+        // Validate the URL actually has real image content (skip validation for Pollinations
+        // since it already validated the buffer size internally)
+        const valid = provider.name === "Pollinations.ai"
+          ? true
+          : await validateImageUrl(url);
+
+        if (!valid) {
+          console.error(`✗ ${provider.name} returned blank/dark image — skipping`);
+          continue;
+        }
+
         console.log(`✓ Image generated via ${provider.name}`);
         // Move to next provider for next request (load balancing)
         providerIndex = (currentIndex + 1) % PROVIDERS.length;
