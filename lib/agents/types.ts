@@ -33,7 +33,23 @@ export type SignalType =
   | "won"
   | "analysis"
   | "discovery"
-  | "info";
+  | "info"
+  | "escalation"
+  | "spawn"
+  | "fund"
+  | "terminate"
+  | "coordination"
+  | "task"
+  | "boss_command"
+  | "job_matched"
+  | "market_insight"
+  | "seo_research"
+  | "seo_audit"
+  | "content_created"
+  | "competitor_alert"
+  | "intel"
+  | "performance_report"
+  | "weekly_report";
 
 export type TaskStatus = "queued" | "in_progress" | "completed" | "failed";
 

@@ -124,8 +124,8 @@ export async function agentSend(
 
   // Log to signals for realtime dashboard visibility
   await createSignal(
-    from,
-    "agent_message",
+    from as import("@/lib/agents/types").AgentId,
+    "info",
     `→ ${to}: [${type}] ${JSON.stringify(payload).slice(0, 60)}`
   ).catch(() => {});
 

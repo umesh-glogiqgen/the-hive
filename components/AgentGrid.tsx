@@ -16,6 +16,7 @@ const TEAM_COLORS: Record<AgentTeam, string> = {
   ops:          "#6366f1",
   growth:       "#f43f5e",
   intelligence: "#64748b",
+  founders:     "#a855f7",
 };
 
 export function AgentGrid({ agents }: AgentGridProps) {

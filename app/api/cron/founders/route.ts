@@ -64,7 +64,7 @@ export async function GET() {
       message: `[${s.sourceName}] ${s.name}`,
       metadata: { description: s.description, url: s.url, score: s.score, category: s.category },
     }));
-    await supabaseAdmin.from("signals").insert(signalRows).catch(() => {});
+    try { await supabaseAdmin.from("signals").insert(signalRows); } catch { /* non-blocking */ }
 
     // ── DRIFT: Trend Analysis ──────────────────────────────────────────────
     console.log("[FOUNDERS:Drift] Analyzing trends...");
@@ -123,7 +123,7 @@ export async function GET() {
         blueprint,
         source_signals: topIdea.sourceSignals,
         discovered_at: new Date().toISOString(),
-      }, { onConflict: "name" }).catch(() => {});
+      }, { onConflict: "name" });
     }
 
     // ── FLARE: Send Telegram Alert ─────────────────────────────────────────

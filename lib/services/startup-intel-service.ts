@@ -16,8 +16,17 @@
  * FOUNDERS team uses this to power 7 specialized agents that run 24/7.
  */
 
-import { callAI } from "@/lib/services/ai-service";
+import { callAI, type ChatMessage } from "@/lib/services/ai-service";
 import { isCamofoxRunning, googleSearch } from "@/lib/services/camofox-search";
+
+/** Convenience wrapper: callAI with system+user string shorthand */
+async function callAIStr(userPrompt: string, systemPrompt: string, maxTokens = 1000): Promise<string> {
+  const messages: ChatMessage[] = [
+    { role: "system", content: systemPrompt },
+    { role: "user",   content: userPrompt   },
+  ];
+  return callAI(messages, maxTokens);
+}
 
 export interface StartupSignal {
   name: string;
@@ -329,15 +338,17 @@ async function fetchViaCamofox(query: string): Promise<StartupSignal[]> {
     const running = await isCamofoxRunning();
     if (!running) return signals;
 
-    const results = await googleSearch(`${query} site:betalist.com OR site:microlaunch.net OR site:uneed.best 2026`);
-    for (const r of results.slice(0, 5)) {
+    const rawText = await googleSearch(`${query} site:betalist.com OR site:microlaunch.net OR site:uneed.best 2026`);
+    // googleSearch returns a raw text/HTML string — extract lines as signal names
+    const lines = rawText.split("\n").map(l => l.trim()).filter(l => l.length > 20).slice(0, 5);
+    for (const line of lines) {
       signals.push({
-        name: r.title,
-        description: r.snippet || "",
-        source: r.link,
+        name: line.slice(0, 80),
+        description: line,
+        source: "https://betalist.com",
         sourceName: "Betalist/Microlaunch/Uneed",
         category: "startup",
-        url: r.link,
+        url: "https://betalist.com",
         discoveredAt: new Date().toISOString(),
       });
     }
@@ -385,7 +396,7 @@ export async function runDiscoveryAgent(signals: StartupSignal[]): Promise<strin
     `[${s.sourceName}] ${s.name}: ${s.description.slice(0, 100)}`
   ).join("\n");
 
-  return callAI(
+  return callAIStr(
     `You are Lens, the Discovery Agent for The Hive's Founders team.
 You have received ${signals.length} signals from global startup platforms.
 
@@ -406,7 +417,7 @@ Format as a numbered list. Be concise.`,
 
 /** AGENT 2 — DRIFT: Trend Analysis */
 export async function runTrendAgent(discoveries: string): Promise<string> {
-  return callAI(
+  return callAIStr(
     `You are Drift, the Trend Analysis Agent for The Hive's Founders team.
 
 DISCOVERIES FROM LENS:
@@ -427,7 +438,7 @@ Be analytical. Find patterns humans miss.`,
 
 /** AGENT 3 — GAP: Gap Detection */
 export async function runGapAgent(discoveries: string, trends: string): Promise<string> {
-  return callAI(
+  return callAIStr(
     `You are Gap, the Gap Detection Agent for The Hive's Founders team.
 
 DISCOVERIES: ${discoveries.slice(0, 500)}
@@ -449,7 +460,7 @@ Only identify gaps where The Hive could build a solution in 1-2 weeks.`,
 
 /** AGENT 4 — NOVA: Idea Generation */
 export async function runIdeaAgent(gaps: string): Promise<StartupIdea[]> {
-  const raw = await callAI(
+  const raw = await callAIStr(
     `You are Nova, the Idea Generation Agent for The Hive's Founders team.
 
 MARKET GAPS:
@@ -498,7 +509,7 @@ export async function runValidationAgent(ideas: StartupIdea[]): Promise<StartupI
     `${i + 1}. ${idea.name}: ${idea.tagline} (success: ${idea.successProbability}%)`
   ).join("\n");
 
-  const analysis = await callAI(
+  const analysis = await callAIStr(
     `You are Proof, the Validation Agent for The Hive's Founders team.
 
 IDEAS TO VALIDATE:
@@ -536,7 +547,7 @@ Valid verdicts: "BUILD NOW", "WATCH", "SKIP"`,
 
 /** AGENT 6 — BLUEPRINT: Replication Strategy */
 export async function runBlueprintAgent(topIdea: StartupIdea): Promise<string> {
-  return callAI(
+  return callAIStr(
     `You are Blueprint, the Replication Agent for The Hive's Founders team.
 
 TOP IDEA TO BUILD:

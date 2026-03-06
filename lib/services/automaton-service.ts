@@ -16,7 +16,16 @@
  */
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { callAI } from "@/lib/services/ai-service";
+import { callAI, type ChatMessage } from "@/lib/services/ai-service";
+
+/** Shorthand: call AI with system + user string */
+async function callAIStr(userMsg: string, systemMsg: string, maxTokens = 800): Promise<string> {
+  const messages: ChatMessage[] = [
+    { role: "system", content: systemMsg },
+    { role: "user",   content: userMsg   },
+  ];
+  return callAI(messages, maxTokens);
+}
 import { sendTelegram } from "@/lib/services/social-post";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -207,7 +216,7 @@ Respond in this exact JSON format:
 
   let result = { thought: "", action: "", observation: "", success: false, report: "" };
   try {
-    const raw = await callAI(task, systemPrompt, 800);
+    const raw = await callAIStr(task, systemPrompt, 800);
     const match = raw.match(/\{[\s\S]*\}/);
     if (match) result = JSON.parse(match[0]);
   } catch {
@@ -235,17 +244,19 @@ Respond in this exact JSON format:
   });
 
   // Log to sovereign_tasks
-  await supabaseAdmin.from("sovereign_tasks").insert({
-    agent_id: agentId,
-    task,
-    thought: result.thought,
-    action: result.action,
-    observation: result.observation,
-    success: result.success,
-    credits_earned: earned,
-    credits_after: finalCredits,
-    created_at: new Date().toISOString(),
-  }).catch(() => {});
+  try {
+    await supabaseAdmin.from("sovereign_tasks").insert({
+      agent_id: agentId,
+      task,
+      thought: result.thought,
+      action: result.action,
+      observation: result.observation,
+      success: result.success,
+      credits_earned: earned,
+      credits_after: finalCredits,
+      created_at: new Date().toISOString(),
+    });
+  } catch { /* non-blocking */ }
 
   // Check if agent should replicate (lots of credits, high success rate)
   const successRate = agent.tasksSucceeded / Math.max(agent.tasksCompleted + 1, 1);
@@ -283,11 +294,12 @@ async function maybeSpawnChild(parent: SovereignAgent): Promise<void> {
   });
 
   // Deduct from parent
-  await supabaseAdmin
-    .from("sovereign_agents")
-    .update({ credits: supabaseAdmin.rpc("decrement", { x: CREDITS.CHILD_SPAWN * -1 }) })
-    .eq("id", parent.id)
-    .catch(() => {});
+  try {
+    await supabaseAdmin
+      .from("sovereign_agents")
+      .update({ credits: supabaseAdmin.rpc("decrement", { x: CREDITS.CHILD_SPAWN * -1 }) })
+      .eq("id", parent.id);
+  } catch { /* non-blocking */ }
 
   console.log(`[Automaton] ${parent.name} spawned child: ${child.name}`);
   await sendTelegram(`🧬 Agent "${parent.name}" replicated → spawned "${child.name}" (${child.credits} credits)`).catch(() => {});

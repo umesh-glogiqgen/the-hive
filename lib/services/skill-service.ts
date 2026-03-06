@@ -36,6 +36,15 @@ const AGENT_SKILL_MAP: Partial<Record<string, string>> = {
   spark:   "product-strategy",
   oracle:  "market-sizing",
   pulse:   "cold-email",
+
+  // Founders team
+  lens:       "deep-research",
+  drift:      "market-sizing",
+  gap:        "competitor-analysis",
+  nova:       "product-strategy",
+  proof:      "product-strategy",
+  blueprint:  "product-strategy",
+  flare:      "cold-email",
 };
 
 /**
