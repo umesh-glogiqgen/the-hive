@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS agents (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing agents table
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS color           TEXT DEFAULT '#6366f1';
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS icon            TEXT DEFAULT '🤖';
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS current_task_id UUID;
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS updated_at      TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE agents ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public read agents" ON agents;
 CREATE POLICY "Public read agents" ON agents FOR SELECT USING (true);
@@ -49,6 +55,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Add missing columns to existing tasks table
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS input       JSONB;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS output      JSONB;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS priority    INTEGER DEFAULT 5;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS updated_at  TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public read tasks" ON tasks;
 CREATE POLICY "Public read tasks" ON tasks FOR SELECT USING (true);
@@ -70,6 +82,9 @@ CREATE TABLE IF NOT EXISTS signals (
   metadata   JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing signals table
+ALTER TABLE signals ADD COLUMN IF NOT EXISTS metadata JSONB;
 
 ALTER TABLE signals ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public read signals" ON signals;
@@ -105,6 +120,20 @@ CREATE TABLE IF NOT EXISTS prospects (
   UNIQUE(company_name, email)
 );
 
+-- Add missing columns to existing prospects table
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS contact_name    TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS website         TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS platform        TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS source_url      TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS need            TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS budget          TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS industry        TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS location        TEXT;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS score           INTEGER DEFAULT 0;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS last_contact_at TIMESTAMPTZ;
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS found_by        TEXT DEFAULT 'hunter';
+ALTER TABLE prospects ADD COLUMN IF NOT EXISTS updated_at      TIMESTAMPTZ DEFAULT now();
+
 ALTER TABLE prospects ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all prospects" ON prospects;
 CREATE POLICY "Service all prospects" ON prospects FOR ALL USING (true);
@@ -124,7 +153,6 @@ CREATE TABLE IF NOT EXISTS posts (
   excerpt     TEXT,
   author      TEXT DEFAULT 'The Hive',
   agent_id    TEXT,
-  tags        TEXT[],
   image_url   TEXT,
   video_url   TEXT,
   published   BOOLEAN DEFAULT false,
@@ -132,6 +160,16 @@ CREATE TABLE IF NOT EXISTS posts (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Add missing columns to existing posts table (safe — no-op if already exists)
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS tags       TEXT[];
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS excerpt    TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS agent_id   TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS image_url  TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS video_url  TEXT;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS published  BOOLEAN DEFAULT false;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS views      INTEGER DEFAULT 0;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public read posts" ON posts;
