@@ -73,6 +73,21 @@ export async function GET() {
   const log: string[] = [`[CRON:content] Topic: "${topic}"`];
 
   try {
+    // ── 0. Dedup check — skip if same topic posted in last 2h ───────────────
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { data: recentPost } = await supabaseAdmin
+      .from("posts")
+      .select("id, slug")
+      .ilike("title", `%${topic.slice(0, 40)}%`)
+      .gte("published_at", twoHoursAgo)
+      .limit(1)
+      .maybeSingle();
+
+    if (recentPost) {
+      log.push(`Dedup: topic "${topic.slice(0, 50)}..." already posted in last 2h — skipping`);
+      return NextResponse.json({ success: true, skipped: true, reason: "dedup", slug: recentPost.slug });
+    }
+
     // ── 1. Generate social post (with viral scoring if available) ──────────
     log.push("Generating social post...");
     let socialPost: string;
