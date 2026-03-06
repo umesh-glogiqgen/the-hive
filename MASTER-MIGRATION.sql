@@ -449,17 +449,25 @@ CREATE TABLE IF NOT EXISTS startup_ideas (
 );
 
 -- Add missing columns to existing startup_ideas table
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS tech_stack          TEXT;
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS competitors         TEXT[];
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS success_probability INTEGER DEFAULT 50;
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS urgency             TEXT DEFAULT 'medium';
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS blueprint           TEXT;
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS sources             JSONB;
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS signals             JSONB;
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS status              TEXT DEFAULT 'discovered';
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS agent_id            TEXT DEFAULT 'nova';
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS created_at          TIMESTAMPTZ DEFAULT now();
-ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS updated_at          TIMESTAMPTZ DEFAULT now();
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS tech_stack             TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS competitors            TEXT[];
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS success_probability    INTEGER DEFAULT 50;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS urgency                TEXT DEFAULT 'medium';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS blueprint              TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS sources                JSONB;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS signals                JSONB;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS status                 TEXT DEFAULT 'discovered';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS agent_id               TEXT DEFAULT 'nova';
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS created_at             TIMESTAMPTZ DEFAULT now();
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS updated_at             TIMESTAMPTZ DEFAULT now();
+-- Founders cron extra columns
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS tagline                TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS problem                TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS target_users           TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS monetization           TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS replication_strategy   TEXT;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS source_signals         JSONB;
+ALTER TABLE startup_ideas ADD COLUMN IF NOT EXISTS discovered_at          TIMESTAMPTZ DEFAULT now();
 
 ALTER TABLE startup_ideas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Service all startup_ideas" ON startup_ideas;

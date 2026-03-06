@@ -12,11 +12,13 @@ export type AgentId =
   // Dev Team (extra)
   | "cipher"
   // Business Team (extra)
-  | "aide";
+  | "aide"
+  // Founders Team
+  | "lens" | "drift" | "gap" | "nova" | "proof" | "blueprint" | "flare";
 
-export type AgentTeam = "content" | "dev" | "research" | "business" | "ops" | "growth" | "intelligence";
+export type AgentTeam = "content" | "dev" | "research" | "business" | "ops" | "growth" | "intelligence" | "founders";
 
-export type AgentStatus = "idle" | "working" | "thinking" | "blocked";
+export type AgentStatus = "idle" | "working" | "thinking" | "blocked" | "paused" | "error";
 
 export type SignalType =
   | "started"
@@ -28,7 +30,10 @@ export type SignalType =
   | "client_proposal"
   | "working"
   | "response"
-  | "won";
+  | "won"
+  | "analysis"
+  | "discovery"
+  | "info";
 
 export type TaskStatus = "queued" | "in_progress" | "completed" | "failed";
 
@@ -76,8 +81,9 @@ export const TEAM_LABELS: Record<AgentTeam, string> = {
   ops:          "Operations",
   growth:       "Growth Team",
   intelligence: "Intelligence Team",
+  founders:     "Founders Team",
 };
 
 export const TEAM_ORDER: AgentTeam[] = [
-  "content", "dev", "research", "business", "ops", "growth", "intelligence"
+  "content", "dev", "research", "business", "ops", "growth", "intelligence", "founders"
 ];

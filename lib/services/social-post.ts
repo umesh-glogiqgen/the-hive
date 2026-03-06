@@ -986,6 +986,11 @@ export async function postToAllConfigured(
   return results;
 }
 
+// ── sendTelegram alias — public channel post (used by founders cron + others) ─
+export async function sendTelegram(text: string, imageUrl?: string, videoUrl?: string): Promise<void> {
+  await postToTelegram(text, imageUrl, videoUrl).catch(() => {});
+}
+
 export async function postToSocial(platform: string, text: string, imageUrl?: string): Promise<PostResult> {
   const title = text.slice(0, 80);
   switch (platform) {
