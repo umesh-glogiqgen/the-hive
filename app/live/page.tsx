@@ -4,6 +4,7 @@ import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
 import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+export const dynamic = "force-dynamic";
 
 interface Stats { tasks: number; prospects: number; posts: number; sites: number }
 

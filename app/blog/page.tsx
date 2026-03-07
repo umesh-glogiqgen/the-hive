@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 };
 
 export const revalidate = 300; // revalidate every 5 minutes
+export const dynamic = "force-dynamic";
 
 interface Post {
   id: string;

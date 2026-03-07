@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+export const dynamic = "force-dynamic";
 
 const AGENTS = [
   { id: 'scout', name: 'Scout', icon: '🔍', role: 'Researcher' },

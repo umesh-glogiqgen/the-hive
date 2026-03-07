@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { Prospect } from "@/lib/services/prospect-service";
 import type { OutreachEmail } from "@/lib/services/outreach-service";
+export const dynamic = "force-dynamic";
 
 // ── Status config ─────────────────────────────────────────────────────────────
 const STATUS_CFG: Record<string, { label: string; color: string }> = {

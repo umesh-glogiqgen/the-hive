@@ -14,6 +14,7 @@
 
 import { useState, useEffect } from "react";
 import { useRealtimeAgents } from "@/lib/hooks/useRealtimeAgents";
+export const dynamic = "force-dynamic";
 
 const TEAMS = [
   { id: "content",      label: "Content",      color: "#f59e0b", icon: "✍️",  agents: ["pixel","quill","buzz","canvas","radar","showcase"] },

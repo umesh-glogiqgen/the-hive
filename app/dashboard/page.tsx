@@ -3,6 +3,7 @@
 import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
 import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
+export const dynamic = "force-dynamic";
 
 // Agent definitions with avatars
 const agentAvatars: Record<string, { avatar: string; color: string; bgColor: string }> = {

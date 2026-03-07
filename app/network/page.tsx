@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+export const dynamic = "force-dynamic";
 
 // ── TEAM COLOURS ──────────────────────────────────────────────────────────────
 const TEAM_COLOR: Record<string, string> = {

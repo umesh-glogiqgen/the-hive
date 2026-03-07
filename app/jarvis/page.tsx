@@ -12,6 +12,7 @@
  */
 
 import { useState, useEffect, useRef } from "react";
+export const dynamic = "force-dynamic";
 
 interface Signal { id: string; agent_id: string; type: string; message: string; created_at: string; }
 interface Stats { tasks: number; prospects: number; posts: number; sites: number; }

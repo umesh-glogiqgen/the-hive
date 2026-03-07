@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase/client'
+export const dynamic = "force-dynamic";
 
 const ACCESS_KEY = process.env.NEXT_PUBLIC_CLIENTS_KEY || 'hive2026'
 

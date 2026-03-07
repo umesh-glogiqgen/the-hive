@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from "react";
 import { VoiceCommandPanel } from "@/components/VoiceCommandPanel";
+export const dynamic = "force-dynamic";
 
 interface IntegrationStatus {
   whatsapp:        boolean;

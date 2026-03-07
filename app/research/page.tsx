@@ -8,6 +8,7 @@ import {
   Copy, Check, FileText, BarChart3,
 } from "lucide-react";
 import Link from "next/link";
+export const dynamic = "force-dynamic";
 
 interface TaskRow {
   id: string;

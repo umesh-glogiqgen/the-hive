@@ -15,6 +15,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+export const dynamic = "force-dynamic";
 
 const ANALYSIS_AREAS = [
   { icon: '🔍', label: 'SEO Score', desc: 'Meta tags, keywords, structured data, indexability' },

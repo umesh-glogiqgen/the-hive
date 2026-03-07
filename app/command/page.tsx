@@ -9,6 +9,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from "react";
+export const dynamic = "force-dynamic";
 
 type VoiceState = "idle" | "recording" | "processing" | "responding";
 

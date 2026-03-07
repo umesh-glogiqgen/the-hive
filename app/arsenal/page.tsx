@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+export const dynamic = "force-dynamic";
 
 interface Repo {
   name: string;

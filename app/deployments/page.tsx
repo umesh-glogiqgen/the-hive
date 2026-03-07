@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Globe, Calendar, Package, AlertCircle } from "lucide-react";
 import Link from "next/link";
+export const dynamic = "force-dynamic";
 
 interface Deployment {
   id: string;

@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+export const dynamic = "force-dynamic";
 
 const PLATFORMS = [
   { id: "youtube",  label: "YouTube",  icon: "▶", color: "text-red-400",    envKey: "YOUTUBE_RTMP_KEY" },

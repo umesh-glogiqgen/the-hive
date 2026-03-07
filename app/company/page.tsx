@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRealtimeAgents } from "@/lib/hooks/useRealtimeAgents";
 import Link from "next/link";
+export const dynamic = "force-dynamic";
 
 // ── Division config ────────────────────────────────────────────────────────
 

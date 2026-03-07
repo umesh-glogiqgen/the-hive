@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+export const dynamic = "force-dynamic";
 
 const SKILLS = [
   { icon: "⚡", label: "Next.js / React", desc: "Full-stack web apps, SaaS, dashboards" },

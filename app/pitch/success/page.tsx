@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+export const dynamic = "force-dynamic";
 
 function PitchSuccessContent() {
   const searchParams = useSearchParams();

@@ -11,6 +11,7 @@ import { useRealtimeAgents } from '@/lib/hooks/useRealtimeAgents'
 import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
 import { useEffect, useState, useCallback, useRef } from 'react'
+export const dynamic = "force-dynamic";
 
 // ── A2A message feed hook ──────────────────────────────────────────────────────
 function useAgentMessages() {

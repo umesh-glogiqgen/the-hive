@@ -8,6 +8,7 @@ import {
   ArrowUpRight, ArrowDownRight,
 } from "lucide-react";
 import Link from "next/link";
+export const dynamic = "force-dynamic";
 
 interface RevenueEntry {
   id: string;

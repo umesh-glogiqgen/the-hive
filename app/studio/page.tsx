@@ -8,6 +8,7 @@
  */
 
 import { useState, useEffect } from "react";
+export const dynamic = "force-dynamic";
 
 const CAMERA_PRESETS = [
   { id: "dolly_in",     label: "Dolly In",      icon: "🎯", desc: "Push toward subject" },

@@ -6,6 +6,7 @@ import {
   Briefcase, ExternalLink, DollarSign, Clock, CheckCircle,
   Send, Search, RefreshCw, Zap, TrendingUp, Trophy, AlertCircle
 } from "lucide-react";
+export const dynamic = "force-dynamic";
 
 interface JobApplication {
   id: string;

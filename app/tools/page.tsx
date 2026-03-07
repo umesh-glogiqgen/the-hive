@@ -8,6 +8,7 @@
  */
 
 import { useState, useEffect } from "react";
+export const dynamic = "force-dynamic";
 
 interface Tool {
   name: string;

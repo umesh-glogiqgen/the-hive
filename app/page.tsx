@@ -5,6 +5,7 @@ import { useRealtimeSignals } from '@/lib/hooks/useRealtimeSignals'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { PixelOffice } from '@/components/PixelOffice'
+export const dynamic = "force-dynamic";
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 
