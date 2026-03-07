@@ -165,17 +165,17 @@ const PROVIDERS = [
       return url;
     },
   },
-  // 3. Pollinations — download & upload to Supabase (validates content before using)
-  {
-    name: "Pollinations.ai",
-    generate: async (prompt: string, width: number, height: number) => {
-      const encoded = encodeURIComponent(prompt);
-      const seed = Math.floor(Math.random() * 999999);
-      const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
-      // Pollinations lazy URLs expire — must upload to Supabase for permanent storage
-      return lazyUrl;
-    },
-  },
+  // 3. Pollinations — currently returning 502 errors (March 2026)
+  // Re-enable when their service stabilizes
+  // {
+  //   name: "Pollinations.ai",
+  //   generate: async (prompt: string, width: number, height: number) => {
+  //     const encoded = encodeURIComponent(prompt);
+  //     const seed = Math.floor(Math.random() * 999999);
+  //     const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
+  //     return lazyUrl;
+  //   },
+  // },
 ];
 
 export async function generateImage(prompt: string, width = 1024, height = 1024): Promise<string> {
