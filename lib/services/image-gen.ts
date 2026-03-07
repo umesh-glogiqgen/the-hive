@@ -97,85 +97,88 @@ async function uploadToSupabase(imageUrl: string): Promise<string> {
   }
 }
 
+// Helper: call api.airforce with a specific model
+async function airforceGenerate(model: string, prompt: string, width: number, height: number): Promise<string> {
+  const res = await fetch("https://api.airforce/v1/images/generations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, prompt, size: `${width}x${height}` }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    if (res.status === 429) throw new Error(`Rate limited: ${text.slice(0, 100)}`);
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const url = data?.data?.[0]?.url;
+  if (!url) throw new Error("No URL returned");
+  return url;
+}
+
+// Helper: HuggingFace Inference API (free tier, Kevin has HF token)
+async function huggingfaceGenerate(model: string, prompt: string): Promise<string> {
+  const token = process.env.HUGGINGFACE_API_KEY;
+  if (!token) throw new Error("HUGGINGFACE_API_KEY not set");
+
+  const res = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ inputs: prompt }),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`HF ${res.status}: ${text.slice(0, 100)}`);
+  }
+
+  // HuggingFace returns raw image bytes
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength < 5_000) throw new Error("Image too small");
+
+  const fileName = `hf-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.png`;
+  const { error } = await supabaseAdmin.storage
+    .from("images")
+    .upload(fileName, buf, { contentType: "image/png" });
+  if (error) throw new Error(`Upload: ${error.message}`);
+
+  const { data: urlData } = supabaseAdmin.storage.from("images").getPublicUrl(fileName);
+  return urlData.publicUrl;
+}
+
 // ── Provider list — ordered by reliability (most stable first) ────────────────
 const PROVIDERS = [
-  // 1. api.airforce — free, no key, multiple models
+  // 1. HuggingFace FLUX — fast, reliable, Kevin has token
+  {
+    name: "HuggingFace (FLUX.1-schnell)",
+    generate: async (prompt: string) => {
+      return huggingfaceGenerate("black-forest-labs/FLUX.1-schnell", prompt);
+    },
+  },
+  // 2. HuggingFace SDXL — stable, reliable
+  {
+    name: "HuggingFace (SDXL)",
+    generate: async (prompt: string) => {
+      return huggingfaceGenerate("stabilityai/stable-diffusion-xl-base-1.0", prompt);
+    },
+  },
+  // 3. api.airforce — free, no key, but rate limited (1/min)
   {
     name: "api.airforce (flux-2-dev)",
     generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "flux-2-dev", prompt, size: `${width}x${height}` }),
-        signal: AbortSignal.timeout(40_000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const url = data?.data?.[0]?.url;
-      if (!url) throw new Error("No URL returned");
-      return url;
+      return airforceGenerate("flux-2-dev", prompt, width, height);
     },
   },
-  {
-    name: "api.airforce (imagen-4)",
-    generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "imagen-4", prompt, size: `${width}x${height}` }),
-        signal: AbortSignal.timeout(40_000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const url = data?.data?.[0]?.url;
-      if (!url) throw new Error("No URL returned");
-      return url;
-    },
-  },
-  {
-    name: "api.airforce (z-image)",
-    generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "z-image", prompt, size: `${width}x${height}` }),
-        signal: AbortSignal.timeout(40_000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const url = data?.data?.[0]?.url;
-      if (!url) throw new Error("No URL returned");
-      return url;
-    },
-  },
-  // 2. api.airforce (stable-diffusion-xl) — another model as backup
   {
     name: "api.airforce (sdxl)",
     generate: async (prompt: string, width: number, height: number) => {
-      const res = await fetch("https://api.airforce/v1/images/generations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "stable-diffusion-xl-base", prompt, size: `${width}x${height}` }),
-        signal: AbortSignal.timeout(40_000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const url = data?.data?.[0]?.url;
-      if (!url) throw new Error("No URL returned");
-      return url;
+      return airforceGenerate("stable-diffusion-xl-base", prompt, width, height);
     },
   },
-  // 3. Pollinations — currently returning 502 errors (March 2026)
-  // Re-enable when their service stabilizes
-  // {
-  //   name: "Pollinations.ai",
-  //   generate: async (prompt: string, width: number, height: number) => {
-  //     const encoded = encodeURIComponent(prompt);
-  //     const seed = Math.floor(Math.random() * 999999);
-  //     const lazyUrl = `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
-  //     return lazyUrl;
-  //   },
-  // },
 ];
 
 export async function generateImage(prompt: string, width = 1024, height = 1024): Promise<string> {
@@ -208,22 +211,23 @@ export async function generateImage(prompt: string, width = 1024, height = 1024)
       const url = await provider.generate(fullPrompt, width, height);
 
       if (url) {
-        // Validate the URL actually has real image content (skip validation for Pollinations
-        // since it already validated the buffer size internally)
-        const valid = provider.name === "Pollinations.ai"
-          ? true
-          : await validateImageUrl(url);
+        // HuggingFace already uploads to Supabase internally
+        const isAlreadyPermanent = url.includes("supabase");
 
-        if (!valid) {
-          console.error(`✗ ${provider.name} returned blank/dark image — skipping`);
-          continue;
+        if (!isAlreadyPermanent) {
+          const valid = await validateImageUrl(url);
+          if (!valid) {
+            console.error(`✗ ${provider.name} returned blank/dark image — skipping`);
+            continue;
+          }
         }
 
         console.log(`✓ Image generated via ${provider.name}`);
         providerIndex = (currentIndex + 1) % PROVIDERS.length;
-        // Upload to Supabase for a permanent URL (temporary URLs break after hours)
-        const permanentUrl = await uploadToSupabase(url);
-        return permanentUrl;
+
+        // Upload to Supabase for a permanent URL if not already there
+        if (isAlreadyPermanent) return url;
+        return await uploadToSupabase(url);
       }
     } catch (err) {
       console.error(`✗ ${provider.name} failed:`, err instanceof Error ? err.message : "unknown");
