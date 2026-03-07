@@ -148,19 +148,19 @@ const PROVIDERS = [
       return url;
     },
   },
-  // 2. Nexra — free image API, no key
+  // 2. api.airforce (stable-diffusion-xl) — another model as backup
   {
-    name: "nexra",
-    generate: async (prompt: string) => {
-      const res = await fetch("https://nexra.aryahcr.cc/api/image/v2", {
+    name: "api.airforce (sdxl)",
+    generate: async (prompt: string, width: number, height: number) => {
+      const res = await fetch("https://api.airforce/v1/images/generations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, model: "midjourney", response: "url" }),
+        body: JSON.stringify({ model: "stable-diffusion-xl-base", prompt, size: `${width}x${height}` }),
         signal: AbortSignal.timeout(40_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      const url = data?.url || data?.images?.[0];
+      const url = data?.data?.[0]?.url;
       if (!url) throw new Error("No URL returned");
       return url;
     },
